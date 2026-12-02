@@ -1,6 +1,6 @@
 // [AI: BUILD_FIX_APPLIED_V1]
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../../store/authStore';
 import { useOrderStore } from '../../../store/orderStore';
 import { orderService } from '../../../services/orderService';
@@ -10,7 +10,7 @@ import type { Customer } from '../../../services/customerService';
 import {
     ShoppingCart, RefreshCw, FileText, Search, Loader2,
     MessageCircle, CheckCircle2, CalendarDays, X, SlidersHorizontal, Copy,
-    Download, Trash2, StickyNote
+    Download, Trash2, StickyNote, Globe
 } from 'lucide-react';
 import { exportToExcel, formatOrdersForExcel } from '../../../utils/exportUtils';
 import { ORDER_STATUS, MESSAGES, ROLES } from '../../../config/constants';
@@ -28,6 +28,16 @@ import { WhatsAppShareModal } from './components/WhatsAppShareModal';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { useOrderActions } from './hooks/useOrderActions';
 import { useDispatcherStore } from '../../../store/dispatcherStore';
+import { useOrderApproval } from '../../../hooks/useCanApproveOrders';
+import { isWebPending } from './webOrderRules';
+
+// Chip de origen: marca los pedidos que vienen de la tienda web
+const WebChip: React.FC<{ label: string }> = ({ label }) => (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider w-fit">
+        <Globe size={10} />
+        {label}
+    </span>
+);
 
 // ── Formateo de fecha ──────────────────────────────────────────────
 function formatDateObj(dateString: string | null | undefined) {
@@ -61,6 +71,7 @@ export const OrderListView: React.FC<{
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { profile } = useAuthStore();
+    const { canApprove } = useOrderApproval();
     const [searchParams, setSearchParams] = useSearchParams();
     const customerIdParam = searchParams.get('customer_id');
 
@@ -255,6 +266,16 @@ export const OrderListView: React.FC<{
                 description={t('orders.header_desc')}
                 className="mb-0 pb-md"
             />
+
+            {canApprove && (
+                <Link
+                    to="/pedidos/web"
+                    className="flex items-center gap-2 w-fit px-4 py-2 rounded-lg border border-primary/30 bg-primary/5 text-primary text-caption font-bold hover:bg-primary/10 transition-all"
+                >
+                    <Globe size={16} />
+                    {t('orders.web.goToInbox')}
+                </Link>
+            )}
 
             {error && (
                 <div className="p-sm bg-error/10 border border-error/20 rounded-md text-error text-caption font-medium">
@@ -471,6 +492,7 @@ export const OrderListView: React.FC<{
                                         const isLoadingItem = fetchingDetailId === order.id;
                                         const isWABusy = isSendingWhatsAppId === order.id;
                                         const isOrderDraft = order.status === ORDER_STATUS.DRAFT;
+                                        const webPending = isWebPending(order);
                                         return (
                                             <div key={order.id} className="bg-white rounded-lg shadow-cards border border-border p-md flex flex-col gap-sm">
                                                 <div className="flex justify-between items-start">
@@ -485,6 +507,7 @@ export const OrderListView: React.FC<{
                                                         >
                                                             <span translate="no">{order.order_number}</span>
                                                         </button>
+                                                        {order.origin === 'web' && <WebChip label={t('orders.web.originWeb')} />}
                                                         <span className="text-caption text-text-secondary truncate pr-2">{date} · {time}</span>
                                                     </div>
                                                     <StatusBadge status={order.status} />
@@ -538,6 +561,18 @@ export const OrderListView: React.FC<{
                                                                 Eliminar
                                                             </Button>
                                                         </>
+                                                    ) : webPending ? (
+                                                        /* Web Pending: solo lectura; se aprueba/rechaza desde la bandeja o el detalle (D2.6) */
+                                                        <Button
+                                                            variant="outline-secondary"
+                                                            size="sm"
+                                                            disabled={isLoadingItem}
+                                                            onClick={() => handleViewOrder(order)}
+                                                            className="flex items-center justify-center gap-1.5 col-span-2"
+                                                        >
+                                                            {isLoadingItem ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />}
+                                                            {t('orders.action_view_pdf')}
+                                                        </Button>
                                                     ) : (
                                                         <>
                                                             <Button
@@ -629,6 +664,7 @@ export const OrderListView: React.FC<{
                                                 {orders.map(order => {
                                                     const { date, time } = formatDateObj(order.created_at);
                                                     const isDraft = order.status === ORDER_STATUS.DRAFT;
+                                                    const webPending = isWebPending(order);
                                                     const isLoadingItem = fetchingDetailId === order.id;
                                                     const isWABusy = isSendingWhatsAppId === order.id;
                                                     return (
@@ -644,6 +680,9 @@ export const OrderListView: React.FC<{
                                                                 >
                                                                     <span translate="no">{order.order_number}</span>
                                                                 </button>
+                                                                {order.origin === 'web' && (
+                                                                    <div className="mt-1"><WebChip label={t('orders.web.originWeb')} /></div>
+                                                                )}
                                                             </td>
                                                             <td className="p-md">
                                                                 <div className="flex flex-col">
@@ -674,7 +713,11 @@ export const OrderListView: React.FC<{
                                                                         <Loader2 size={18} className="animate-spin text-primary" />
                                                                     ) : (
                                                                         <TableActions
-                                                                            visibleActions={[
+                                                                            visibleActions={webPending ? [{
+                                                                                type: 'view',
+                                                                                onClick: () => handleViewOrder(order),
+                                                                                disabled: isLoadingItem,
+                                                                            }] : [
                                                                                 {
                                                                                     type: 'view',
                                                                                     onClick: () => handleViewOrder(order),

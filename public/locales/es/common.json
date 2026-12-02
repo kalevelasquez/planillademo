@@ -1856,7 +1856,51 @@
         "action_prepare": "Preparar",
         "action_delivered": "Entregado",
         "back_to_orders": "Volver a Pedidos",
-        "back_to_dispatch": "Volver a Despacho"
+        "back_to_dispatch": "Volver a Despacho",
+        "web": {
+            "inbox": "Pedidos web",
+            "inboxDesc": "Pedidos de clientes de la tienda pendientes de aprobación.",
+            "goToInbox": "Pedidos web pendientes",
+            "originWeb": "Web",
+            "approve": "Aprobar",
+            "reject": "Rechazar",
+            "rejectReason": "Motivo del rechazo",
+            "rejectReasonPlaceholder": "Explicá al cliente por qué se rechaza el pedido",
+            "rejectReasonRequired": "El motivo es obligatorio.",
+            "approveTitle": "¿Aprobar pedido {{number}}?",
+            "approveMessage": "Se validará el stock y se descontará del inventario. Esta acción no se puede deshacer.",
+            "rejectTitle": "¿Rechazar pedido {{number}}?",
+            "rejectMessage": "El cliente verá el motivo. El inventario no se modifica.",
+            "approved": "Pedido {{number}} aprobado.",
+            "rejected": "Pedido {{number}} rechazado.",
+            "empty": "No hay pedidos web pendientes.",
+            "loading": "Cargando pedidos web...",
+            "retry": "Reintentar",
+            "refresh": "Actualizar",
+            "customer": "Cliente",
+            "contact": "Contacto",
+            "notes": "Notas del cliente",
+            "lot": "Lote",
+            "available": "Disponible",
+            "quantity": "Cantidad",
+            "total": "Total",
+            "items": "Productos",
+            "readOnly": "Pedido web pendiente: solo puede aprobarlo o rechazarlo quien tiene permiso de aprobación.",
+            "insufficientStock": "Stock insuficiente para aprobar el pedido",
+            "errors": {
+                "forbidden": "No tenés permiso para aprobar pedidos.",
+                "invalid_status": "El pedido ya fue aprobado o rechazado.",
+                "invalid_reason": "Indicá un motivo válido (máximo 500 caracteres).",
+                "not_found": "El pedido no existe o no pertenece a tu empresa.",
+                "locked": "Un pedido web pendiente no se puede modificar: solo se aprueba o se rechaza.",
+                "generic": "Ocurrió un error inesperado. Intentá de nuevo."
+            }
+        }
+    },
+    "notifications": {
+        "pedido_web": {
+            "title": "Nuevo pedido web"
+        }
     },
     "users": {
         "header_title": "Gestión de Usuarios",

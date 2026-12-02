@@ -1849,7 +1849,51 @@
         "action_prepare": "[EN] Preparar",
         "action_delivered": "[EN] Entregado",
         "back_to_orders": "[EN] Volver a Pedidos",
-        "back_to_dispatch": "[EN] Volver a Despacho"
+        "back_to_dispatch": "[EN] Volver a Despacho",
+        "web": {
+            "inbox": "Web orders",
+            "inboxDesc": "Store customer orders waiting for approval.",
+            "goToInbox": "Pending web orders",
+            "originWeb": "Web",
+            "approve": "Approve",
+            "reject": "Reject",
+            "rejectReason": "Rejection reason",
+            "rejectReasonPlaceholder": "Tell the customer why the order is rejected",
+            "rejectReasonRequired": "A reason is required.",
+            "approveTitle": "Approve order {{number}}?",
+            "approveMessage": "Stock will be validated and deducted from inventory. This cannot be undone.",
+            "rejectTitle": "Reject order {{number}}?",
+            "rejectMessage": "The customer will see the reason. Inventory is not modified.",
+            "approved": "Order {{number}} approved.",
+            "rejected": "Order {{number}} rejected.",
+            "empty": "There are no pending web orders.",
+            "loading": "Loading web orders...",
+            "retry": "Retry",
+            "refresh": "Refresh",
+            "customer": "Customer",
+            "contact": "Contact",
+            "notes": "Customer notes",
+            "lot": "Lot",
+            "available": "Available",
+            "quantity": "Quantity",
+            "total": "Total",
+            "items": "Products",
+            "readOnly": "Pending web order: only users with approval permission can approve or reject it.",
+            "insufficientStock": "Insufficient stock to approve the order",
+            "errors": {
+                "forbidden": "You do not have permission to approve orders.",
+                "invalid_status": "The order was already approved or rejected.",
+                "invalid_reason": "Enter a valid reason (max 500 characters).",
+                "not_found": "The order does not exist or belongs to another company.",
+                "locked": "A pending web order cannot be modified: it can only be approved or rejected.",
+                "generic": "An unexpected error occurred. Please try again."
+            }
+        }
+    },
+    "notifications": {
+        "pedido_web": {
+            "title": "New web order"
+        }
     },
     "users": {
         "header_title": "[EN] Gestión de Usuarios",

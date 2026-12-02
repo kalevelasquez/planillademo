@@ -22,6 +22,7 @@ const CatalogView = lazyWithRetry(() => import('./ui/features/orders/CatalogView
 const OrderSummaryView = lazyWithRetry(() => import('./ui/features/orders/OrderSummaryView').then(m => ({ default: m.OrderSummaryView })));
 const OrderListView = lazyWithRetry(() => import('./ui/features/orders/OrderListView').then(m => ({ default: m.OrderListView })));
 const OrderDetailView = lazyWithRetry(() => import('./ui/features/orders/OrderDetailView').then(m => ({ default: m.OrderDetailView })));
+const WebOrdersInbox = lazyWithRetry(() => import('./ui/features/orders/WebOrdersInbox').then(m => ({ default: m.WebOrdersInbox })));
 const ProductManagementView = lazyWithRetry(() => import('./ui/features/products/ProductManagementView').then(m => ({ default: m.ProductManagementView })));
 const DispatcherDashboard = lazyWithRetry(() => import('./ui/features/dispatch/DispatcherDashboard').then(m => ({ default: m.DispatcherDashboard })));
 const TeamView = lazyWithRetry(() => import('./ui/features/team/TeamView').then(m => ({ default: m.TeamView })));
@@ -269,6 +270,8 @@ export default function AdminApp() {
           <Route path="/catalogo" element={<CatalogView onBack={() => navigate('/clientes')} onCheckout={() => navigate('/resumen-pedido')} />} />
           <Route path="/resumen-pedido" element={<OrderSummaryView onBack={() => navigate('/catalogo')} onHome={() => navigate(ROUTES.ADMIN_HOME)} onNewOrder={() => navigate('/clientes')} />} />
           <Route path="/pedidos" element={<OrderListView onResumeDraft={() => navigate('/resumen-pedido')} onViewDetail={(order: any) => navigate(`/pedidos/${order.id}`)} />} />
+          {/* Bandeja de pedidos web: el guard (can_approve) vive en WebOrdersInbox */}
+          <Route path="/pedidos/web" element={<WebOrdersInbox />} />
           <Route path="/pedidos/:id" element={<OrderDetailView />} />
           <Route path="/despacho/:id" element={<OrderDetailView isDispatchView={true} />} />
           <Route path="/inventario" element={<ProductManagementView />} />

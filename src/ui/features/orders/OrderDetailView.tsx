@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import {
     ArrowLeft, Package, User, Calendar, Hash,
     FileText, Loader2, AlertTriangle, StickyNote, X, Trash2, Edit2,
-    Download, MessageCircle, Truck, MoreVertical, Copy, PackageCheck
+    Download, MessageCircle, Truck, MoreVertical, Copy, PackageCheck, CheckCircle2, XCircle
 } from 'lucide-react';
 import { useDispatcherStore } from '../../../store/dispatcherStore';
 import { BRAND } from '../../../config/brand';
@@ -19,6 +19,9 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { useDispatchActions } from '../dispatch/useDispatchActions';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../../context/ToastContext';
+import { useOrderApproval } from '../../../hooks/useCanApproveOrders';
+import { isWebPending } from './webOrderRules';
+import { useWebOrderDecision } from './components/useWebOrderDecision';
 
 // ── Formateo ──
 function formatDate(dateString: string): string {
@@ -104,9 +107,13 @@ export const OrderDetailView: React.FC<{
 
     const isAdminOrSupervisor = userRoles.includes(ROLES.ADMIN) || userRoles.includes(ROLES.SUPERVISOR);
     const isOwner = profile?.id === order?.seller_id;
-    const canEdit = (isAdminOrSupervisor || isOwner) && order?.status !== ORDER_STATUS.DELIVERED && order?.status !== ORDER_STATUS.CANCELLED && !isDispatchView;
-    const canCancel = (isAdminOrSupervisor || isOwner) && order?.status !== ORDER_STATUS.CANCELLED && order?.status !== ORDER_STATUS.DELIVERED;
-    const canDelete = (isAdminOrSupervisor || isOwner) && order?.status === ORDER_STATUS.DRAFT && !isDispatchView;
+    // Pedido web Pending (D2.6): solo se Aprueba o se Rechaza; el resto de acciones se oculta.
+    const webPending = isWebPending(order);
+    const { canApprove } = useOrderApproval();
+    const canDecide = webPending && canApprove && !isDispatchView;
+    const canEdit = !webPending && (isAdminOrSupervisor || isOwner) && order?.status !== ORDER_STATUS.DELIVERED && order?.status !== ORDER_STATUS.CANCELLED && !isDispatchView;
+    const canCancel = !webPending && (isAdminOrSupervisor || isOwner) && order?.status !== ORDER_STATUS.CANCELLED && order?.status !== ORDER_STATUS.DELIVERED;
+    const canDelete = !webPending && (isAdminOrSupervisor || isOwner) && order?.status === ORDER_STATUS.DRAFT && !isDispatchView;
 
     const handleBack = () => {
         if (onBack) onBack();
@@ -268,6 +275,12 @@ export const OrderDetailView: React.FC<{
         fetchOrderData();
     }, [fetchOrderData]);
 
+    // Con `order` recibido por prop el detalle no se re-consulta: tras decidir se vuelve atras.
+    const { requestApprove, requestReject, modal: decisionModal, busy: isDeciding } = useWebOrderDecision(() => {
+        if (propOrder) handleBack();
+        else fetchOrderData();
+    });
+
     if (isLoading && isFetchingOrder) {
         return (
             <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
@@ -320,6 +333,13 @@ export const OrderDetailView: React.FC<{
                 </div>
             )}
 
+            {webPending && !canApprove && (
+                <div className="flex items-center gap-3 p-sm bg-[#FCAA18]/10 border border-[#FCAA18]/30 rounded-lg text-[#b37a00]">
+                    <AlertTriangle size={18} className="shrink-0" />
+                    <p className="text-caption font-semibold">{t('orders.web.readOnly')}</p>
+                </div>
+            )}
+
             {/* ── Header del Pedido ── */}
             <div className="bg-white rounded-xl shadow-sm border border-border overflow-hidden">
                 <div className="p-lg border-b border-border bg-surface/30">
@@ -352,14 +372,18 @@ export const OrderDetailView: React.FC<{
                                 >
                                     {isExporting ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
                                 </button>
-                                <div className="w-[1px] bg-border mx-1" />
-                                <button
-                                    onClick={() => setIsShareModalOpen(true)}
-                                    className="p-2 text-[#25D366] hover:bg-[#25D366]/10 rounded-md transition-all"
-                                    title="Enviar por WhatsApp"
-                                >
-                                    <MessageCircle size={18} />
-                                </button>
+                                {!webPending && (
+                                    <>
+                                        <div className="w-[1px] bg-border mx-1" />
+                                        <button
+                                            onClick={() => setIsShareModalOpen(true)}
+                                            className="p-2 text-[#25D366] hover:bg-[#25D366]/10 rounded-md transition-all"
+                                            title="Enviar por WhatsApp"
+                                        >
+                                            <MessageCircle size={18} />
+                                        </button>
+                                    </>
+                                )}
                             </div>
 
                             {/* Botón de Acción Principal (Despacho) */}
@@ -406,7 +430,34 @@ export const OrderDetailView: React.FC<{
                             )}
                         </div>
 
-                        {/* Menú de Acciones Secundarias */}
+                        {/* Aprobar / Rechazar (pedido web Pending, solo con can_approve) */}
+                        {canDecide && (
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    variant="outline-danger"
+                                    size="sm"
+                                    disabled={isDeciding}
+                                    onClick={() => requestReject({ id: order.id, orderNumber: order.order_number })}
+                                    className="flex items-center gap-1.5"
+                                >
+                                    <XCircle size={16} />
+                                    {t('orders.web.reject')}
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    disabled={isDeciding}
+                                    onClick={() => requestApprove({ id: order.id, orderNumber: order.order_number })}
+                                    className="flex items-center gap-1.5"
+                                >
+                                    <CheckCircle2 size={16} />
+                                    {t('orders.web.approve')}
+                                </Button>
+                            </div>
+                        )}
+
+                        {/* Menú de Acciones Secundarias (oculto en pedido web Pending) */}
+                        {!webPending && (
                         <div className="relative">
                             <div className="flex items-center gap-2">
                                 {canEdit && (
@@ -492,6 +543,7 @@ export const OrderDetailView: React.FC<{
                                 </>
                             )}
                         </div>
+                        )}
                     </div>
                 </div>
 
@@ -805,6 +857,8 @@ export const OrderDetailView: React.FC<{
                     </div>
                 </div>
             )}
+
+            {decisionModal}
 
             <ConfirmModal
                 isOpen={dispatchConfirm.isOpen}
