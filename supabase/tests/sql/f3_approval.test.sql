@@ -1,0 +1,74 @@
+-- =============================================================================
+-- f3_approval.test.sql - REFERENCIA de escenarios de F3 (aprobacion de pedidos web)
+-- change: tienda-web-clientes / Batch D1 (D1.1, D1.3, D1.5)
+--
+-- NO se ejecuta en el deploy. Las assertions EJECUTABLES viven dentro de las migraciones
+-- (autoverificables: si una falla, RAISE EXCEPTION y se revierte todo):
+--   supabase/migrations/20261215090000_aprobacion_pedidos_web.sql   (bloques A catalogo / B comportamiento)
+--   supabase/migrations/20261215100000_bloqueo_pedidos_web_pending.sql (bloques A / B)
+-- Se escribieron ANTES que la implementacion: corridas solo de "-- >>> AUTOVERIFICACION" contra la BD
+-- previa fallan (RED). Este archivo mapea cada escenario del spec WOA a su assertion.
+--
+-- Mapa  escenario WOA -> assertion (migracion 20261215090000, bloque B)
+--   Visibilidad: vendedor own ve web Pending ........... V1   | cross-tenant ................. V2, L9
+--   Visibilidad: vendedor own NO ve pedidos ajenos ..... (comprobado en el arnes, ver "Arnes" abajo)
+--   Aprobacion exitosa (multi-lote) ..................... A1-A5
+--   Stock insuficiente, sin cambios ..................... S1-S3
+--   Doble aprobacion .................................... DB1-DB4 (+ manual de 2 sesiones)
+--   Sin permiso / cliente / vendedor sin can_approve .... P1-P6, L1-L6, R1-R3
+--   Cross-tenant ........................................ P7, P8, R8, L9
+--   Descuento Draft->Approved sin cambios ............... T1
+--   Pending interno legacy NO descuenta ................. T2
+--   Cancelar un web aprobado restaura stock ............. X2
+--   Rechazar (motivo, sin tocar stock) .................. R4-R17
+--   El cliente ve el motivo ............................. C1-C3 (y L8 en D1.5)
+--   Fan-out 3 de 4 ...................................... N1, N2 (admin, supervisor, vendedor+supervisor; no vendedor/despachador/inactivo)
+--   Aislamiento de tenant ............................... N3
+--   Notificacion rota no aborta el pedido ............... N7, N8
+--   Seed solo admin/supervisor .......................... bloque A (conteo antes/despues de otros roles)
+--
+-- Mapa D1.5 (migracion 20261215100000, bloque B)
+--   Creacion real por store_create_order permitida ...... E1-E4
+--   Ataques (14) como authenticated y como service_role . a1-a14 (+ con la marca fijada por el cliente)
+--   Pedido e items IDENTICOS tras los ataques (md5) ..... a15-a17
+--   Marca: duenio sin marca / marca ajena / marca propia  M1-M8
+--   approve/reject siguen funcionando, stock una vez .... L1-L9
+--   Interno / aprobado / cancelado siguen editables ..... N1-N13
+--
+-- D1.3 CONCURRENCIA. Una migracion corre en una sola sesion: no hay dblink ni advisory lock para
+-- simular dos clientes. Que hace la autoverificacion: comprueba en pg_proc que approve_web_order
+-- bloquea el pedido (FOR UPDATE, antes de leer su estado) y los lotes (ORDER BY p.id FOR UPDATE,
+-- orden determinista = sin deadlocks), antes de verificar stock, y que no actualiza products
+-- (el descuento lo hace UNA vez el trigger on_order_approved). Razonamiento:
+--   * Dos aprobaciones del MISMO pedido: la segunda espera el lock de la fila, al liberarse lee
+--     status='Approved' y falla con WA001 sin descontar.
+--   * Dos pedidos distintos que compiten por un lote: la segunda espera el lock del lote, al
+--     liberarse relee available_quantity ya descontado y falla con WA002.
+--
+-- PROCEDIMIENTO MANUAL DE DOS SESIONES (sobre una BD de PRUEBA, nunca produccion)
+--   Preparar: un tenant con admin y supervisor, un lote con available_quantity = 5 y dos pedidos web
+--   Pending A y B de 4 unidades cada uno, mas un pedido C de otro lote.
+--   Caso 1 (compiten por el lote):
+--     Sesion 1:  BEGIN; SELECT set_config('request.jwt.claims', '<claims admin>', true);
+--                SET LOCAL ROLE authenticated; SELECT public.approve_web_order('<A>');
+--                SELECT pg_sleep(30);   -- retiene la transaccion abierta
+--     Sesion 2 (mientras tanto): mismo BEGIN/claims/ROLE con otro usuario;
+--                SELECT public.approve_web_order('<B>');   -- queda ESPERANDO
+--     Sesion 1:  COMMIT;
+--     Esperado:  la sesion 2 se desbloquea y falla con WA002 (disponible 1.00); A Approved, B Pending,
+--                stock = 1 (nunca negativo).
+--   Caso 2 (mismo pedido): igual con approve_web_order('<C>') en ambas sesiones.
+--     Esperado:  la sesion 2 espera y falla con WA001; stock descontado una sola vez.
+--   Resultado obtenido en PG16 (podman, 2 sesiones psql reales): caso 1 -> sesion 2 vio
+--   "Stock insuficiente ... (pedido 4, disponible 1.00)" tras esperar el COMMIT de la sesion 1
+--   (sin lock habria visto 5 y aprobado ambos); caso 2 -> "invalid_state" y stock 10 -> 8 (una vez).
+--
+-- Arnes (pruebas extra, solo locales, no estan en la migracion porque dependen de las policies reales)
+--   * vendedor own NO ve el pedido interno de otro vendedor ......... 0 filas
+--   * vendedor own NO ve el pedido web una vez aprobado ............. 0 filas
+--   * flujo interno como `authenticated` (insert/update/delete de orders e items, Draft y Pending
+--     legacy) NO se ve afectado por el guard y NO da "permission denied" por el trigger
+--   * web Pending como `authenticated`: UPDATE y DELETE de items -> WA005
+-- =============================================================================
+
+SELECT 'f3_approval.test.sql es documentacion: las assertions viven en las migraciones' AS nota;
