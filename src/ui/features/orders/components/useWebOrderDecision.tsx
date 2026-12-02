@@ -98,7 +98,13 @@ export function useWebOrderDecision(onDone: () => void) {
                                 value={reason}
                                 maxLength={500}
                                 rows={3}
-                                onChange={(ev) => setReason(ev.target.value)}
+                                onChange={(ev) => {
+                                    setReason(ev.target.value);
+                                    // la validacion "motivo obligatorio" se limpia apenas hay texto (no toca errores del servidor)
+                                    if (ev.target.value.trim() !== '') {
+                                        setError((prev) => (prev?.kind === 'invalid_reason' ? null : prev));
+                                    }
+                                }}
                                 placeholder={t('orders.web.rejectReasonPlaceholder')}
                                 className="w-full border border-border rounded-lg px-3 py-2 text-body text-heading focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                             />

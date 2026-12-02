@@ -142,6 +142,23 @@ describe('WebOrdersInbox - rechazar', () => {
         expect(screen.getByRole('alert')).toHaveTextContent('El motivo es obligatorio.');
     });
 
+    it('el error de validacion se limpia al escribir un motivo valido y reaparece si vuelve a quedar en blanco', async () => {
+        mocks.list.mockResolvedValue([ORDER('o1', 'PED-1')]);
+        mocks.reject.mockResolvedValue(undefined);
+        renderInbox();
+        await openReject();
+        await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+        expect(screen.getByRole('alert')).toHaveTextContent('El motivo es obligatorio.');
+
+        await userEvent.type(screen.getByLabelText('Motivo del rechazo'), 'Sin stock');
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+        await userEvent.clear(screen.getByLabelText('Motivo del rechazo'));
+        await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+        expect(screen.getByRole('alert')).toHaveTextContent('El motivo es obligatorio.');
+        expect(mocks.reject).not.toHaveBeenCalled();
+    });
+
     it('con motivo: llama reject con id y motivo, y refresca', async () => {
         mocks.list.mockResolvedValueOnce([ORDER('o1', 'PED-1')]).mockResolvedValueOnce([]);
         mocks.reject.mockResolvedValue(undefined);
