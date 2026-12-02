@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, Package, CheckCheck, Trash2, X, Send, XCircle, CalendarCheck } from 'lucide-react';
+import { Bell, Package, CheckCheck, Trash2, X, Send, XCircle, CalendarCheck, Globe } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useNotificationStore, type Notification, type QuincenaNotificationType } from '../../store/notificationStore';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../config/supabaseClient';
@@ -28,6 +29,8 @@ function getNotifIcono(type: Notification['type']): { Icon: typeof Package; clas
     switch (type) {
         case 'order_approved':
             return { Icon: Package, className: 'bg-success/10 text-success' };
+        case 'pedido_web':
+            return { Icon: Globe, className: 'bg-primary/10 text-primary' };
         case 'quincena_enviada_aprobacion':
             return { Icon: Send, className: 'bg-primary/10 text-primary' };
         case 'quincena_rechazada':
@@ -41,6 +44,7 @@ function getNotifIcono(type: Notification['type']): { Icon: typeof Package; clas
 
 export const NotificationBell: React.FC = () => {
     const navigate = useNavigate();
+    const { t } = useTranslation();
     const dropdownRef = useRef<HTMLDivElement>(null);
     const { profile } = useAuthStore();
     const {
@@ -174,6 +178,14 @@ export const NotificationBell: React.FC = () => {
             return;
         }
 
+        if (notif.type === 'pedido_web') {
+            // Notificacion persistida en BD (D1): se marca leida y se lleva a la bandeja de aprobacion
+            notificacionesService.marcarLeida(notif.id)
+                .catch((err: unknown) => Logger.error('Error al marcar notificación como leída', { id: notif.id }, err));
+            navigate('/pedidos/web');
+            return;
+        }
+
         if (notif.type === 'order_approved' && notif.referenceId) {
             // Navegar al detalle (CA6)
             // Si es despachador, vamos a la vista de despacho, si no a la estándar
@@ -280,7 +292,7 @@ export const NotificationBell: React.FC = () => {
                                         <div className="flex-1 flex flex-col gap-0.5 min-w-0">
                                             <div className="flex items-center justify-between gap-2">
                                                 <span className={`text-[13px] leading-tight truncate ${notif.isRead ? 'text-heading font-medium' : 'text-heading font-bold'}`}>
-                                                    {notif.title}
+                                                    {notif.type === 'pedido_web' ? t('notifications.pedido_web.title') : notif.title}
                                                 </span>
                                                 <span className="text-[10px] text-text-secondary whitespace-nowrap">
                                                     {formatTime(notif.createdAt)}

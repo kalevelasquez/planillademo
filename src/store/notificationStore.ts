@@ -7,7 +7,7 @@ export interface Notification {
     id: string;
     title: string;
     message: string;
-    type: 'order_approved' | 'system' | 'alert' | QuincenaNotificationType;
+    type: 'order_approved' | 'pedido_web' | 'system' | 'alert' | QuincenaNotificationType;
     referenceId?: string; // e.g., orderId o quincenaId
     createdAt: string;
     isRead: boolean;
