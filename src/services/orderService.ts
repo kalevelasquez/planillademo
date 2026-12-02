@@ -43,6 +43,8 @@ export interface OrderDTO {
     order_number: string;
     created_at: string;
     status: string;
+    /** Origen del pedido: 'web' = tienda para clientes finales (D2). Ausente => se trata como interno. */
+    origin?: 'interno' | 'web';
     subtotal: number;
     discount_type: 'percentage' | 'fixed' | null;
     discount_amount: number;
@@ -99,12 +101,108 @@ export interface OrderFilters {
     customerId?: string; // US-CLI-03: Filtrar pedidos de un cliente específico
 }
 
+// ─────────────────────────────────────────────────────────────────
+// Aprobacion de pedidos web (D2). Contrato SQL: migraciones 20261215090000 / 20261215100000.
+// ─────────────────────────────────────────────────────────────────
+
+export type WebOrderErrorKind =
+    | 'forbidden' | 'invalid_status' | 'insufficient_stock'
+    | 'invalid_reason' | 'not_found' | 'locked' | 'generic';
+
+const WEB_ORDER_ERRORS: Record<string, { kind: WebOrderErrorKind; i18nKey: string }> = {
+    '42501': { kind: 'forbidden', i18nKey: 'orders.web.errors.forbidden' },
+    WA001: { kind: 'invalid_status', i18nKey: 'orders.web.errors.invalid_status' },
+    WA002: { kind: 'insufficient_stock', i18nKey: 'orders.web.insufficientStock' },
+    WA003: { kind: 'invalid_reason', i18nKey: 'orders.web.errors.invalid_reason' },
+    WA004: { kind: 'not_found', i18nKey: 'orders.web.errors.not_found' },
+    WA005: { kind: 'locked', i18nKey: 'orders.web.errors.locked' },
+};
+
+/** Error tipado de la aprobacion/rechazo/listado de pedidos web: `i18nKey` es lo que se muestra. */
+export class WebOrderError extends Error {
+    readonly kind: WebOrderErrorKind;
+    readonly i18nKey: string;
+    /** Solo WA002 (stock insuficiente): detalle producto/lote/cantidades, es para personal interno. */
+    readonly serverMessage?: string;
+
+    constructor(kind: WebOrderErrorKind, i18nKey: string, serverMessage?: string) {
+        super(i18nKey);
+        this.name = 'WebOrderError';
+        this.kind = kind;
+        this.i18nKey = i18nKey;
+        this.serverMessage = serverMessage;
+    }
+}
+
+const toWebOrderError = (error: { code?: string | null; message?: string | null }): WebOrderError => {
+    const mapped = WEB_ORDER_ERRORS[error.code ?? ''];
+    if (!mapped) return new WebOrderError('generic', 'orders.web.errors.generic');
+    return new WebOrderError(
+        mapped.kind,
+        mapped.i18nKey,
+        mapped.kind === 'insufficient_stock' ? (error.message ?? undefined) : undefined
+    );
+};
+
+export interface PendingWebOrderItem {
+    id: string;
+    productId: string;
+    name: string;
+    caliber: string | null;
+    quality: string | null;
+    lot: string | null;
+    quantity: number;
+    unitPrice: number;
+    totalPrice: number;
+    availableQuantity: number;
+}
+
+export interface PendingWebOrder {
+    id: string;
+    orderNumber: string;
+    createdAt: string;
+    notes: string | null;
+    subtotal: number;
+    totalAmount: number;
+    customer: {
+        id: string;
+        name: string;
+        businessName: string;
+        phone: string | null;
+        email: string | null;
+        address: string | null;
+        department: string | null;
+        municipality: string | null;
+    };
+    items: PendingWebOrderItem[];
+}
+
+interface PendingWebOrderRow {
+    id: string;
+    order_number: string;
+    created_at: string;
+    notes?: string | null;
+    subtotal?: number | string | null;
+    total_amount?: number | string | null;
+    customer?: {
+        id: string; name?: string | null; business_name?: string | null; phone?: string | null; email?: string | null;
+        address?: string | null; department?: string | null; municipality?: string | null;
+    } | null;
+    items?: {
+        id: string; product_id: string; name?: string | null; caliber?: string | null; quality?: string | null;
+        lot?: string | null; quantity?: number | string | null; unit_price?: number | string | null;
+        total_price?: number | string | null; available_quantity?: number | string | null;
+    }[] | null;
+}
+
+const BLANK_REASON = /^[\s\u00a0]*$/;
+
 export const orderService = {
     async getOrderById(orderId: string): Promise<OrderDTO | null> {
         const { data, error } = await supabase
             .from('orders')
             .select(
-                'id, order_number, created_at, status, customer_id, seller_id, handled_by, notes, tenant_id, ' +
+                'id, order_number, created_at, status, origin, customer_id, seller_id, handled_by, notes, tenant_id, ' +
                 'subtotal, discount_type, discount_amount, total_amount, ' +
                 'customers(id, business_name, contact_name, phone, address, department, municipality, identification_number, internal_code), ' +
                 'creator:user_profiles!orders_seller_id_fkey(full_name), ' +
@@ -131,7 +229,7 @@ export const orderService = {
         let query = supabase
             .from('orders')
             .select(
-                'id, order_number, created_at, status, customer_id, seller_id, notes, tenant_id, ' +
+                'id, order_number, created_at, status, origin, customer_id, seller_id, notes, tenant_id, ' +
                 'subtotal, discount_type, discount_amount, total_amount, ' +
                 'customers(id, business_name, contact_name, phone, price_type, tenant_id), ' +
                 'creator:user_profiles!orders_seller_id_fkey(full_name)',
@@ -193,7 +291,7 @@ export const orderService = {
         let query = supabase
             .from('orders')
             .select(
-                'id, order_number, created_at, status, customer_id, seller_id, notes, tenant_id, ' +
+                'id, order_number, created_at, status, origin, customer_id, seller_id, notes, tenant_id, ' +
                 'subtotal, discount_type, discount_amount, total_amount, ' +
                 'customers(id, business_name, contact_name, phone, price_type, tenant_id), ' +
                 'creator:user_profiles!orders_seller_id_fkey(full_name)'
@@ -375,6 +473,7 @@ export const orderService = {
                         customer_id: payload.customer_id,
                         seller_id: payload.seller_id,
                         status: DRAFT_STATUS,
+                        origin: 'interno',  // explicito: solo la tienda (store_create_order) crea origin 'web'
                         subtotal: payload.subtotal,
                         discount_type: payload.discount_type ?? null,
                         discount_amount: payload.discount_amount ?? 0,
@@ -708,6 +807,58 @@ export const orderService = {
             .eq('id', orderId);
 
         if (error) throw error;
+    },
+
+    /** Aprueba un pedido web Pending: valida y descuenta stock bajo lock en el servidor. */
+    async approveWebOrder(orderId: string): Promise<string> {
+        const { data, error } = await supabase.rpc('approve_web_order', { p_order_id: orderId });
+        if (error) throw toWebOrderError(error);
+        return data as string;
+    },
+
+    /** Rechaza un pedido web Pending. El motivo es obligatorio (se valida aqui y en el servidor). */
+    async rejectWebOrder(orderId: string, reason: string): Promise<void> {
+        if (BLANK_REASON.test(reason ?? '')) {
+            throw new WebOrderError('invalid_reason', 'orders.web.errors.invalid_reason');
+        }
+        const { error } = await supabase.rpc('reject_web_order', { p_order_id: orderId, p_reason: reason.trim() });
+        if (error) throw toWebOrderError(error);
+    },
+
+    /** Bandeja de pedidos web Pending (requiere `pedidos.can_approve`). */
+    async listPendingWebOrders(): Promise<PendingWebOrder[]> {
+        const { data, error } = await supabase.rpc('list_pending_web_orders');
+        if (error) throw toWebOrderError(error);
+        const rows = (Array.isArray(data) ? data : []) as PendingWebOrderRow[];
+        return rows.map(r => ({
+            id: r.id,
+            orderNumber: r.order_number,
+            createdAt: r.created_at,
+            notes: r.notes ?? null,
+            subtotal: Number(r.subtotal ?? 0),
+            totalAmount: Number(r.total_amount ?? 0),
+            customer: {
+                id: r.customer?.id ?? '',
+                name: r.customer?.name ?? r.customer?.business_name ?? '',
+                businessName: r.customer?.business_name ?? '',
+                phone: r.customer?.phone ?? null,
+                email: r.customer?.email ?? null,
+                address: r.customer?.address ?? null,
+                department: r.customer?.department ?? null,
+                municipality: r.customer?.municipality ?? null,
+            },
+            items: (r.items ?? []).map(i => ({
+                id: i.id,
+                productId: i.product_id,
+                name: i.name ?? '',
+                caliber: i.caliber ?? null,
+                quality: i.quality ?? null,
+                lot: i.lot ?? null,
+                quantity: Number(i.quantity ?? 0),
+                unitPrice: Number(i.unit_price ?? 0),
+                totalPrice: Number(i.total_price ?? 0),
+                availableQuantity: Number(i.available_quantity ?? 0),
+            })),
+        }));
     }
 };
-
