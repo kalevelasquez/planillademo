@@ -2665,6 +2665,7 @@
             "number": "Pedido {{number}}",
             "total": "Total",
             "retry": "Reintentar",
+            "rejectionReason": "Motivo: {{reason}}",
             "status": {
                 "Pending": "Pendiente de confirmación",
                 "Approved": "Confirmado",

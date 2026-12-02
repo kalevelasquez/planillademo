@@ -2659,6 +2659,7 @@
             "number": "Order {{number}}",
             "total": "Total",
             "retry": "Retry",
+            "rejectionReason": "Reason: {{reason}}",
             "status": {
                 "Pending": "Pending confirmation",
                 "Approved": "Confirmed",

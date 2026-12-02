@@ -35,6 +35,9 @@ export const OrderStatusList: React.FC<OrderStatusListProps> = ({ orders }) => {
                             </span>
                         </div>
                         <p className="text-sm text-text-secondary">{formatOrderDate(o.createdAt, i18n.language)}</p>
+                        {o.status === 'Cancelled' && o.rejectionReason && (
+                            <p className="text-sm font-medium text-error-dark">{t('store.orders.rejectionReason', { reason: o.rejectionReason })}</p>
+                        )}
                         {o.items.length > 0 && (
                             <ul className="m-0 list-none p-0 text-sm text-text-secondary">
                                 {o.items.map((it, idx) => (

@@ -53,4 +53,20 @@ describe('OrderStatusList', () => {
         expect(screen.getByText('En proceso')).toBeInTheDocument();
         expect(screen.queryByText('Draft')).toBeNull();
     });
+
+    it('Cancelled con motivo: muestra "Motivo: ..."; sin motivo o en otro estado no lo muestra', () => {
+        render(
+            <OrderStatusList
+                orders={[
+                    { ...ORDERS[0], orderNumber: 'PED-A', status: 'Cancelled', rejectionReason: 'Sin stock de Pera' },
+                    { ...ORDERS[0], orderNumber: 'PED-B', status: 'Cancelled', rejectionReason: null },
+                    { ...ORDERS[0], orderNumber: 'PED-C', status: 'Approved', rejectionReason: 'no deberia verse' },
+                ]}
+            />,
+        );
+        const [a, b, c] = screen.getAllByRole('listitem').filter((li) => li.getAttribute('data-order'));
+        expect(within(a).getByText('Motivo: Sin stock de Pera')).toBeInTheDocument();
+        expect(within(b).queryByText(/Motivo/)).toBeNull();
+        expect(within(c).queryByText(/Motivo/)).toBeNull();
+    });
 });

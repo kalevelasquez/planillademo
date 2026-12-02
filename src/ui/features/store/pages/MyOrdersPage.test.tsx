@@ -41,6 +41,13 @@ describe('MyOrdersPage', () => {
         expect(screen.getByRole('heading', { name: 'Mis pedidos' })).toBeInTheDocument();
     });
 
+    it('pedido rechazado: muestra el motivo al cliente', async () => {
+        mocks.list.mockResolvedValue([{ ...ORDER('PED-7', 'Cancelled', 10), rejectionReason: 'Fuera de zona de entrega' }]);
+        renderPage();
+        expect(await screen.findByText('Pedido PED-7')).toBeInTheDocument();
+        expect(screen.getByText('Motivo: Fuera de zona de entrega')).toBeInTheDocument();
+    });
+
     it('sin pedidos: mensaje vacio', async () => {
         mocks.list.mockResolvedValue([]);
         renderPage();

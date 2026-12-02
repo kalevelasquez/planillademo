@@ -393,8 +393,28 @@ describe('storeService.listMyOrders', () => {
                 status: 'Pending',
                 total: 37.5,
                 createdAt: '2026-12-08T10:00:00Z',
+                rejectionReason: null,
                 items: [{ name: 'Manzana Fuji', caliber: '80', quality: 'Primera', quantity: 3, unitPrice: 12.5, lineTotal: 37.5 }],
             },
+        ]);
+    });
+
+    it('mapea rejection_reason (motivo del rechazo) y lo normaliza a null si falta o esta en blanco', async () => {
+        mocks.rpc.mockResolvedValueOnce({
+            data: [
+                { ...ORDER_ROW, order_number: 'PED-R1', status: 'Cancelled', rejection_reason: 'Sin stock' },
+                { ...ORDER_ROW, order_number: 'PED-R2', status: 'Cancelled', rejection_reason: '   ' },
+                { ...ORDER_ROW, order_number: 'PED-R3', status: 'Cancelled', rejection_reason: null },
+                { ...ORDER_ROW, order_number: 'PED-R4' },
+            ],
+            error: null,
+        });
+        const orders = await listMyOrders();
+        expect(orders.map((o) => [o.orderNumber, o.rejectionReason])).toEqual([
+            ['PED-R1', 'Sin stock'],
+            ['PED-R2', null],
+            ['PED-R3', null],
+            ['PED-R4', null],
         ]);
     });
 

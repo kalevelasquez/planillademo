@@ -238,6 +238,8 @@ export interface MyOrder {
     status: string;
     total: number;
     createdAt: string;
+    /** Motivo del rechazo; el RPC solo lo devuelve para pedidos Cancelled. */
+    rejectionReason?: string | null;
     items: MyOrderItem[];
 }
 
@@ -290,6 +292,7 @@ export async function listMyOrders(): Promise<MyOrder[]> {
         status: String(r.status ?? ''),
         total: Number(r.total_amount ?? 0),
         createdAt: String(r.created_at ?? ''),
+        rejectionReason: asText(r.rejection_reason),
         items: Array.isArray(r.items)
             ? r.items.map(toMyOrderItem).filter((i): i is MyOrderItem => i !== null)
             : [],
