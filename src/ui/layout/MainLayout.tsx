@@ -39,6 +39,7 @@ import { useAuthStore } from '../../store/authStore';
 import { ROLES } from '../../config/constants';
 import { ROUTES } from '../../config/storePaths';
 import { Navbar } from './Navbar';
+import { resolveViewTitle } from './viewTitle';
 import { permissionService, type Permission } from '../../services/permissionService';
 
 interface MainLayoutProps {
@@ -205,14 +206,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
     const isSecondaryActive = flattenLeaves(secondaryEntries).some(leaf => isLeafActive(location.pathname, leaf.path));
 
-    const getViewTitle = () => {
-        const activeLeaf = flattenLeaves(navItems).find(leaf => location.pathname === leaf.path);
-        if (activeLeaf) return activeLeaf.label;
-        if (location.pathname === '/perfil') return 'Mi Perfil';
-        if (location.pathname === '/catalogo') return 'Catálogo Rápido';
-        if (location.pathname.startsWith('/pedidos/')) return 'Detalle de Pedido';
-        return '';
-    };
+    const getViewTitle = () => resolveViewTitle(location.pathname, flattenLeaves(navItems));
 
     const navLinkClasses = ({ isActive }: { isActive: boolean }) => `flex items-center gap-md px-lg py-md mx-sm rounded-r-md transition-colors text-left font-sans font-medium hover:bg-surface
         ${isActive
