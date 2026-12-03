@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     buildWhatsAppOrderText,
     buildWhatsAppOrderUrl,
+    buildWhatsAppChatUrl,
     buildWhatsAppOrder,
     type WhatsAppOrderLabels,
     type WhatsAppOrderInput,
@@ -145,5 +146,15 @@ describe('truncado por largo de URL (WAO-04)', () => {
     it('respeta maxUrlLength personalizado', () => {
         const { url } = buildWhatsAppOrder('50377777777', many, labels, { maxUrlLength: 900 });
         expect(url.length).toBeLessThanOrEqual(900);
+    });
+});
+
+describe('buildWhatsAppChatUrl', () => {
+    it('arma el link directo https://wa.me/<digitos> sin parametro text', () => {
+        expect(buildWhatsAppChatUrl('50377777777')).toBe('https://wa.me/50377777777');
+    });
+
+    it('conserva solo digitos (misma normalizacion que buildWhatsAppOrderUrl)', () => {
+        expect(buildWhatsAppChatUrl('+503 7777-7777')).toBe('https://wa.me/50377777777');
     });
 });

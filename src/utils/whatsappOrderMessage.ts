@@ -119,6 +119,11 @@ export function buildWhatsAppOrderText(
     return layout(input, labels, options.phone ?? '50300000000', options.maxUrlLength ?? DEFAULT_MAX_URL_LENGTH).text;
 }
 
+/** Link directo al chat `https://wa.me/<digitos>` (sin texto): para contacto, no para pedidos. */
+export function buildWhatsAppChatUrl(phone: string): string {
+    return `${CONFIG.WHATSAPP_BASE_URL}${toDigits(phone)}`;
+}
+
 /** URL `wa.me` con el texto codificado (`&`, `#`, emojis y acentos incluidos). */
 export function buildWhatsAppOrderUrl(phone: string, text: string): string {
     return `${urlPrefix(phone)}${encodeURIComponent(text)}`;

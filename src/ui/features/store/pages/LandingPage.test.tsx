@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ list: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), whatsapp: vi.fn() }));
 vi.mock('../../../../services/storeService', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../../services/storeService')>()),
     listProducts: mocks.list,
+    getStoreWhatsapp: mocks.whatsapp,
 }));
 
 import LandingPage from './LandingPage';
@@ -29,7 +30,10 @@ const renderPage = () =>
         </MemoryRouter>,
     );
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.whatsapp.mockResolvedValue('50377777777');
+});
 
 describe('LandingPage', () => {
     it('muestra hero, propuestas de valor, como pedir y contacto', async () => {
@@ -38,7 +42,8 @@ describe('LandingPage', () => {
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fruta fresca para tu negocio');
         expect(screen.getByRole('heading', { name: 'Por qué comprar con nosotros' })).toBeInTheDocument();
         expect(screen.getByRole('region', { name: 'Cómo pedir' })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Contacto comercial' })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Contacto comercial' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /^WhatsApp/ })).toHaveAttribute('href', 'https://wa.me/50377777777');
         await screen.findByRole('heading', { name: 'Productos destacados' });
     });
 
@@ -63,7 +68,7 @@ describe('LandingPage', () => {
         mocks.list.mockRejectedValue(new StoreError('store.errors.store_unavailable'));
         renderPage();
         expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Contacto comercial' })).toBeInTheDocument();
+        expect(await screen.findByRole('heading', { name: 'Contacto comercial' })).toBeInTheDocument();
         await vi.waitFor(() => expect(mocks.list).toHaveBeenCalled());
         expect(screen.queryByRole('heading', { name: 'Productos destacados' })).toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
@@ -90,5 +95,15 @@ describe('LandingPage', () => {
         expect(screen.getByRole('link', { name: 'Crear cuenta' })).toHaveAttribute('href', '/cuenta/registro');
         expect(screen.queryByText(/Próximamente/)).toBeNull();
         expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('sin numero de WhatsApp configurado (y contacto placeholder) no hay seccion de contacto ni enlaces muertos', async () => {
+        mocks.whatsapp.mockResolvedValue(null);
+        mocks.list.mockResolvedValue([mk('a', 'Banano')]);
+        renderPage();
+        await screen.findByRole('heading', { name: 'Productos destacados' });
+        expect(mocks.whatsapp).toHaveBeenCalled();
+        expect(screen.queryByRole('heading', { name: 'Contacto comercial' })).toBeNull();
+        expect(screen.queryByRole('link', { name: /^WhatsApp/ })).toBeNull();
     });
 });

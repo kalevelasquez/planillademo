@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BRAND } from '../../../../config/brand';
 import { ROUTES } from '../../../../config/storePaths';
+import { useStoreContact } from '../hooks/useStoreContact';
 
 const FOOT_LINK =
     'rounded text-sm text-white/80 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
 export const StoreFooter: React.FC = () => {
     const { t } = useTranslation();
+    const { hasContact } = useStoreContact();
 
     return (
         <footer className="bg-primary-dark text-white">
@@ -22,10 +24,12 @@ export const StoreFooter: React.FC = () => {
                     <Link to={ROUTES.STORE} className={FOOT_LINK}>
                         {t('store.nav.catalog')}
                     </Link>
-                    {/* <a> y no <Link>: BrowserRouter no hace scroll al hash; asi funciona desde cualquier pagina. */}
-                    <a href={`${ROUTES.LANDING}#contacto`} className={FOOT_LINK}>
-                        {t('store.nav.contact')}
-                    </a>
+                    {/* <a> y no <Link>: BrowserRouter no hace scroll al hash; asi funciona desde cualquier pagina. Se oculta si la seccion no se renderiza. */}
+                    {hasContact && (
+                        <a href={`${ROUTES.LANDING}#contacto`} className={FOOT_LINK}>
+                            {t('store.nav.contact')}
+                        </a>
+                    )}
                 </nav>
 
                 <div className="flex flex-col items-start gap-2" aria-label={t('store.footer.staffAria')} role="group">
