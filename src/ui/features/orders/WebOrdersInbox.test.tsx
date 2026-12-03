@@ -74,6 +74,14 @@ describe('WebOrdersInbox - listado', () => {
         expect(screen.getByText(/L1/)).toBeInTheDocument();
     });
 
+    it('muestra el telefono formateado (+503 XXXX-XXXX), no el valor crudo de la DB', async () => {
+        const o = ORDER('o1', 'PED-1');
+        mocks.list.mockResolvedValue([{ ...o, customer: { ...o.customer, phone: '50370000001' } }]);
+        renderInbox();
+        expect(await screen.findByText('+503 7000-0001')).toBeInTheDocument();
+        expect(screen.queryByText('50370000001')).not.toBeInTheDocument();
+    });
+
     it('vacio: mensaje', async () => {
         mocks.list.mockResolvedValue([]);
         renderInbox();

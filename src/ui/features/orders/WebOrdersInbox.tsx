@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { useWebOrderDecision } from './components/useWebOrderDecision';
 import { ChannelChip } from './components/ChannelChip';
 import { isGuestWhatsAppCustomer } from './webOrderRules';
+import { formatPhoneForDisplay } from '../../../utils/phoneUtils';
 
 const fmtMoney = (v: number) => `$${Number(v ?? 0).toFixed(2)}`;
 
@@ -89,7 +90,7 @@ const InboxContent: React.FC = () => {
                                 {order.customer.name && order.customer.name !== order.customer.businessName && (
                                     <div className="flex justify-between gap-sm"><span className="text-text-secondary font-medium">{t('orders.web.contact')}</span><span>{order.customer.name}</span></div>
                                 )}
-                                {order.customer.phone && <div className="text-text-secondary">{order.customer.phone}</div>}
+                                {order.customer.phone && <div className="text-text-secondary">{formatPhoneForDisplay(order.customer.phone)}</div>}
                                 {order.customer.email && <div className="text-text-secondary">{order.customer.email}</div>}
                                 {order.customer.address && (
                                     <div className="text-text-secondary">{[order.customer.address, order.customer.municipality, order.customer.department].filter(Boolean).join(', ')}</div>
