@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
+import { VisitStoreLink } from './VisitStoreLink';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Logger } from '../../utils/logger';
 import ShoppingCart from 'lucide-react/dist/esm/icons/shopping-cart';
@@ -252,6 +253,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                         </NavLink>
                     ))}
                 </div>
+
+                <div className="py-md border-t border-border shrink-0">
+                    <VisitStoreLink />
+                </div>
             </aside>
 
             {/* Main Content Area */}
@@ -361,6 +366,9 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                                     <ChevronRight size={16} className="text-text-secondary opacity-50" />
                                 </NavLink>
                             ))}
+                        </div>
+                        <div className="py-md border-t border-border">
+                            <VisitStoreLink onNavigate={() => setIsMobileMenuOpen(false)} />
                         </div>
                         <div className="p-lg border-t border-border mt-auto">
                             <p className="text-[10px] text-text-secondary text-center uppercase tracking-wider font-semibold">Teknergy v1.0</p>
