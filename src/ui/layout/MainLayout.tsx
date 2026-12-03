@@ -223,13 +223,13 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                     <img src={BrandLogo} alt="Logo Teknergy" className="h-10 w-auto object-contain shrink-0" />
                 </div>
 
-                <div className="flex-1 py-lg flex flex-col gap-xs overflow-y-auto">
+                <div className="flex-1 py-lg flex flex-col gap-xs overflow-y-auto overflow-x-hidden scrollbar-thin">
                     {navItems.map(entry => isGroup(entry) ? (
                         <div key={entry.label}>
                             <button
                                 type="button"
                                 onClick={() => toggleGroup(entry.label)}
-                                className="w-full flex items-center gap-md px-lg py-md mx-sm rounded-r-md transition-colors text-left font-sans font-medium hover:bg-surface text-text-secondary border-l-4 border-transparent"
+                                className="w-[calc(100%-2*var(--spacing-sm))] flex items-center gap-md px-lg py-md mx-sm rounded-r-md transition-colors text-left font-sans font-medium hover:bg-surface text-text-secondary border-l-4 border-transparent"
                             >
                                 {React.cloneElement(entry.icon as any, { size: 20 })}
                                 <span className="text-body flex-1">{entry.label}</span>
@@ -313,13 +313,13 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                             </button>
                         </div>
 
-                        <div className="flex-1 py-lg flex flex-col gap-xs overflow-y-auto">
+                        <div className="flex-1 py-lg flex flex-col gap-xs overflow-y-auto overflow-x-hidden scrollbar-thin">
                             {secondaryEntries.map(entry => isGroup(entry) ? (
                                 <div key={entry.label}>
                                     <button
                                         type="button"
                                         onClick={() => toggleGroup(entry.label)}
-                                        className="w-full flex items-center justify-between px-lg py-md mx-sm rounded-md transition-colors font-medium text-text-secondary border-l-4 border-transparent hover:bg-surface"
+                                        className="w-[calc(100%-2*var(--spacing-sm))] flex items-center justify-between px-lg py-md mx-sm rounded-md transition-colors font-medium text-text-secondary border-l-4 border-transparent hover:bg-surface"
                                     >
                                         <div className="flex items-center gap-md">
                                             {React.cloneElement(entry.icon as any, { size: 20 })}
