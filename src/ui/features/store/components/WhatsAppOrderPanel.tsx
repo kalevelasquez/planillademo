@@ -19,6 +19,8 @@ interface WhatsAppOrderPanelProps {
 export const WhatsAppOrderPanel: React.FC<WhatsAppOrderPanelProps> = ({ whatsappNumber, onClose }) => {
     const { t } = useTranslation();
     const session = useStoreSessionStore((s) => s.session);
+    // Hasta conocer la sesion guardada NO se decide invitado/cuenta (evita ver el formulario de invitado un instante).
+    const sessionLoading = useStoreSessionStore((s) => s.status) === 'loading';
     const isGuest = !session;
     const myAccount = useMyAccount(!isGuest);
     const captchaRef = useRef<CaptchaSlotHandle>(null);
@@ -51,6 +53,11 @@ export const WhatsAppOrderPanel: React.FC<WhatsAppOrderPanelProps> = ({ whatsapp
                 <h2 id="whatsapp-order-title" className="mb-md font-display text-2xl">
                     {t('store.whatsapp.title')}
                 </h2>
+                {sessionLoading ? (
+                    <p role="status" className="py-lg text-center text-sm text-ink-muted">
+                        {t('store.whatsapp.loading')}
+                    </p>
+                ) : (
                 <WhatsAppOrderForm
                     isGuest={isGuest}
                     account={account}
@@ -68,6 +75,7 @@ export const WhatsAppOrderPanel: React.FC<WhatsAppOrderPanelProps> = ({ whatsapp
                     onSubmit={flow.submit}
                     onCancel={onClose}
                 />
+                )}
             </div>
         </div>
     );

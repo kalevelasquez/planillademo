@@ -181,3 +181,45 @@ describe('WebOrdersInbox - rechazar', () => {
         expect(screen.queryByLabelText('Motivo del rechazo')).not.toBeInTheDocument();
     });
 });
+
+describe('WebOrdersInbox - canal WhatsApp (E4.2)', () => {
+    const WA = (id: string, n: string, source: 'whatsapp' | null) => {
+        const base = ORDER(id, n);
+        return { ...base, channel: 'whatsapp' as const, customer: { ...base.customer, source } };
+    };
+
+    it('pedido de invitado (channel y source whatsapp): chip WhatsApp y aviso de confirmar con el cliente', async () => {
+        mocks.list.mockResolvedValue([WA('o1', 'PED-1', 'whatsapp')]);
+        renderInbox();
+        await screen.findByText('PED-1');
+        expect(screen.getByTestId('channel-chip-whatsapp')).toHaveTextContent('WhatsApp');
+        expect(screen.getByText('Confirmá con el cliente por WhatsApp antes de aprobar.')).toBeInTheDocument();
+    });
+
+    it('pedido por WhatsApp de un cliente con cuenta (source null): chip SIN aviso', async () => {
+        mocks.list.mockResolvedValue([WA('o1', 'PED-1', null)]);
+        renderInbox();
+        await screen.findByText('PED-1');
+        expect(screen.getByTestId('channel-chip-whatsapp')).toBeInTheDocument();
+        expect(screen.queryByText(/Confirmá con el cliente por WhatsApp/)).not.toBeInTheDocument();
+    });
+
+    it('pedido de tienda: ni chip ni aviso', async () => {
+        mocks.list.mockResolvedValue([{ ...ORDER('o1', 'PED-1'), channel: 'tienda', customer: { ...ORDER('o1', 'PED-1').customer, source: null } }]);
+        renderInbox();
+        await screen.findByText('PED-1');
+        expect(screen.queryByTestId('channel-chip-whatsapp')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Confirmá con el cliente por WhatsApp/)).not.toBeInTheDocument();
+    });
+
+    it('aprobar y rechazar siguen igual en un pedido de invitado', async () => {
+        mocks.list.mockResolvedValueOnce([WA('o1', 'PED-1', 'whatsapp')]).mockResolvedValueOnce([]);
+        mocks.approve.mockResolvedValue('PED-1');
+        renderInbox();
+        expect(await screen.findByRole('button', { name: 'Rechazar' })).toBeEnabled();
+        await userEvent.click(screen.getByRole('button', { name: 'Aprobar' }));
+        expect(screen.getByText('¿Aprobar pedido PED-1?')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+        await waitFor(() => expect(mocks.approve).toHaveBeenCalledWith('o1'));
+    });
+});

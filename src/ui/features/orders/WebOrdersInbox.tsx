@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { CheckCircle2, Globe, Loader2, RefreshCw, StickyNote, XCircle } from 'lucide-react';
+import { CheckCircle2, Globe, Loader2, MessageCircle, RefreshCw, StickyNote, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { orderService, WebOrderError } from '../../../services/orderService';
@@ -9,6 +9,8 @@ import { useOrderApproval } from '../../../hooks/useCanApproveOrders';
 import { Button } from '../../components/Button';
 import { PageHeader } from '../../components/PageHeader';
 import { useWebOrderDecision } from './components/useWebOrderDecision';
+import { ChannelChip } from './components/ChannelChip';
+import { isGuestWhatsAppCustomer } from './webOrderRules';
 
 const fmtMoney = (v: number) => `$${Number(v ?? 0).toFixed(2)}`;
 
@@ -67,12 +69,20 @@ const InboxContent: React.FC = () => {
                     {orders.map(order => (
                         <article key={order.id} className="bg-white rounded-lg shadow-cards border border-border p-md flex flex-col gap-md">
                             <header className="flex flex-wrap items-start justify-between gap-sm">
-                                <div className="flex flex-col">
+                                <div className="flex flex-col gap-1">
                                     <span className="font-display font-bold text-heading text-lg" translate="no">{order.orderNumber}</span>
+                                    <ChannelChip channel={order.channel} />
                                     <span className="text-caption text-text-secondary">{fmtDate(order.createdAt)}</span>
                                 </div>
                                 <span className="font-display font-bold text-primary text-xl">{fmtMoney(order.totalAmount)}</span>
                             </header>
+
+                            {isGuestWhatsAppCustomer(order.customer) && (
+                                <div role="note" className="flex items-start gap-2 rounded-md border border-success/30 bg-success/10 p-2 text-caption font-semibold text-success">
+                                    <MessageCircle size={14} className="mt-0.5 shrink-0" />
+                                    <p>{t('orders.web.confirmByWhatsApp')}</p>
+                                </div>
+                            )}
 
                             <div className="bg-surface rounded-md p-sm border border-border text-caption flex flex-col gap-xs">
                                 <div className="flex justify-between gap-sm"><span className="text-text-secondary font-medium">{t('orders.web.customer')}</span><span className="font-bold text-heading">{order.customer.businessName}</span></div>

@@ -21,6 +21,7 @@ import { Pagination } from '../../components/Pagination';
 
 import { Plus, X, Building, User, Phone, ShoppingCart, Search, Loader2, MessageCircle, MapPin, Tag, SlidersHorizontal, Edit2, History } from 'lucide-react';
 import { CustomerHistoryModal } from './components/CustomerHistoryModal';
+import { GuestBadge } from './components/GuestBadge';
 
 
 interface CustomerListViewProps {
@@ -65,9 +66,13 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
         setFilters({ ...filters, ...newFilters });
     };
 
+    // Limpiar filtros NO toca el toggle de invitados: es una preferencia de vista, no un filtro de busqueda.
     const clearFilters = () => {
-        setFilters({});
+        setFilters({ hideGuests: filters.hideGuests });
     };
+
+    const showToolbar = (cust: number) =>
+        cust > 0 || searchTerm || isLoading || filters.hideGuests === false || Object.keys(filters).some(k => k !== 'hideGuests');
 
     const [showFilters, setShowFilters] = useState(false);
 
@@ -121,7 +126,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
             <div className="bg-white rounded-lg shadow-cards border border-border flex flex-col w-full flex-1 min-h-0 overflow-hidden relative">
 
                 {/* ── Toolbar: Búsqueda + Filtros + Nuevo Cliente ── */}
-                {(customers.length > 0 || searchTerm || isLoading || Object.keys(filters).length > 0) && (
+                {showToolbar(customers.length) && (
                     <div className="sticky top-0 z-20 bg-surface/80 backdrop-blur-sm border-b border-border p-md flex flex-row gap-sm items-center justify-between animate-in fade-in slide-in-from-top-2 duration-300">
                         <InputField
                             isSearch
@@ -150,6 +155,18 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
                             <span className="hidden sm:inline-block">{t('customers.new_customer')}</span>
                         </Button>
                     </div>
+                )}
+
+                {showToolbar(customers.length) && (
+                    <label className="flex items-center gap-2 px-md py-2 border-b border-border bg-surface/20 text-caption font-semibold text-text-secondary cursor-pointer select-none">
+                        <input
+                            type="checkbox"
+                            checked={filters.hideGuests === true}
+                            onChange={(e) => handleFilterChange({ hideGuests: e.target.checked })}
+                            className="h-4 w-4 accent-primary"
+                        />
+                        {t('customers.hideGuests')}
+                    </label>
                 )}
 
                 {/* ── Barra de Filtros Avanzados (CA2) ── */}
@@ -302,6 +319,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
                                             </div>
                                         </div>
                                         <div className="flex flex-wrap gap-2 mb-1">
+                                            <GuestBadge source={customer.source} />
                                             {customer.department && (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary/5 text-primary text-[10px] font-bold rounded-full border border-primary/10">
                                                     <MapPin size={10} /> {customer.department}
@@ -435,7 +453,10 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
                                             {customers.map(customer => (
                                                 <tr key={customer.id} className="hover:bg-surface/50 transition-colors group">
                                                     <td className="p-md font-semibold text-heading">
-                                                        {customer.business_name}
+                                                        <div className="flex flex-col gap-1">
+                                                            {customer.business_name}
+                                                            <GuestBadge source={customer.source} />
+                                                        </div>
                                                     </td>
                                                     <td className="p-md text-body text-text-secondary">
                                                         <div className="flex items-center gap-2">

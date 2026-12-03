@@ -45,6 +45,8 @@ export interface OrderDTO {
     status: string;
     /** Origen del pedido: 'web' = tienda para clientes finales (D2). Ausente => se trata como interno. */
     origin?: 'interno' | 'web';
+    /** Canal del pedido web: 'whatsapp' = "Pedir por WhatsApp" (E4.2). Ausente => 'tienda'. */
+    channel?: 'tienda' | 'whatsapp' | null;
     subtotal: number;
     discount_type: 'percentage' | 'fixed' | null;
     discount_amount: number;
@@ -161,6 +163,7 @@ export interface PendingWebOrder {
     id: string;
     orderNumber: string;
     createdAt: string;
+    channel: 'tienda' | 'whatsapp';
     notes: string | null;
     subtotal: number;
     totalAmount: number;
@@ -173,6 +176,8 @@ export interface PendingWebOrder {
         address: string | null;
         department: string | null;
         municipality: string | null;
+        /** 'whatsapp' = invitado creado por "Pedir por WhatsApp" (sin cuenta); null = cliente con cuenta. */
+        source: 'whatsapp' | null;
     };
     items: PendingWebOrderItem[];
 }
@@ -181,12 +186,13 @@ interface PendingWebOrderRow {
     id: string;
     order_number: string;
     created_at: string;
+    channel?: string | null;
     notes?: string | null;
     subtotal?: number | string | null;
     total_amount?: number | string | null;
     customer?: {
         id: string; name?: string | null; business_name?: string | null; phone?: string | null; email?: string | null;
-        address?: string | null; department?: string | null; municipality?: string | null;
+        address?: string | null; department?: string | null; municipality?: string | null; source?: string | null;
     } | null;
     items?: {
         id: string; product_id: string; name?: string | null; caliber?: string | null; quality?: string | null;
@@ -197,12 +203,19 @@ interface PendingWebOrderRow {
 
 const BLANK_REASON = /^[\s\u00a0]*$/;
 
+/** Columnas del listado y de la exportacion de pedidos (incluye `origin` y `channel` para los chips). */
+export const ORDER_LIST_SELECT =
+    'id, order_number, created_at, status, origin, channel, customer_id, seller_id, notes, tenant_id, ' +
+    'subtotal, discount_type, discount_amount, total_amount, ' +
+    'customers(id, business_name, contact_name, phone, price_type, tenant_id), ' +
+    'creator:user_profiles!orders_seller_id_fkey(full_name)';
+
 export const orderService = {
     async getOrderById(orderId: string): Promise<OrderDTO | null> {
         const { data, error } = await supabase
             .from('orders')
             .select(
-                'id, order_number, created_at, status, origin, customer_id, seller_id, handled_by, notes, tenant_id, ' +
+                'id, order_number, created_at, status, origin, channel, customer_id, seller_id, handled_by, notes, tenant_id, ' +
                 'subtotal, discount_type, discount_amount, total_amount, ' +
                 'customers(id, business_name, contact_name, phone, address, department, municipality, identification_number, internal_code), ' +
                 'creator:user_profiles!orders_seller_id_fkey(full_name), ' +
@@ -228,13 +241,7 @@ export const orderService = {
         // Revertimos a left join normal (sin !inner) para evitar problemas si un pedido no tiene cliente.
         let query = supabase
             .from('orders')
-            .select(
-                'id, order_number, created_at, status, origin, customer_id, seller_id, notes, tenant_id, ' +
-                'subtotal, discount_type, discount_amount, total_amount, ' +
-                'customers(id, business_name, contact_name, phone, price_type, tenant_id), ' +
-                'creator:user_profiles!orders_seller_id_fkey(full_name)',
-                { count: 'exact' }
-            )
+            .select(ORDER_LIST_SELECT, { count: 'exact' })
             .eq('tenant_id', tenantId);
 
         if (searchQuery) {
@@ -290,12 +297,7 @@ export const orderService = {
     ): Promise<OrderDTO[]> {
         let query = supabase
             .from('orders')
-            .select(
-                'id, order_number, created_at, status, origin, customer_id, seller_id, notes, tenant_id, ' +
-                'subtotal, discount_type, discount_amount, total_amount, ' +
-                'customers(id, business_name, contact_name, phone, price_type, tenant_id), ' +
-                'creator:user_profiles!orders_seller_id_fkey(full_name)'
-            )
+            .select(ORDER_LIST_SELECT)
             .eq('tenant_id', tenantId);
 
         if (searchQuery) {
@@ -834,6 +836,7 @@ export const orderService = {
             id: r.id,
             orderNumber: r.order_number,
             createdAt: r.created_at,
+            channel: r.channel === 'whatsapp' ? 'whatsapp' : 'tienda',
             notes: r.notes ?? null,
             subtotal: Number(r.subtotal ?? 0),
             totalAmount: Number(r.total_amount ?? 0),
@@ -846,6 +849,7 @@ export const orderService = {
                 address: r.customer?.address ?? null,
                 department: r.customer?.department ?? null,
                 municipality: r.customer?.municipality ?? null,
+                source: r.customer?.source === 'whatsapp' ? 'whatsapp' : null,
             },
             items: (r.items ?? []).map(i => ({
                 id: i.id,

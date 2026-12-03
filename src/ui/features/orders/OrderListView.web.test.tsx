@@ -111,3 +111,16 @@ describe('OrderListView - regresion', () => {
         expect(screen.getAllByText('Web').length).toBeGreaterThan(0);
     });
 });
+
+describe('OrderListView - chip WhatsApp (E4.2)', () => {
+    it('channel whatsapp muestra el chip WhatsApp (ademas del chip Web)', async () => {
+        await renderList(ORDER({ channel: 'whatsapp' }));
+        expect(screen.getAllByTestId('channel-chip-whatsapp').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Web').length).toBeGreaterThan(0);
+    });
+
+    it.each([[{ channel: 'tienda' }], [{}], [{ channel: null }]])('sin channel whatsapp (%j) NO hay chip WhatsApp', async (over) => {
+        await renderList(ORDER(over));
+        expect(screen.queryByTestId('channel-chip-whatsapp')).not.toBeInTheDocument();
+    });
+});

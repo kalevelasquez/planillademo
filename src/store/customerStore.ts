@@ -32,7 +32,8 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
     totalPages: 1,
     hasMore: false,
     searchQuery: '',
-    filters: {},
+    // Invitados de WhatsApp ocultos por defecto (CGV-01); el admin apaga el toggle en el listado.
+    filters: { hideGuests: true },
 
     /**
      * fetchCustomers — Modo "Load More" (Mobile)

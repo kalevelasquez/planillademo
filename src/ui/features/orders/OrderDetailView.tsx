@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '../../../context/ToastContext';
 import { useOrderApproval } from '../../../hooks/useCanApproveOrders';
 import { isWebPending } from './webOrderRules';
+import { ChannelChip } from './components/ChannelChip';
 import { useWebOrderDecision } from './components/useWebOrderDecision';
 
 // ── Formateo ──
@@ -356,6 +357,7 @@ export const OrderDetailView: React.FC<{
                             </div>
                         </div>
                         <div className="flex items-center justify-between sm:justify-end gap-3">
+                            <ChannelChip channel={order.channel} />
                             <StatusBadge status={order.status} />
                         </div>
                     </div>

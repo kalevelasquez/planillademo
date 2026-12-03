@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
     rpc: vi.fn(),
     insert: vi.fn(),
+    select: vi.fn(),
 }));
 
 vi.mock('./authService', () => {
@@ -19,19 +20,23 @@ vi.mock('./authService', () => {
                 },
                 update: () => ({ eq: () => Promise.resolve({ error: null }) }),
                 delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
-                select: () => ({
-                    eq: () => ({
+                select: (cols: string) => {
+                    mocks.select(cols);
+                    return {
                         eq: () => ({
-                            order: () => ({ limit: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }),
+                            maybeSingle: () => Promise.resolve({ data: null, error: null }),
+                            eq: () => ({
+                                order: () => ({ limit: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }),
+                            }),
                         }),
-                    }),
-                }),
+                    };
+                },
             }),
         },
     };
 });
 
-import { orderService, WebOrderError } from './orderService';
+import { orderService, WebOrderError, ORDER_LIST_SELECT } from './orderService';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -143,6 +148,21 @@ describe('orderService.listPendingWebOrders', () => {
         expect(res[0].totalAmount).toBe(10);
     });
 
+    it('mapea channel y customer.source (E4.2); ausentes => tienda / null', async () => {
+        mocks.rpc.mockResolvedValue({
+            data: [
+                { id: 'o1', order_number: 'PED-1', created_at: 'x', channel: 'whatsapp', customer: { id: 'c1', source: 'whatsapp' }, items: [] },
+                { id: 'o2', order_number: 'PED-2', created_at: 'x', channel: 'tienda', customer: { id: 'c2', source: null }, items: [] },
+                { id: 'o3', order_number: 'PED-3', created_at: 'x', customer: { id: 'c3' }, items: [] },
+                { id: 'o4', order_number: 'PED-4', created_at: 'x', channel: 'otro', customer: { id: 'c4', source: 'otro' }, items: [] },
+            ],
+            error: null,
+        });
+        const res = await orderService.listPendingWebOrders();
+        expect(res.map((o) => o.channel)).toEqual(['whatsapp', 'tienda', 'tienda', 'tienda']);
+        expect(res.map((o) => o.customer.source)).toEqual(['whatsapp', null, null, null]);
+    });
+
     it('null del RPC => lista vacia', async () => {
         mocks.rpc.mockResolvedValue({ data: null, error: null });
         expect(await orderService.listPendingWebOrders()).toEqual([]);
@@ -153,5 +173,18 @@ describe('orderService.listPendingWebOrders', () => {
         const err = await orderService.listPendingWebOrders().catch((e) => e);
         expect(err).toBeInstanceOf(WebOrderError);
         expect(err.kind).toBe('forbidden');
+    });
+});
+
+describe('orderService - columna channel en los SELECT de pedidos (E4.2)', () => {
+    it('el SELECT del listado/exportacion incluye channel', () => {
+        expect(ORDER_LIST_SELECT).toMatch(/\bchannel\b/);
+        expect(ORDER_LIST_SELECT).toMatch(/\borigin\b/);
+    });
+
+    it('getOrderById pide channel', async () => {
+        await orderService.getOrderById('o1');
+        expect(mocks.select).toHaveBeenCalledTimes(1);
+        expect(String(mocks.select.mock.calls[0][0])).toMatch(/\bchannel\b/);
     });
 });

@@ -8,10 +8,12 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { InputField } from '../../components/InputField';
 import { formatPhoneForDB, formatPhoneForInput } from '../../../utils/phoneUtils';
 import { useToast } from '../../../context/ToastContext';
+import { StoreWhatsappSection } from './components/StoreWhatsappSection';
 
 export const SettingsView: React.FC = () => {
     const { profile } = useAuthStore();
     const { showToast } = useToast();
+    const isAdmin = Array.isArray(profile?.roles) ? profile.roles.includes('admin') : profile?.role === 'admin';
     const {
         dispatchers, isLoading, fetchDispatchers,
         addDispatcher, editDispatcher, removeDispatcher
@@ -102,6 +104,8 @@ export const SettingsView: React.FC = () => {
                 title="Configuraciones"
                 description="Gestiona las preferencias y contactos del sistema."
             />
+
+            {isAdmin && <StoreWhatsappSection />}
 
             <div className="bg-white rounded-lg shadow-cards border border-border overflow-hidden">
                 <div className="p-md sm:p-lg border-b border-border flex justify-between items-center gap-2">

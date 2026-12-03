@@ -39,6 +39,7 @@ const REQUIRED = [
         'submit',
         'sending',
         'cancel',
+        'loading',
         'loginHint',
         'captchaFailed',
         'degraded',
@@ -55,6 +56,14 @@ const REQUIRED = [
         'msg.address',
     ].map((k) => `store.whatsapp.${k}`),
     'store.errors.invalid_channel',
+    // E4.4: panel (pedidos por WhatsApp, clientes invitados, ajustes de la tienda)
+    'orders.web.channelWhatsapp',
+    'orders.web.confirmByWhatsApp',
+    'customers.guestBadge',
+    'customers.hideGuests',
+    ...[
+        'title', 'label', 'help', 'preview', 'save', 'clear', 'saved', 'cleared', 'invalid', 'adminOnly', 'error', 'loading',
+    ].map((k) => `settings.storeWhatsapp.${k}`),
     'inventory.image.label',
     'inventory.image.invalidType',
     'inventory.image.tooLarge',
@@ -75,5 +84,13 @@ describe('i18n store.* e inventory.image.* (es/en)', () => {
             flatten({ store: (d as Record<string, unknown>).store ?? {}, inventory: (d as Record<string, unknown>).inventory ?? {} }).sort();
         expect(pick(es)).toEqual(pick(en));
         expect(pick(es).length).toBeGreaterThanOrEqual(REQUIRED.length);
+    });
+});
+
+describe('i18n panel de pedidos por WhatsApp (E4.4)', () => {
+    it('settings.storeWhatsapp tiene las mismas claves en es y en', () => {
+        const pick = (d: unknown) => flatten({ settings: (d as Record<string, unknown>).settings ?? {} }).sort();
+        expect(pick(es)).toEqual(pick(en));
+        expect(pick(es).length).toBeGreaterThan(0);
     });
 });

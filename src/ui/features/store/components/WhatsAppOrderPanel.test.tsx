@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     account: vi.fn(),
     reset: vi.fn(),
     session: { current: null as unknown },
+    status: { current: 'ready' as 'ready' | 'loading' },
     siteKey: { current: 'site-key' },
 }));
 
@@ -28,7 +29,7 @@ vi.mock('../../../../config/env', () => ({
 }));
 vi.mock('../../../../store/storeSessionStore', () => ({
     useStoreSessionStore: (selector?: (s: unknown) => unknown) => {
-        const state = { session: mocks.session.current, status: 'ready' };
+        const state = { session: mocks.session.current, status: mocks.status.current };
         return selector ? selector(state) : state;
     },
 }));
@@ -96,6 +97,7 @@ const submit = () => userEvent.click(screen.getByRole('button', { name: 'Enviar 
 beforeEach(() => {
     vi.clearAllMocks();
     mocks.session.current = null;
+    mocks.status.current = 'ready';
     mocks.siteKey.current = 'site-key';
     mocks.account.mockResolvedValue({
         contactName: 'Ana Perez',
@@ -114,6 +116,25 @@ beforeEach(() => {
 afterEach(() => {
     Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
     vi.restoreAllMocks();
+});
+
+describe('WhatsAppOrderPanel - sesion cargando (FIX-B)', () => {
+    it('mientras la sesion de tienda carga NO muestra el formulario de invitado (ni captcha) y si un estado de carga', async () => {
+        mocks.status.current = 'loading';
+        renderPanel();
+        expect(screen.getByRole('status')).toHaveTextContent('Cargando...');
+        expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'resolver-captcha' })).not.toBeInTheDocument();
+        expect(mocks.account).not.toHaveBeenCalled();
+    });
+
+    it('con sesion ya resuelta (ready + sesion) muestra el formulario de cuenta, nunca el de invitado', async () => {
+        mocks.session.current = { user: { id: 'u1' } };
+        renderPanel();
+        await waitFor(() => expect(mocks.account).toHaveBeenCalled());
+        expect(screen.queryByLabelText('Teléfono')).not.toBeInTheDocument();
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
 });
 
 describe('WhatsAppOrderPanel - invitado', () => {

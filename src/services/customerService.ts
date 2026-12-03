@@ -15,6 +15,8 @@ export interface Customer {
     notes?: string | null;
     status: 'activo' | 'inactivo';
     price_type: 'empleado' | 'cliente' | 'mayoreo';
+    /** 'whatsapp' = invitado creado por "Pedir por WhatsApp" (sin cuenta); null/ausente = cliente normal. */
+    source?: 'whatsapp' | null;
     created_at: string;
     deleted_at: string | null;
     seller?: {
@@ -22,13 +24,15 @@ export interface Customer {
     } | null;
 }
 
-export type CreateCustomerDTO = Omit<Customer, 'id' | 'created_at' | 'deleted_at' | 'seller' | 'status'> & { status?: string };
+export type CreateCustomerDTO = Omit<Customer, 'id' | 'created_at' | 'deleted_at' | 'seller' | 'status' | 'source'> & { status?: string };
 export type UpdateCustomerDTO = Partial<CreateCustomerDTO>;
 
 export interface CustomerFilters {
     status?: string;
     price_type?: string;
     department?: string;
+    /** true => excluye invitados de WhatsApp (`source IS NULL`). Opt-in: solo el listado de Clientes lo activa. */
+    hideGuests?: boolean;
 }
 
 export interface GetCustomersResult {
@@ -67,6 +71,10 @@ export const customerService = {
         }
         if (filters?.department) {
             query = query.ilike('department', `%${filters.department}%`);
+        }
+
+        if (filters?.hideGuests) {
+            query = query.is('source', null);
         }
 
         query = query.is('deleted_at', null).order('created_at', { ascending: false });

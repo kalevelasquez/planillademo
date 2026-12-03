@@ -30,6 +30,7 @@ import { useOrderActions } from './hooks/useOrderActions';
 import { useDispatcherStore } from '../../../store/dispatcherStore';
 import { useOrderApproval } from '../../../hooks/useCanApproveOrders';
 import { isWebPending } from './webOrderRules';
+import { ChannelChip } from './components/ChannelChip';
 
 // Chip de origen: marca los pedidos que vienen de la tienda web
 const WebChip: React.FC<{ label: string }> = ({ label }) => (
@@ -507,7 +508,12 @@ export const OrderListView: React.FC<{
                                                         >
                                                             <span translate="no">{order.order_number}</span>
                                                         </button>
-                                                        {order.origin === 'web' && <WebChip label={t('orders.web.originWeb')} />}
+                                                        {order.origin === 'web' && (
+                                                            <div className="flex flex-wrap gap-1">
+                                                                <WebChip label={t('orders.web.originWeb')} />
+                                                                <ChannelChip channel={order.channel} />
+                                                            </div>
+                                                        )}
                                                         <span className="text-caption text-text-secondary truncate pr-2">{date} · {time}</span>
                                                     </div>
                                                     <StatusBadge status={order.status} />
@@ -681,7 +687,10 @@ export const OrderListView: React.FC<{
                                                                     <span translate="no">{order.order_number}</span>
                                                                 </button>
                                                                 {order.origin === 'web' && (
-                                                                    <div className="mt-1"><WebChip label={t('orders.web.originWeb')} /></div>
+                                                                    <div className="mt-1 flex flex-wrap gap-1">
+                                                                        <WebChip label={t('orders.web.originWeb')} />
+                                                                        <ChannelChip channel={order.channel} />
+                                                                    </div>
                                                                 )}
                                                             </td>
                                                             <td className="p-md">

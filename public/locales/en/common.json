@@ -34,7 +34,25 @@
         "retry": "[EN] Reintentar",
         "advertencia_fecha_fuera_quincena": "[EN] La fecha está fuera del rango de la quincena que se está calculando."
     },
+    "settings": {
+        "storeWhatsapp": {
+            "title": "Online store",
+            "label": "Store WhatsApp",
+            "help": "Number that receives the orders customers send through WhatsApp from the store. If you remove it, the \"Order via WhatsApp\" button is hidden.",
+            "preview": "Link preview",
+            "save": "Save number",
+            "clear": "Remove number",
+            "saved": "Number saved",
+            "cleared": "Number removed",
+            "invalid": "Enter a valid 8-digit number (starts with 2, 6 or 7).",
+            "adminOnly": "Only an administrator can change this number.",
+            "error": "We could not complete the operation. Please try again.",
+            "loading": "Loading..."
+        }
+    },
     "customers": {
+        "guestBadge": "Guest (WhatsApp)",
+        "hideGuests": "Hide guests",
         "header_title": "[EN] Gestión de Clientes",
         "header_desc": "[EN] Administra tu base de datos de clientes, asigna vendedores y consulta el historial de pedidos.",
         "search_placeholder": "[EN] Buscar por nombre de empresa o código...",
@@ -1855,6 +1873,8 @@
             "inboxDesc": "Store customer orders waiting for approval.",
             "goToInbox": "Pending web orders",
             "originWeb": "Web",
+            "channelWhatsapp": "WhatsApp",
+            "confirmByWhatsApp": "Confirm with the customer via WhatsApp before approving.",
             "approve": "Approve",
             "reject": "Reject",
             "rejectReason": "Rejection reason",
@@ -2590,6 +2610,7 @@
             "submit": "Send via WhatsApp",
             "sending": "Sending…",
             "cancel": "Cancel",
+            "loading": "Loading...",
             "loginHint": "Have an account? Sign in",
             "captchaFailed": "We could not verify that you are a person. Please try again.",
             "degraded": "We are taking you to WhatsApp; the order is confirmed over chat.",

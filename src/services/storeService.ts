@@ -1,10 +1,7 @@
 import { storeSupabase } from '../config/storeSupabaseClient';
 import { STORE_TENANT_ID } from '../config/env';
 import { normalizeSvPhone } from '../utils/phoneUtils';
-import {
-    classifyGuestOrderResult,
-    type WhatsAppOrderOutcome,
-} from '../ui/features/store/whatsappOrderFlow';
+import { classifyGuestOrderResult, type WhatsAppOrderOutcome } from './whatsappOrderErrors';
 
 /**
  * storeService.ts

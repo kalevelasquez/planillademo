@@ -143,3 +143,19 @@ describe('OrderDetailView - regresion (comportamiento actual intacto)', () => {
         expect(screen.getByText('Duplicar')).toBeInTheDocument();
     });
 });
+
+describe('OrderDetailView - chip WhatsApp (E4.2)', () => {
+    it('channel whatsapp muestra el chip y conserva Aprobar/Rechazar', async () => {
+        renderDetail(ORDER({ channel: 'whatsapp' }));
+        await waitLoaded();
+        expect(screen.getByTestId('channel-chip-whatsapp')).toHaveTextContent('WhatsApp');
+        expect(screen.getByRole('button', { name: 'Aprobar' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Rechazar' })).toBeInTheDocument();
+    });
+
+    it.each([[{ channel: 'tienda' }], [{}]])('sin channel whatsapp (%j) no hay chip', async (over) => {
+        renderDetail(ORDER(over));
+        await waitLoaded();
+        expect(screen.queryByTestId('channel-chip-whatsapp')).not.toBeInTheDocument();
+    });
+});

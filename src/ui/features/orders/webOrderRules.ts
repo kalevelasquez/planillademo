@@ -6,3 +6,11 @@
  */
 export const isWebPending = (order: { origin?: string | null; status?: string | null } | null | undefined): boolean =>
     order?.origin === 'web' && order?.status === 'Pending';
+
+/** Pedido enviado por el flujo "Pedir por WhatsApp" de la tienda (E4.2). */
+export const isWhatsAppOrder = (order: { channel?: string | null } | null | undefined): boolean =>
+    order?.channel === 'whatsapp';
+
+/** Cliente creado como invitado por WhatsApp (sin cuenta): hay que confirmar con el por chat antes de aprobar (E4.2). */
+export const isGuestWhatsAppCustomer = (customer: { source?: string | null } | null | undefined): boolean =>
+    customer?.source === 'whatsapp';

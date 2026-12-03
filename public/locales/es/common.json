@@ -39,7 +39,25 @@
         "retry": "Reintentar",
         "advertencia_fecha_fuera_quincena": "La fecha está fuera del rango de la quincena que se está calculando."
     },
+    "settings": {
+        "storeWhatsapp": {
+            "title": "Tienda en línea",
+            "label": "WhatsApp de la tienda",
+            "help": "Número al que llegan los pedidos que los clientes envían por WhatsApp desde la tienda. Si lo quitás, el botón \"Pedir por WhatsApp\" deja de mostrarse.",
+            "preview": "Vista previa del enlace",
+            "save": "Guardar número",
+            "clear": "Quitar número",
+            "saved": "Número guardado",
+            "cleared": "Número quitado",
+            "invalid": "Ingresá un número válido de 8 dígitos (empieza con 2, 6 o 7).",
+            "adminOnly": "Solo un administrador puede cambiar este número.",
+            "error": "No pudimos completar la operación. Intentá de nuevo.",
+            "loading": "Cargando..."
+        }
+    },
     "customers": {
+        "guestBadge": "Invitado (WhatsApp)",
+        "hideGuests": "Ocultar invitados",
         "header_title": "Gestión de Clientes",
         "header_desc": "Administre su base de datos de clientes, asigne vendedores y consulte el historial de pedidos.",
         "search_placeholder": "Buscar por nombre de empresa o código...",
@@ -1862,6 +1880,8 @@
             "inboxDesc": "Pedidos de clientes de la tienda pendientes de aprobación.",
             "goToInbox": "Pedidos web pendientes",
             "originWeb": "Web",
+            "channelWhatsapp": "WhatsApp",
+            "confirmByWhatsApp": "Confirmá con el cliente por WhatsApp antes de aprobar.",
             "approve": "Aprobar",
             "reject": "Rechazar",
             "rejectReason": "Motivo del rechazo",
@@ -2596,6 +2616,7 @@
             "submit": "Enviar por WhatsApp",
             "sending": "Enviando…",
             "cancel": "Cancelar",
+            "loading": "Cargando...",
             "loginHint": "¿Tenés cuenta? Iniciá sesión",
             "captchaFailed": "No pudimos verificar que sos una persona. Intentá de nuevo.",
             "degraded": "Te llevamos a WhatsApp; el pedido se confirma por chat.",
