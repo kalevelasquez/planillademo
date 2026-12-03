@@ -95,3 +95,67 @@ Al crearse una orden web, el sistema MUST insertar en `notificaciones` (tipo `pe
 - GIVEN una notificación `pedido_web`
 - WHEN el usuario la abre
 - THEN navega a la bandeja de pedidos web; otros tipos mantienen su ruta actual
+
+## Batch E: pedidos de WhatsApp en la bandeja (delta)
+
+### Requirement: [WOA-E1] Chip de canal
+
+La bandeja y la lista de pedidos MUST mostrar el chip "WhatsApp" en pedidos con `channel='whatsapp'`; los de `channel='tienda'` MUST mostrar el chip web existente. `list_pending_web_orders` MUST devolver `channel`.
+
+#### Scenario: Chip WhatsApp
+- GIVEN un Pending web con `channel='whatsapp'`
+- WHEN el staff abre la bandeja o la lista
+- THEN ve el chip "WhatsApp"
+
+#### Scenario: Chip web
+- GIVEN un Pending web con `channel='tienda'`
+- WHEN lo ve
+- THEN muestra el chip web actual
+
+### Requirement: [WOA-E2] Aviso de confirmar con el cliente
+
+En pedidos de WhatsApp de cliente invitado (cliente con `source='whatsapp'`), la UI de aprobación MUST mostrar "Confirmá con el cliente por WhatsApp antes de aprobar". El aviso es solo informativo y MUST NOT bloquear la aprobación.
+
+#### Scenario: Aviso en invitado
+- GIVEN un Pending de WhatsApp de un invitado
+- WHEN el staff abre el detalle o el flujo de aprobar
+- THEN ve el texto de confirmación
+
+#### Scenario: Sin aviso en otros
+- GIVEN un Pending de `channel='tienda'` o de WhatsApp con cuenta
+- WHEN lo abre
+- THEN no ve el aviso
+
+#### Scenario: No bloquea
+- GIVEN el aviso visible
+- WHEN un autorizado aprueba
+- THEN la aprobación procede con las reglas normales
+
+### Requirement: [WOA-E3] Aprobar, rechazar y bloqueo idénticos a D1/D2
+
+Los pedidos de WhatsApp MUST aprobarse, rechazarse y bloquearse exactamente como los demás web: mismo RPC, permisos, validación de stock con `FOR UPDATE`, descuento al pasar Pending→Approved, rechazo sin tocar stock, motivo de rechazo y guard de bloqueo de pedidos web Pending. Los guards, el trigger de stock, la policy y las autoverificaciones MUST seguir comparando `origin='web'` sin cambios.
+
+#### Scenario: Aprobar WhatsApp
+- GIVEN un Pending de WhatsApp con stock suficiente
+- WHEN un autorizado aprueba
+- THEN Approved, `seller_id` = aprobador y stock descontado
+
+#### Scenario: Stock insuficiente al aprobar
+- GIVEN stock insuficiente al momento de aprobar
+- WHEN se aprueba
+- THEN error y sigue Pending
+
+#### Scenario: Rechazar WhatsApp
+- GIVEN un Pending de WhatsApp
+- WHEN se rechaza con motivo
+- THEN estado rechazado, motivo guardado y stock sin cambios
+
+#### Scenario: Edición bloqueada
+- GIVEN un Pending web de WhatsApp
+- WHEN se intenta editar o borrar por rol API
+- THEN el guard lo rechaza como a cualquier Pending web
+
+#### Scenario: Visibilidad own
+- GIVEN un vendedor con scope `own`
+- WHEN abre la bandeja
+- THEN ve los Pending de WhatsApp con seller NULL de su tenant y no los de otro tenant

@@ -145,3 +145,34 @@ Si la suma del stock vendible de los lotes del grupo es menor que la cantidad pe
 - GIVEN un grupo con stock total 17
 - WHEN se pide 17
 - THEN se crea el pedido con un ítem por lote (3 lotes) y sin descontar stock
+
+## Batch E: canal de pedido (delta)
+
+### Requirement: [WOE-01] Canal del pedido
+
+Las órdenes web MUST tener `channel` con valores `tienda` o `whatsapp` (CHECK, default `tienda`) y MUST mantener `origin='web'` en ambos canales. `store_create_order` MUST aceptar el canal solo con esos valores; cualquier otro MUST rechazarse.
+
+#### Scenario: Checkout logueado clásico
+- GIVEN un cliente logueado que hace checkout normal
+- WHEN se crea el pedido
+- THEN `channel='tienda'`, `origin='web'`, Pending (comportamiento previo intacto)
+
+#### Scenario: Logueado por WhatsApp
+- GIVEN un logueado usa "Pedir por WhatsApp"
+- WHEN se crea
+- THEN `channel='whatsapp'`, `origin='web'`, cliente de su cuenta
+
+#### Scenario: Canal inválido
+- GIVEN un canal "foo"
+- WHEN se llama `store_create_order`
+- THEN error y sin orden
+
+#### Scenario: Regresión del refactor
+- GIVEN la lógica FIFO extraída a función interna
+- WHEN se ejecutan los tests C1/D1 y escenarios de este spec
+- THEN todos siguen pasando (precio, lotes, límites, stock genérico, tope por cliente)
+
+#### Scenario: Pedido interno intacto
+- GIVEN un pedido interno
+- WHEN se guarda
+- THEN `origin='interno'` y `channel='tienda'` por default sin efecto

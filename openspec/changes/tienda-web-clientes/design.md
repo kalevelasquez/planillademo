@@ -316,3 +316,360 @@ Orden de fases: F0 (0a → 0b → 0c, deploy de edge functions, 0d) → F1 (migr
 - [ ] ¿Qué roles reciben `pedidos.can_approve`? El seed solo cubre admin/supervisor; vendedor queda a criterio del admin en RoleMatrix.
 - [ ] Valores reales de `CONTACT` en `brand.ts` (por ahora placeholders).
 - [x] ~~Verificar en staging la query de auditoría de DEFINER~~ Reemplazado: auditoría estática de `supabase/migrations` (ver sección siguiente); 0c cubre las funciones listadas. Pendiente de confirmar en vivo solo si el equipo crea objetos fuera del repo.
+
+---
+
+<!-- BATCH E: agregado 2026-12-02. Todo lo anterior (F0–F3, Batches A–D) queda igual. Esta sección es autocontenida. -->
+
+# Batch E: pedidos por WhatsApp (design)
+
+Fuentes: `proposal.md` § Batch E (vinculante), `explore-whatsapp.md` (hallazgos con archivo:línea) y la decisión del usuario del 2026-12-02 sobre el módulo Clientes. Todo lo que se cita con archivo:línea se verificó en el código el 2026-12-02 (HEAD `4a68665`).
+
+## E.0 Resumen
+
+Un botón "Pedir por WhatsApp" en el carrito hace dos cosas: (1) crea un pedido `Pending` con `origin='web'` y `channel='whatsapp'` que entra a la bandeja D2 sin cambios, y (2) abre `wa.me/<número de la tienda>` con el pedido escrito. Hay dos entradas al mismo pipeline:
+
+| Quién | Entrada | Identidad | Anti-abuso |
+|-------|---------|-----------|------------|
+| Cliente con sesión | `store_create_order(p_items, p_notes, p_channel => 'whatsapp')` (RPC existente, un parámetro nuevo con default) | `auth.uid()` → `customers.auth_user_id` (igual que C1) | Lo de C1: email confirmado, 3 Pending por cliente |
+| Invitado | `POST /functions/v1/store-guest-order` (Edge Function) → `store_create_guest_order(...)` con service_role | Cliente invitado `source='whatsapp'`, uno por `(tenant, teléfono normalizado)` | Turnstile (server-side), honeypot, 3 Pending por teléfono, techo por tenant, RPC sin GRANT a anon/authenticated |
+
+Las dos entradas delegan la validación de ítems, el reparto FIFO, el precio del servidor, el número `PED-` y los INSERT a una única función interna `store_place_order_internal` (sin GRANT a nadie).
+
+## E.1 Decisiones de arquitectura (Batch E)
+
+| # | Decisión | Elegido | Descartado | Por qué |
+|---|----------|---------|------------|---------|
+| E-D1 | Cómo marcar el pedido WhatsApp | `orders.channel` (`'tienda'`\|`'whatsapp'`), `origin` sigue en `'web'` | `origin='whatsapp'` | ~15 sitios SQL y las autoverificaciones de D1/D2 comparan el literal `origin = 'web'` (`20261215090000_aprobacion_pedidos_web.sql:552,570`; guard `20261215100000_bloqueo_pedidos_web_pending.sql:97,103,110`). Con `channel` no se toca ninguno |
+| E-D2 | Marca del invitado | `customers.source text NULL CHECK (source IN ('whatsapp'))`; NULL = cualquier otro cliente | `source NOT NULL DEFAULT 'interno'` con valores `interno/tienda/whatsapp`; `is_guest boolean` | Con NOT NULL habría que backfillear y tocar `handle_new_user` (rama tienda, `20261127100000_handle_new_user_ramificado.sql:84-103`) para que no etiquete mal los signups. NULL-able no toca nada existente y se puede ampliar el CHECK después |
+| E-D3 | Búsqueda del invitado por teléfono | Índice único parcial por expresión `(tenant_id, normalize_sv_phone(phone)) WHERE source='whatsapp' AND deleted_at IS NULL` | Columna generada `phone_normalized` STORED; índice no único | La expresión no reescribe la tabla ni cambia el tipo `Customer` del front. Único: el teléfono ES la identidad del invitado y además cierra la carrera de dos altas simultáneas |
+| E-D4 | Datos del invitado que vuelve | Se reutiliza la fila SIN modificarla. Si el nombre o la dirección enviados difieren de los guardados, van como prefijo en `orders.notes` | Actualizar la fila del invitado; columna `orders.guest_contact jsonb` | Actualizarla permitiría que quien conozca un teléfono ajeno cambie la dirección que el staff ve en los Pending de la víctima (la bandeja lee `customers.address` en vivo: `20261215090000:285-293`). El mensaje de WhatsApp igual lleva nombre y dirección de ESE pedido. Así no hay columna nueva |
+| E-D5 | El teléfono es de un cliente con cuenta o interno | Igual se crea o reutiliza un invitado APARTE | Rechazar y pedir login; asociar a la cuenta | Vinculante en la proposal: el flujo anónimo nunca toca clientes con cuenta. El índice solo cubre `source='whatsapp'`, así que no hay choque. El staff unifica a mano si hace falta |
+| E-D6 | Lógica FIFO compartida | `store_place_order_internal(...)` SECURITY DEFINER, `REVOKE ALL` de PUBLIC/anon/authenticated/service_role | Duplicar ~100 líneas; función INVOKER | Una sola fuente de verdad. DEFINER mantiene `current_user` = dueño, que es lo que pide el guard D1.5 (ver E.5) |
+| E-D7 | Canal del logueado | `store_create_order(p_items jsonb, p_notes text DEFAULT NULL, p_channel text DEFAULT 'tienda')` con `DROP` + `CREATE` en la misma transacción | RPC aparte `store_create_whatsapp_order`; `CREATE OR REPLACE` con 3 argumentos | `CREATE OR REPLACE` con otra lista de argumentos crea una SOBRECARGA, y PostgREST no resuelve `{p_items,p_notes}` entre las dos. Con DROP+CREATE en una sola migración atómica y el tercer parámetro con default, toda llamada existente (front `storeService.ts:193-211`, tests D1.5 `:345-349` posicionales) se comporta igual |
+| E-D8 | Número de WhatsApp | `tenants.store_whatsapp text NULL CHECK (store_whatsapp ~ '^503[267][0-9]{7}$')`; lectura anon por `store_get_public_config(p_tenant_id)` y escritura por `set_store_whatsapp(text)` solo para admin | Tabla `store_settings`; constante en `brand.ts` | Proposal: hoy hay un solo ajuste. `tenants` tiene RLS FORCE (`20260323114500_fix_monitoring_grants.sql:23`) y no tiene policy anon, así que todo pasa por RPC DEFINER |
+| E-D9 | Permiso para editar el número | `assert_internal_user()` + `'admin' = ANY(get_auth_roles())` (el mismo patrón de `20261015120000_...:52`) | `has_permission('config','edit')` | Proposal: "solo admin". La matriz es editable por tenant y podría darle `config.edit` a otros roles |
+| E-D10 | Tenant del invitado | Lo resuelve el servidor: el único tenant con `store_enabled AND coalesce(is_active,true)` (índice único parcial, igual que `handle_new_user`). La RPC NO recibe tenant | Parámetro `p_tenant_id` validado | Un dato menos que validar. Hay como máximo un tenant con tienda |
+| E-D11 | Turnstile | Verificación en la Edge Function (`siteverify`) con service_role y RPC sin GRANT a anon | Captcha de GoTrue + `signInAnonymously` | No habilita sign-ins anónimos (filas en `auth.users`) ni cambia la regla de email confirmado de C1 |
+| E-D12 | Techo por tenant alcanzado | Respuesta `guest_rate_limited`, que el front trata como DEGRADADO: abre WhatsApp sin número de pedido | Tratarlo como error de negocio (mensaje y no abrir) | **Desviación menor de la proposal** (que dice "tope → mensaje"). El techo es un freno contra spam: si se dispara, el cliente legítimo NO es el atacante y no debe perder la venta. El tope POR TELÉFONO sí es error de negocio |
+| E-D13 | Honeypot lleno | Respuesta `200 {ok:true, order_number:null}` sin crear pedido | Devolver error | No le avisa al bot. Si un humano lo llena por autocompletar, igual llega a WhatsApp (sin número) |
+| E-D14 | Deploy de la Edge Function | Declararla en `supabase/config.toml` (lo despliega la integración GitHub de Supabase al hacer push a `main`, igual que A2.6), con fallback manual `supabase functions deploy` | GitHub Actions nuevo | No hay `.github/workflows` en el repo. A2.6 todavía no está tildada, así que la integración no está confirmada en la práctica: E5 verifica en el dashboard y, si no aparece, se usa el comando manual |
+
+## E.2 Modelo de datos
+
+### orders.channel
+
+```sql
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'tienda';
+ALTER TABLE public.orders ADD CONSTRAINT orders_channel_check     CHECK (channel IN ('tienda','whatsapp'));
+ALTER TABLE public.orders ADD CONSTRAINT orders_channel_web_chk   CHECK (channel <> 'whatsapp' OR origin = 'web');
+CREATE INDEX IF NOT EXISTS idx_orders_whatsapp_created ON public.orders (tenant_id, created_at) WHERE channel = 'whatsapp';
+```
+- PG ≥ 11 con default constante: el ADD COLUMN solo cambia metadata, sin reescribir la tabla. Los pedidos existentes (internos y web) quedan en `'tienda'`. Para un interno el valor no significa nada: el front muestra el chip solo con `channel='whatsapp'`.
+- No interactúa con `orders_origin_check` ni con `orders_seller_required_chk` (`20261208090000_pedidos_web_origen.sql:39,47`) ni con `idx_orders_web_pending` (`:53-55`): son columnas independientes. `orders_channel_web_chk` impide un "whatsapp interno".
+- El guard D1.5 bloquea un UPDATE de `channel` en un web Pending igual que el de cualquier otra columna (`:103`). Es correcto.
+
+### customers.source + índice de invitados
+
+```sql
+ALTER TABLE public.customers ADD COLUMN IF NOT EXISTS source text NULL;
+ALTER TABLE public.customers ADD CONSTRAINT customers_source_check       CHECK (source IN ('whatsapp'));
+ALTER TABLE public.customers ADD CONSTRAINT customers_guest_no_account_chk CHECK (source IS DISTINCT FROM 'whatsapp' OR auth_user_id IS NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_customers_guest_phone
+  ON public.customers (tenant_id, public.normalize_sv_phone(phone))
+  WHERE source = 'whatsapp' AND deleted_at IS NULL;
+```
+- Un invitado nunca puede quedar ligado a una cuenta. Si un cliente invitado se registra después, se crea su propio `customers` con cuenta (regla vigente de 0b), y el staff unifica a mano.
+- Si el staff edita el teléfono de un invitado y choca con otro invitado, recibe un `23505` (error genérico del panel). Es aceptable y queda documentado.
+- La RLS de `customers` no cambia (`20260318000000_robust_permission_system.sql:148-158`): el staff ve y edita invitados igual que cualquier cliente. El invitado no tiene vendedor asignado: `auto_assign_seller` solo asigna si el que llama tiene rol vendedor (`20260319110000_fix_multi_role_compatibility.sql:26`), y con service_role `get_auth_roles()` devuelve `'{}'`.
+
+### tenants.store_whatsapp
+
+```sql
+ALTER TABLE public.tenants ADD COLUMN IF NOT EXISTS store_whatsapp text NULL;
+ALTER TABLE public.tenants ADD CONSTRAINT tenants_store_whatsapp_chk CHECK (store_whatsapp ~ '^503[267][0-9]{7}$');  -- NULL pasa
+```
+
+| RPC | Firma | Seguridad | Comportamiento |
+|-----|-------|-----------|----------------|
+| `store_get_public_config` | `(p_tenant_id uuid) RETURNS TABLE(whatsapp_number text)` STABLE | DEFINER, `GRANT anon, authenticated` | 1 fila solo si `p_tenant_id` es el tenant con `store_enabled AND is_active`. Si no, 0 filas. Devuelve únicamente el número, que es público por naturaleza porque viaja en el link `wa.me`. Más adelante se pueden sumar columnas |
+| `get_store_whatsapp` | `() RETURNS text` STABLE | DEFINER, `GRANT authenticated` | `assert_internal_user()` + admin. Devuelve el número del tenant del caller |
+| `set_store_whatsapp` | `(p_number text) RETURNS text` | DEFINER, `GRANT authenticated` | `assert_internal_user()` + admin (si no, `42501`). `NULL` o vacío borra el número. Si no, `normalize_sv_phone(p_number)`; un NULL ahí da `SC001 invalid_whatsapp`. Devuelve el valor guardado |
+
+## E.3 Normalizador de teléfono (SQL ↔ front)
+
+Formato canónico: `503XXXXXXXX`. Son 8 dígitos SV que empiezan con 2, 6 o 7. El prefijo 503 es opcional en la entrada y se ignoran los separadores.
+
+```sql
+CREATE OR REPLACE FUNCTION public.normalize_sv_phone(p text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SET search_path = pg_catalog AS $$
+  SELECT CASE WHEN d ~ '^[267][0-9]{7}$' THEN '503' || d END
+    FROM (SELECT CASE WHEN length(x) = 11 AND left(x, 3) = '503' THEN substr(x, 4) ELSE x END AS d
+            FROM (SELECT regexp_replace(p, '[^0-9]', '', 'g') AS x) s0) s1
+$$;
+-- EXECUTE: PUBLIC queda (es pura e inofensiva y la necesita el índice); no es DEFINER
+```
+
+Si `SET search_path` en una función usada por un índice da problemas de inlining, se quita el `SET` y se califica `pg_catalog.regexp_replace`. Se valida en podman.
+
+Front: nuevo `normalizeSvPhone(input: string): string | null` en `src/utils/phoneUtils.ts` con las MISMAS reglas. `formatPhoneForDB` (`phoneUtils.ts:22-27`) NO se toca: la usan despachadores y no exige 2/6/7. **Contrato de consistencia**: una tabla de fixtures compartida aparece literal en el test vitest y en la autoverificación SQL:
+
+| Entrada | Salida |
+|---------|--------|
+| `7777-7777`, `77777777`, `+503 7777 7777`, `503-7777-7777`, `(503) 77777777` | `50377777777` |
+| `2222 3333` | `50322223333` |
+| `6123-4567` | `50361234567` |
+| `5777-7777` (empieza con 5), `1234567`, `777777777`, `50477777777`, `5031234567`, `''`, `abc` | NULL |
+
+## E.4 Función interna compartida y refactor de store_create_order
+
+### Contrato
+
+```sql
+store_place_order_internal(p_tenant uuid, p_customer uuid, p_items jsonb, p_notes text, p_channel text)
+  RETURNS TABLE(order_id uuid, order_number text, total numeric)
+-- SECURITY DEFINER, SET search_path = public, pg_temp
+-- REVOKE ALL ... FROM PUBLIC, anon, authenticated, service_role   (sin GRANT: solo la llaman funciones DEFINER del mismo dueño)
+```
+- **Precondición** (la garantiza quien llama, NO la función): `p_tenant` y `p_customer` ya validados y el advisory lock tomado. La función confía en ellos. Por eso no se le da EXECUTE a nadie.
+- **Contenido**: se mueve TAL CUAL el bloque de `20261208100000_rpc_store_create_order.sql`: validación del payload `:135-169` (SW005/SW004/SW003), FIFO `:171-212` (SW002/SW001 genérico con `DETAIL` = solo el nombre), número `PED-` `:214-216` (solo después de validar), notas `left(btrim, 500)` `:217`, `INSERT orders` `:219-223` agregando `channel = p_channel`, e `INSERT order_items` `:226-228`.
+- `p_channel` NOT IN `('tienda','whatsapp')` da `SW009 invalid_channel`, antes que cualquier otra validación de payload.
+- Los límites siguen siendo constantes de la función: 30 ítems, 500 unidades, 500 caracteres de notas.
+
+### store_create_order (después de E)
+
+```
+DROP FUNCTION public.store_create_order(jsonb, text);
+CREATE FUNCTION public.store_create_order(p_items jsonb, p_notes text DEFAULT NULL, p_channel text DEFAULT 'tienda')
+  RETURNS TABLE(order_id uuid, order_number text, total numeric)   -- DEFINER, search_path fijo
+  1. identidad: IDENTICO a :99-124 (42501 auth_required/forbidden, SW008, SW007)
+  2. pg_advisory_xact_lock(hashtext('store_order:' || cust)) + tope 3 Pending web: IDENTICO a :126-133 (SW006)
+  3. RETURN QUERY SELECT * FROM store_place_order_internal(v_tenant, v_cust, p_items, p_notes, coalesce(p_channel,'tienda'))
+REVOKE ALL ... FROM PUBLIC, anon, authenticated, service_role; GRANT EXECUTE ... TO authenticated;
+```
+El orden de errores no cambia: identidad → tope → payload → FIFO. El `SW009` aparece solo si alguien manda un canal inválido; antes de E ese parámetro no existía. El tope de 3 Pending cuenta TODOS los web Pending del cliente, sin importar el canal (C1 `:128-130` no filtra canal). Es intencional: un logueado no duplica su cupo con el canal WhatsApp.
+
+### Autoverificaciones de C1 que leen el cuerpo
+
+Las de C1 (`:333-424`) corrieron cuando se aplicó C1 y no se vuelven a ejecutar en prod. En el replay de podman corren contra la definición de su época, así que no se rompen. La migración E1b trae sus PROPIAS verificaciones, equivalentes sobre la función nueva:
+- `store_create_order`: existe UNA sola vez (sin sobrecarga), los argumentos son exactamente `p_items jsonb, p_notes text DEFAULT NULL::text, p_channel text DEFAULT 'tienda'::text`, DEFINER + search_path, `prosrc` contiene `auth.uid()`, NO contiene `user_metadata`/`app_metadata`, y los argumentos no matchean `tenant|customer|seller|price` (mismo regex que `:409`).
+- `store_place_order_internal`: DEFINER, sin EXECUTE para anon, authenticated, service_role ni PUBLIC (vía `aclexplode`, como `:381-387`), `prosrc` sin `update products`, y el mismo dueño (`proowner`) que `store_create_order`.
+- **Regresión de comportamiento**: se copia la tabla de casos de C1 `:557-742` (I1–I10, V1–V24, F1, H1–H3, L1, N1–N2, A1–A7, D1–D5, Z1–Z2), con llamadas de 2 argumentos sin cambios, y tiene que dar EXACTAMENTE los mismos SQLSTATE, mensajes y montos. Se agregan: `channel='tienda'` por default, `p_channel=>'whatsapp'` → `channel='whatsapp'`, `p_channel=>'x'` → SW009 sin pedido y sin consumir secuencia.
+
+### Plan RED → GREEN (SQL)
+
+1. **RED**: escribir los bloques `DO` de E1b (catálogo + regresión C1 + invitado + equivalencia + guard) y correrlos en podman contra la BD con C1/D1 aplicadas. Tienen que FALLAR: falta `p_channel`, falta la función interna, falta la RPC de invitado.
+2. **GREEN**: implementar la extracción y las RPCs hasta que pasen.
+3. **Mutaciones** (cada una tiene que hacer fallar la verificación):
+   - dar `GRANT EXECUTE` de la interna o de la de invitado a anon/authenticated;
+   - volver INVOKER la interna (el guard tiene que dar WA005);
+   - quitar el advisory lock del invitado o subir el tope a 4;
+   - hacer que el invitado actualice la fila existente;
+   - dejar dos sobrecargas de `store_create_order`.
+
+## E.5 Verificación crítica: el guard D1.5 y el INSERT del invitado
+
+**Cómo pasa hoy `store_create_order`** (verificado):
+- El guard es `fn_guard_pedido_web_pending()`, declarado SIN `SECURITY DEFINER`, o sea INVOKER (`20261215100000_bloqueo_pedidos_web_pending.sql:84-88`). Calcula `v_api := current_user = ANY ('anon','authenticated','service_role','authenticator')` (`:90-91`) y, en el `INSERT` de un `origin='web' AND status='Pending'`, rechaza solo si `v_api` (`:95-100`). En `order_items` hace lo mismo con `v_api AND fn_pedido_web_bloqueado(...)` (`:120-124`).
+- `store_create_order` es `SECURITY DEFINER` (`20261208100000_rpc_store_create_order.sql:61`). Dentro de una DEFINER, `current_user` es el DUEÑO de la función (el rol de las migraciones, `postgres`). Un trigger INVOKER ve el `current_user` de la sentencia que lo dispara, que es el INSERT de `:219-223` y `:226-228` ejecutado como dueño. Entonces `v_api = false` y pasa.
+- La propia autoverificación de D1.5 lo prueba: E1–E4 crean 3 pedidos reales por `store_create_order` como `authenticated` (`:343-354`), y el ataque a13 (INSERT directo de un web Pending) da WA005 también como `service_role` (`:378`, `:392`).
+
+**Cómo pasa el invitado**:
+- Cadena: Edge Function → PostgREST con la service_role key (rol de sesión `service_role`) → `store_create_guest_order` (DEFINER, `current_user` = dueño) → `store_place_order_internal` (DEFINER, mismo dueño) → INSERT. `current_user` = dueño, entonces `v_api = false` y pasa.
+- **Consecuencias de diseño** (sin cambios en el guard):
+  1. La RPC de invitado Y la función interna TIENEN que ser `SECURITY DEFINER` y tener el mismo dueño. Una INVOKER llamada por service_role daría WA005 porque service_role está en la lista `:90`. **Corrección (E1, validada en podman)**: la función INTERNA en modo INVOKER, llamada desde una DEFINER, igual corre con `current_user` = dueño y el guard pasa; no da WA005. Lo que la protege es la autoverificación de catálogo (`prosecdef`, `proowner`, ACL), no el guard.
+  2. La Edge Function NUNCA escribe `orders` ni `order_items` directo con `.from(...).insert()`, porque daría WA005.
+  3. Ambas cosas se autoverifican: catálogo (`prosecdef`, `proowner`) y comportamiento. Se llama la RPC de invitado como `SET LOCAL ROLE service_role` con claims `{"role":"service_role"}` y tiene que dar OK. Después, el pedido creado tiene que seguir bloqueado para UPDATE como service_role (WA005), y aprobar y rechazar siguen funcionando.
+
+El guard no se toca.
+
+## E.6 RPC de invitado
+
+```sql
+store_create_guest_order(p_name text, p_phone text, p_address text, p_items jsonb, p_notes text DEFAULT NULL)
+  RETURNS TABLE(order_id uuid, order_number text, total numeric)
+-- SECURITY DEFINER, SET search_path = public, pg_temp
+-- REVOKE ALL ... FROM PUBLIC, anon, authenticated, service_role; GRANT EXECUTE ... TO service_role;
+```
+
+| Paso | Regla | Error |
+|------|-------|-------|
+| 1 | Tenant = `SELECT id FROM tenants WHERE store_enabled AND coalesce(is_active,true)` | `SW008 store_unavailable` |
+| 2 | Nombre: se sacan los caracteres de control y se recortan espacios. Tiene que tener entre 2 y 120 caracteres | `SG001 invalid_name` |
+| 3 | Teléfono: `normalize_sv_phone(p_phone)` no puede dar NULL | `SG002 invalid_phone` |
+| 4 | Dirección: se limpia igual que el nombre y tiene que tener entre 5 y 300 caracteres | `SG003 invalid_address` |
+| 5 | `pg_advisory_xact_lock(hashtext('store_guest_tenant:'||tenant))` y después `pg_advisory_xact_lock(hashtext('store_guest_phone:'||tenant||':'||phone))`, SIEMPRE en ese orden para evitar deadlocks | — |
+| 6 | **Techo por tenant**: los pedidos `channel='whatsapp'` de clientes `source='whatsapp'` creados en los últimos 60 min tienen que ser < `c_guest_hourly_cap = 20`, Y los Pending abiertos de invitados < `c_guest_open_cap = 60` (se apoya en `idx_orders_whatsapp_created`) | `SG005 guest_rate_limited` |
+| 7 | Invitado: `SELECT id FROM customers WHERE tenant_id=t AND source='whatsapp' AND auth_user_id IS NULL AND deleted_at IS NULL AND normalize_sv_phone(phone)=v_phone`. Si no existe, `INSERT (tenant_id, business_name=name, contact_name=name, phone=v_phone, address, status 'activo', source 'whatsapp')`. Si existe, NO se actualiza (E-D4). Un invitado con `status='inactivo'` también da SW008, porque el staff lo bloqueó | `SW008` si está inactivo |
+| 8 | **Tope por teléfono**: los `origin='web' AND status='Pending'` del cliente invitado tienen que ser < 3 | `SG004 too_many_pending` |
+| 9 | Notas: si existía y el nombre o la dirección difieren, se arman `'[Datos de este pedido] Nombre: … Dirección: … ' || p_notes` (la función interna trunca a 500) | — |
+| 10 | `RETURN QUERY SELECT * FROM store_place_order_internal(t, cust, p_items, v_notes, 'whatsapp')` | SW001–SW005 |
+
+- El orden del paso 6 antes del 8 es deliberado: cuando hay spam, el techo frena antes de buscar o crear filas.
+- Todo es una sola transacción: un SW00x deshace también el alta del invitado.
+- Las constantes se cambian con una migración nueva, igual que en C1. La notificación `pedido_web` sale sola por el trigger D1.2 (`:382`, `WHEN origin='web'`), con el nombre del invitado como `business_name`.
+
+**Códigos nuevos** (familias): `SG001` invalid_name, `SG002` invalid_phone, `SG003` invalid_address, `SG004` too_many_pending (por teléfono), `SG005` guest_rate_limited, `SW009` invalid_channel, `SC001` invalid_whatsapp (config). SW001–SW008 mantienen su significado de C1.
+
+## E.7 Edge Function `store-guest-order`
+
+**Estructura**: la lógica pura va en `supabase/functions/_shared/guestOrder.ts`, sin APIs de Deno y con dependencias inyectadas. Se testea con vitest, como `invitePayload.test.ts`, que ya corre con el glob default. `supabase/functions/store-guest-order/index.ts` solo arma el cableado (`Deno.serve`, `createClient` con `SUPABASE_SERVICE_ROLE_KEY`, `fetch`). El `deno.json` se copia del de `invite-employee`.
+
+`supabase/config.toml`:
+```toml
+[functions.store-guest-order]
+enabled = true
+verify_jwt = false          # la llama un visitante sin sesion (igual que invite-employee); la proteccion es Turnstile
+import_map = "./functions/store-guest-order/deno.json"
+entrypoint = "./functions/store-guest-order/index.ts"
+```
+
+**Request** `POST` `application/json`, como máximo 16 KB (si no, `413 payload_too_large`):
+`{ name, phone, address, notes?, items: [{product_key, quantity}], turnstile_token, company_website }`. `company_website` es el honeypot.
+
+**Pipeline** (`handleGuestOrder(req, deps)`):
+
+| # | Paso | Falla |
+|---|------|-------|
+| 1 | `OPTIONS` → preflight. Solo se acepta `POST` | `405 method_not_allowed` |
+| 2 | CORS: `Origin` tiene que estar en `ALLOWED_ORIGINS` (secreto, lista separada por comas). Se hace eco del origin permitido, `Vary: Origin` | `403 origin_not_allowed` (sin ACAO) |
+| 3 | Tamaño y JSON válido; tipos básicos; ítems en array de 1 a 30. Esto es para rechazar rápido: la BD es la autoridad | `400 invalid_request` |
+| 4 | Honeypot `company_website` no vacío | `200 {ok:true, order_number:null}` sin RPC (E-D13) |
+| 5 | Turnstile: `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` (form) con `secret=TURNSTILE_SECRET_KEY`, `response=token`, `remoteip` (de `cf-connecting-ip` o del primer `x-forwarded-for`) e `idempotency_key=crypto.randomUUID()`. Se exige `success === true`, `hostname ∈ TURNSTILE_ALLOWED_HOSTNAMES` y `action === 'guest_order'`. Timeout de 5 s | `403 captcha_failed`; si siteverify no responde o el secreto falta: `502/500 technical` |
+| 6 | `rpc('store_create_guest_order', {...})` con service_role | Ver el mapeo |
+| 7 | Log estructurado con `_shared/logger.ts`: sin teléfono completo (solo los últimos 4), sin token y sin secreto | — |
+
+**Mapeo de errores** (contrato estable, `{ok:false, code, message}`, donde `message` es solo para logs y debugging porque el front traduce por `code`):
+
+| Origen | HTTP | `code` | Front |
+|--------|------|--------|-------|
+| OK | 200 | — `{ok:true, order_number, total}` | abre WA con número |
+| SG001/2/3 | 422 | `invalid_name` / `invalid_phone` / `invalid_address` | mensaje |
+| SW005/SW004/SW003/SW002 | 422 | `invalid_items` / `too_many_items` / `invalid_quantity` / `product_unavailable` | mensaje |
+| SW001 | 422 | `insufficient_availability` + `product` (= DETAIL, solo el nombre) | mensaje genérico con el producto |
+| SG004 | 429 | `too_many_pending` | mensaje |
+| SG005 | 429 | `guest_rate_limited` | **degradado**: abre WA sin número |
+| SW008 | 503 | `store_unavailable` | mensaje |
+| captcha | 403 | `captcha_failed` | mensaje + reset del widget |
+| cualquier otro (`42501`, red, PostgREST, falta de config) | 500 | `technical` | degradado |
+
+**Rate limiting**: no hay un store persistente en la Edge Function, así que no hay límite por IP en v1. El control lo dan Turnstile (un token de un solo uso, con vida de 300 s), el tope por teléfono y el techo por tenant en la BD. La IP solo viaja como `remoteip` a Cloudflare. El plan Free (500k invocaciones al mes) alcanza.
+
+**Hostnames y previews**:
+- Producción: `TURNSTILE_ALLOWED_HOSTNAMES=planillademosv.vercel.app,localhost`.
+- Los previews de Vercel NO están cubiertos por defecto. En un preview, CORS o el hostname fallan y el front lo trata como degradado o `captcha_failed`.
+- Para probar en un preview: agregar su alias estable de rama (`*-git-<rama>-*.vercel.app`) al widget, a `TURNSTILE_ALLOWED_HOSTNAMES` y a `ALLOWED_ORIGINS`.
+- NO se usa `vercel.app` como comodín.
+
+**Deploy y secretos**: se despliega con push a `main` (integración GitHub, E-D14). Fallback: `supabase functions deploy store-guest-order --no-verify-jwt --project-ref <ref>`. Secretos: `supabase secrets set TURNSTILE_SECRET_KEY=… TURNSTILE_ALLOWED_HOSTNAMES=… ALLOWED_ORIGINS=https://planillademosv.vercel.app,http://localhost:5173`. `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta Supabase. Si falta un secreto, la función responde `500 technical` y el front degrada.
+
+## E.8 Front: tienda
+
+| Pieza | Archivo | Contrato |
+|-------|---------|----------|
+| Número de la tienda | `storeService.getStoreWhatsapp()` + hook `useStoreWhatsapp` | `store_get_public_config(STORE_TENANT_ID)`. Sin fila, con error o sin tenant da `null`, y el botón NO se muestra |
+| Botón | `CartPage` (debajo de "Ir al checkout", visible con carrito no vacío y número) | Abre `WhatsAppOrderPanel` (modal) |
+| Panel con sesión | `WhatsAppOrderPanel` (container) + `WhatsAppOrderForm` (presentacional) | Muestra nombre y dirección de `store_get_my_account` (solo lectura: el pedido usa la cuenta) + notas. Llama `createStoreOrder(items, notes, 'whatsapp')` (`storeService.ts:193-211` gana `channel` opcional → `p_channel`) |
+| Panel invitado | idem | Nombre, teléfono (máscara `XXXX-XXXX`, valida con `normalizeSvPhone`), dirección, notas, honeypot `company_website` (oculto por CSS + `tabIndex=-1` + `autoComplete="off"` + `aria-hidden`), `CaptchaSlot`, link "¿Tenés cuenta? Iniciá sesión" |
+| Servicio invitado | `storeService.createGuestOrder(input)` | `fetch(`${VITE_SUPABASE_URL}/functions/v1/store-guest-order`)` con headers `apikey` y `Authorization: Bearer <anon>`, timeout de 12 s (AbortController). Devuelve `classifyGuestOrderResult(...)` |
+| Clasificador | `src/ui/features/store/whatsappOrderFlow.ts` (puro) | `{kind:'ok', orderNumber: string\|null}` \| `{kind:'business', i18nKey, product?}` \| `{kind:'degraded'}`. Degradado = red/timeout, 5xx, respuesta no-JSON, `technical`, `guest_rate_limited`, `origin_not_allowed`. Para el logueado: un `PostgrestError` con SQLSTATE SW00x/42501 es de negocio (mapa existente `storeService.ts:153-162` + SW009). Red o fetch fallido es degradado |
+| Builder del mensaje | `src/utils/whatsappOrderMessage.ts` (puro) | `buildWhatsAppOrderText({orderNumber?, items[{name,caliber,quality,qty}], estimatedTotal, name?, address?}, labels)` y `buildWhatsAppOrderUrl(phone, text, {maxUrlLength = 1800})` |
+| Captcha | `CaptchaSlot` (`src/ui/features/store/components/CaptchaSlot.tsx`, hoy NO-OP `:16-19`) | Props nuevas: `siteKey?`, `action`, `onToken`, `onExpire`, `onError`. Carga `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` una sola vez (lazy) y hace `turnstile.render(el, {sitekey, action, callback, 'expired-callback', 'error-callback'})`. Expone `reset()` por ref. Login y registro siguen usando `enabled` sin `siteKey`, así que su conducta no cambia |
+| Env | `src/config/env.ts` + `.env.example` | `VITE_TURNSTILE_SITE_KEY`. Si falta, el panel invitado NO llama a la Edge Function: al confirmar degrada directo (abre WA sin número) y deja un `console.warn`. El logueado no se afecta. Para desarrollo local se usa la site key REAL (porque `localhost` está en el widget). Las claves de prueba de Cloudflare (`1x00000000000000000000AA`) solo sirven en tests o mocks: el secreto real de la Edge Function las rechaza |
+
+**Formato del mensaje** (es; los labels vienen de i18n, `store.whatsapp.msg.*`; sin comillas dobles, según la convención ST-03 de `whatsappUtils.ts`):
+```
+Hola, quiero hacer este pedido.
+Pedido: PED-20261202-0012
+- 3 x Manzana Fuji (C1, Primera)
+- 2 x Pera (C2, Segunda)
+Total estimado: $64.00 (sujeto a confirmación)
+Nombre: Ana Pérez
+Dirección: Col. Escalón, calle 3
+```
+- **Límite**: se mide `encodeURIComponent(text).length + base` contra `maxUrlLength` (1800, con margen bajo el límite práctico de ~2000 de `wa.me`). El encabezado, el número, el total, el nombre y la dirección SIEMPRE quedan. Los ítems se agregan en orden mientras entren junto con la línea `y N productos más`. La dirección se trunca a 150 caracteres en el mensaje.
+- Sin número de pedido (degradado), la línea `Pedido:` se omite y el resto queda igual.
+
+**Flujo** (`useWhatsAppOrder`):
+1. Validar en el front.
+2. `await` crear el pedido.
+3. Clasificar el resultado:
+   - `ok`: vaciar el carrito, guardar `lastWhatsAppOrder` en `sessionStorage` (try/catch) y `window.location.assign(url)`.
+   - `degraded`: NO vaciar el carrito, avisar con un toast "Te llevamos a WhatsApp; el pedido se confirma por chat" y `location.assign(url sin número)`.
+   - `business`: mostrar el mensaje y NO navegar. Si es `captcha_failed`, `reset()` del widget.
+4. Se usa `location.assign` (navegación en la misma pestaña) porque es seguro después de un `await` en iOS, a diferencia de `window.open`. Es el mismo patrón que `whatsappUtils.ts:122-124`. El botón queda deshabilitado mientras corre, para evitar el doble envío.
+5. Si el widget de Turnstile no carga (`onError`, red o adblock), es degradado.
+
+## E.9 Front: panel
+
+| Pieza | Archivo | Cambio |
+|-------|---------|--------|
+| Ajuste del número | `src/ui/features/settings/SettingsView.tsx` (`/configuracion`, menú con `canView('config')`, `MainLayout.tsx:166-167`) | Sección "Tienda en línea → WhatsApp de la tienda", que se renderiza solo si el perfil tiene rol `admin` (el servidor igual lo exige). `InputField mask="phone"` con `formatPhoneForInput`, vista previa del link `https://wa.me/503…`, botón Guardar → `set_store_whatsapp` y botón Quitar → `NULL`. Servicio: `src/services/storeConfigService.ts` (`getStoreWhatsapp`, `setStoreWhatsapp`) |
+| Bandeja | `20261215090000` `list_pending_web_orders` (`CREATE OR REPLACE`, misma firma `RETURNS jsonb`) | Suma `'channel', w.channel` y `customer.source`. `WebOrdersInbox.tsx` muestra el chip "WhatsApp" y, si `customer.source==='whatsapp'`, el aviso `orders.web.confirmByWhatsApp` ("Confirmá con el cliente por WhatsApp antes de aprobar"; es solo texto, sin lógica) |
+| Lista y detalle | `OrderListView.tsx:510,683-684` y `OrderDetailView.tsx` | Chip "WhatsApp" (`orders.web.channelWhatsapp`) junto al chip Web cuando `order.channel==='whatsapp'`. `orderService.ts:47`: el tipo `Order` gana `channel: 'tienda'\|'whatsapp'`. El `select('*')` ya la trae |
+| Clientes | `customerService.ts:28-32,52-72`, `useCustomerManagement.ts`, `CustomerListView.tsx` | `Customer.source?: 'whatsapp'\|null`. `CustomerFilters.hideGuests?: boolean`: si es true, `query.is('source', null)`. Toggle "Ocultar invitados" ACTIVO por defecto; el admin lo puede apagar. Badge "Invitado (WhatsApp)" cuando se muestran. El total paginado respeta el filtro |
+| i18n es/en | `public/locales/{es,en}/common.json` | `store.whatsapp.{button,title,guestIntro,name,phone,address,notes,submit,sending,loginHint,captchaFailed,degraded,errors.{invalid_name,invalid_phone,invalid_address,too_many_pending,store_unavailable}}`, `store.whatsapp.msg.{header,order,total,more,name,address}`, `store.errors.invalid_channel`, `orders.web.{channelWhatsapp,confirmByWhatsApp}`, `customers.{guestBadge,hideGuests}`, `settings.storeWhatsapp.{title,label,help,preview,save,clear,saved,invalid,adminOnly}` |
+
+`brand.ts` `CONTACT.SALES_WHATSAPP` deja de usarse para pedidos. `ContactSection` de la landing queda fuera de alcance y sigue igual.
+
+## E.10 Migraciones (después de `20261216090000`)
+
+| Orden | Archivo | Contenido | Autoverificación |
+|-------|---------|-----------|------------------|
+| E1a | `20261217090000_pedidos_whatsapp_modelo.sql` | `normalize_sv_phone`, `orders.channel` + 2 CHECK + índice, `customers.source` + 2 CHECK + `uq_customers_guest_phone`, `tenants.store_whatsapp` + CHECK, `store_get_public_config`, `get_store_whatsapp`, `set_store_whatsapp` | Catálogo: columnas, defaults, constraints, índice único parcial con su predicado, funciones DEFINER + search_path, GRANTs exactos (anon solo en `store_get_public_config`). Comportamiento: tabla de fixtures del normalizador (E.3); invitado duplicado por teléfono en otro formato da 23505; `source='whatsapp'` con `auth_user_id` es rechazado; `channel='whatsapp'` con origin interno es rechazado; config pública con tienda deshabilitada u otro tenant da 0 filas; `set_store_whatsapp` como admin OK, como vendedor y como cliente de tienda 42501, número inválido SC001, vacío borra |
+| E1b | `20261217100000_pedidos_whatsapp_rpcs.sql` | `store_place_order_internal`, `store_create_order` (DROP+CREATE, 3 argumentos), `store_create_guest_order`, `list_pending_web_orders` (+channel, +source) | E.4 (catálogo + regresión C1 completa + canal) + invitado: alta, reuso por otro formato de teléfono, invitado inactivo SW008, teléfono de un cliente con cuenta → invitado aparte y la cuenta INTACTA (md5 antes/después), dirección distinta → fila intacta + prefijo en notas, 4.º Pending SG004, techo SG005 (fixture con 20 pedidos en la última hora), SG001/2/3, SW001 genérico sin dígitos, rechazos sin consumir secuencia y sin dejar invitado, anon y authenticated sin EXECUTE (42501). **Equivalencia**: el mismo carrito por cuenta y por invitado da los mismos `(product_id, quantity, unit_price)` y el mismo total. **Guard**: OK como service_role, después UPDATE del pedido invitado como service_role da WA005, `approve_web_order` lo aprueba y descuenta stock una sola vez, `list_pending_web_orders` devuelve `channel='whatsapp'` y `source='whatsapp'`. Secuencia restaurada con comparar-y-restaurar (patrón C1 `:790-800`) |
+
+Las dos migraciones usan `BEGIN; … COMMIT;`, sub-bloque con centinela `ZZ001` y fixtures `zz*`. Si cualquier falla dispara `RAISE`, se hace rollback total (convención F0).
+
+**Rollbacks** (`supabase/rollback/`, se aplican en orden inverso):
+- `20261217100000_pedidos_whatsapp_rpcs.down.sql`: ABORTA si hay pedidos `channel='whatsapp' AND status='Pending'` (hay que aprobarlos o rechazarlos antes). Hace `DROP` de `store_create_guest_order` y de `store_place_order_internal`, `DROP store_create_order(jsonb,text,text)` + `CREATE` con el texto EXACTO de C1 (`20261208100000:58-235`, GRANT solo authenticated), y restaura `list_pending_web_orders` con el texto de D1.2. Es autoverificable: una sola sobrecarga con 2 argumentos y sin función interna.
+- `20261217090000_pedidos_whatsapp_modelo.down.sql`: ABORTA si E1b sigue instalado. Hace `DROP` de las 3 RPCs de config, del índice `uq_customers_guest_phone`, de los CHECK y de `normalize_sv_phone`. Las columnas `channel`, `source` y `store_whatsapp` se DEJAN, porque son inocuas (proposal). Hay una variante comentada que las dropea si se decide.
+
+**Validación en podman** (como D1): Postgres 16 desechable con stubs de `auth`. Se reaplica toda la cadena de migraciones, después E1a y E1b, después las mutaciones de E.4 (cada una tiene que hacer fallar su bloque) y por último un round trip: E1a+E1b → down E1b → down E1a → E1a+E1b otra vez, todo en verde.
+
+## E.11 Testing (Strict TDD)
+
+| Capa | Qué | Cómo |
+|------|-----|------|
+| SQL | E1a/E1b (E.10) | Primero RED en podman, después GREEN y mutaciones |
+| Unit (Edge) | `_shared/guestOrder.test.ts`: parseo y validación, honeypot (sin RPC y `ok:true` sin número), Turnstile (`success:false`, hostname ajeno, action ajena, timeout de siteverify, secreto faltante), CORS (origin permitido, ajeno y ausente; OPTIONS), mapeo de cada SQLSTATE → `{status, code}`, `413`, `405`, logs sin teléfono completo | vitest con `fetch` y `rpc` inyectados |
+| Unit (front) | `phoneUtils.normalizeSvPhone` (fixtures de E.3), `whatsappOrderMessage` (formato, sin comillas dobles, encoding de `&`/`#`/emojis/acentos, 30 ítems largos → ≤1800 con `y N productos más` + `PED-`, sin número), `whatsappOrderFlow.classify*` (cada `code`, red, timeout, 5xx, no-JSON), `storeService.createStoreOrder` manda `p_channel` solo si se pasa, `createGuestOrder` (URL, headers, timeout), `getStoreWhatsapp` | vitest |
+| Componentes | `CaptchaSlot` (inyecta el script una sola vez, `render` con `action`, `onToken`/`onExpire`/`onError`, sin siteKey sigue siendo NO-OP), `CartPage` (sin número no hay botón), `WhatsAppOrderPanel` (logueado precarga y llama `createStoreOrder(...,'whatsapp')`; invitado valida y llama al servicio; ok → limpia carrito + `location.assign` con número; degradado → `assign` sin número y sin limpiar; negocio → mensaje sin `assign`; botón deshabilitado durante el envío), `SettingsView` (sección solo para admin, guarda y valida), `WebOrdersInbox` (chip + aviso solo para invitado), `OrderListView`/`OrderDetailView` (chip), `CustomerListView` (toggle ON por defecto → `hideGuests`, badge) | vitest + RTL; `window.location.assign` mockeado |
+| E2E/QA (E5) | Invitado y logueado en iOS Safari y Android Chrome (abre la app de WhatsApp), abuso (sin token o token reusado → `captcha_failed`; 4.º Pending; honeypot; curl directo a la RPC con anon key → 42501), regresión D1/D2 (aprobar, rechazar, stock, notificación) | Manual + Playwright si aplica |
+
+## E.12 Riesgos, desviaciones y rollback (Batch E)
+
+| Riesgo | Mitigación en el diseño |
+|--------|-------------------------|
+| El DROP+CREATE de `store_create_order` deja una ventana sin función o con sobrecarga | Es una sola transacción. PostgREST recarga el schema por el event trigger de DDL. La verificación exige exactamente una sobrecarga. El front no cambia el nombre de los argumentos |
+| La refactorización altera el comportamiento de C1 | Regresión completa de los casos C1 dentro de E1b + equivalencia contra la RPC de invitado + mutaciones |
+| Spam con teléfonos rotativos | Turnstile por pedido + techo por tenant (20/h, 60 abiertos) + RPC solo service_role. Sin reserva de stock: un pedido falso solo cuesta un "Rechazar" |
+| El techo bloquea a clientes legítimos durante un ataque | Degradado: igual llegan a WhatsApp sin número (E-D12) |
+| Suplantación de teléfono | Nunca se actualiza una fila existente (E-D4) ni se toca una cuenta (E-D5). El aviso de confirmar por WhatsApp en la bandeja |
+| Integración GitHub sin desplegar la función | Checklist E5 + `supabase functions deploy` manual |
+| Previews sin Turnstile | Documentado (E.7). Se prueba en localhost y prod, o con el alias de preview agregado a mano |
+| Un timeout del front con el pedido sí creado | El cliente abre WA sin número y queda un Pending sin referencia. El staff lo ve en la bandeja (mismo nombre y teléfono). Es aceptable |
+| `normalize_sv_phone` en índice con `SET search_path` | Se valida en podman. Alternativa documentada en E.3 |
+
+**Desviaciones respecto de la proposal**: (1) E-D12, techo por tenant → degradado y no mensaje; (2) E-D4, los datos distintos de un invitado que vuelve van en `notes`; (3) `customers.source` NULL-able con un solo valor en lugar de un enum completo (E-D2). Ninguna cambia el alcance.
+
+| Pieza | Rollback |
+|-------|----------|
+| Front | Revert en Vercel, o vaciar el número en el panel: el botón desaparece sin deploy |
+| Edge Function | `enabled=false` en `config.toml` + push, o borrarla del dashboard. Los invitados degradan y los logueados no se afectan |
+| E1b | `supabase/rollback/20261217100000_pedidos_whatsapp_rpcs.down.sql`: antes resolver los Pending WhatsApp. Restaura C1 y D1.2 exactos |
+| E1a | `supabase/rollback/20261217090000_pedidos_whatsapp_modelo.down.sql`: después de E1b. Las columnas quedan |
+
+## E.13 Prerrequisitos manuales (checklist del usuario)
+
+1. Crear una cuenta gratis de Cloudflare → Turnstile → widget "Managed" con los hostnames `planillademosv.vercel.app` y `localhost` (opcional: el alias de preview que se quiera probar).
+2. Vercel (Production y Preview): `VITE_TURNSTILE_SITE_KEY=<site key>` y redeploy. Localmente, en `.env.local`, la misma site key.
+3. Supabase: `supabase secrets set TURNSTILE_SECRET_KEY=<secret> TURNSTILE_ALLOWED_HOSTNAMES=planillademosv.vercel.app,localhost ALLOWED_ORIGINS=https://planillademosv.vercel.app,http://localhost:5173`. El secreto nunca se pega en un chat ni en el repo.
+4. Merge a `main`: se aplican E1a y E1b (autoverificadas). Verificar en Dashboard > Edge Functions que `store-guest-order` aparece con fecha nueva y "Verify JWT" OFF. Si no aparece: `supabase functions deploy store-guest-order --no-verify-jwt`.
+5. Entrar como admin → Configuraciones → "WhatsApp de la tienda", cargar el número y probar el link de vista previa.
+6. Smoke: un pedido de invitado y uno logueado aparecen en `/pedidos/web` con el chip WhatsApp. Aprobar uno y rechazar el otro.
+
+## E.14 Preguntas abiertas (no bloqueantes)
+
+- [ ] Valores del techo por tenant (20 por hora, 60 abiertos): son los defaults propuestos y se ajustan con una migración.
+- [ ] Confirmar la desviación E-D12 (techo → degradado).
