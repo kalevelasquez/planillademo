@@ -77,3 +77,11 @@ entrypoint = "./functions/asistente-ia/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/notificar-email-quincena/index.ts"
+
+[functions.store-guest-order]
+enabled = true
+# La llama un visitante sin sesion (igual que invite-employee): la proteccion es Cloudflare Turnstile
+# + la RPC store_create_guest_order concedida solo a service_role.
+verify_jwt = false
+import_map = "./functions/store-guest-order/deno.json"
+entrypoint = "./functions/store-guest-order/index.ts"
