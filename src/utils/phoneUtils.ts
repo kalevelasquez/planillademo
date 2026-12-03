@@ -77,3 +77,29 @@ export function formatPhoneForInput(rawPhone: string | null | undefined): string
 
     return '';
 }
+
+/** Mascara progresiva XXXX-XXXX para el campo de telefono de tienda (ver `normalizeSvPhone`). */
+export function maskSvPhoneInput(input: string): string {
+    let digits = (input ?? '').replace(/\D/g, '');
+    // Un pegado con prefijo (+503 ...) se recorta; un numero local nunca pasa de 8 digitos.
+    if (digits.length > 8 && digits.startsWith('503')) digits = digits.slice(3);
+    digits = digits.slice(0, 8);
+    return digits.length > 4 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : digits;
+}
+
+/**
+ * normalizeSvPhone
+ * Normaliza un telefono salvadoreno al formato canonico "503XXXXXXXX" con las MISMAS reglas que la
+ * funcion SQL `normalize_sv_phone` (design E.3): se ignoran separadores, el prefijo 503 es opcional
+ * y los 8 digitos locales deben empezar con 2, 6 o 7. Devuelve null si no cumple.
+ * `formatPhoneForDB` NO se toca: no exige 2/6/7 y la usan los despachadores.
+ *
+ * @example
+ *   normalizeSvPhone("+503 7777 7777") → "50377777777"
+ *   normalizeSvPhone("5777-7777")      → null  (empieza con 5)
+ */
+export function normalizeSvPhone(input: string): string | null {
+    const digits = (input ?? '').replace(/[^0-9]/g, '');
+    const local = digits.length === 11 && digits.startsWith('503') ? digits.slice(3) : digits;
+    return /^[267][0-9]{7}$/.test(local) ? `503${local}` : null;
+}

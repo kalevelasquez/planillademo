@@ -2570,12 +2570,44 @@
             "invalid_quantity": "One of the quantities is not valid. Please review your cart.",
             "insufficient_availability": "There is not enough availability of {{product}}, please try a smaller quantity.",
             "insufficient_availability_generic": "There is not enough availability of one of the products, please try a smaller quantity.",
+            "invalid_channel": "We could not place the order through this channel. Please try again.",
             "generic": "Something went wrong. Please try again.",
             "invalid_credentials": "Incorrect email or password.",
             "signup_unavailable": "Sign-up is not available right now. Please try again later.",
             "weak_password": "The password is too weak. Use at least 8 characters.",
             "rate_limited": "Too many attempts. Wait a few minutes and try again.",
             "invalid_email": "Enter a valid email."
+        },
+        "whatsapp": {
+            "button": "Order via WhatsApp",
+            "title": "Order via WhatsApp",
+            "guestIntro": "Leave your details and we will put your order together. WhatsApp opens with the summary so you can confirm it with us.",
+            "accountIntro": "We will use your account details. WhatsApp opens with your order summary.",
+            "name": "Name",
+            "phone": "Phone",
+            "address": "Delivery address",
+            "notes": "Order notes (optional)",
+            "submit": "Send via WhatsApp",
+            "sending": "Sending…",
+            "cancel": "Cancel",
+            "loginHint": "Have an account? Sign in",
+            "captchaFailed": "We could not verify that you are a person. Please try again.",
+            "degraded": "We are taking you to WhatsApp; the order is confirmed over chat.",
+            "errors": {
+                "invalid_name": "Enter your name (2 to 120 characters).",
+                "invalid_phone": "Enter a valid El Salvador phone number (8 digits starting with 2, 6 or 7).",
+                "invalid_address": "Enter a delivery address (5 to 300 characters).",
+                "too_many_pending": "You already have several pending orders with this phone. Wait until we confirm them before placing another.",
+                "store_unavailable": "The store is not available at the moment."
+            },
+            "msg": {
+                "header": "Hi, I would like to place this order.",
+                "order": "Order",
+                "total": "Estimated total: {{amount}} (subject to confirmation)",
+                "more": "and {{count}} more products",
+                "name": "Name",
+                "address": "Address"
+            }
         },
         "footer": {
             "rights": "All rights reserved.",

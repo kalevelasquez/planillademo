@@ -2576,12 +2576,44 @@
             "invalid_quantity": "Alguna cantidad no es válida. Revisá el carrito.",
             "insufficient_availability": "No hay suficiente disponibilidad de {{product}}, probá con una cantidad menor.",
             "insufficient_availability_generic": "No hay suficiente disponibilidad de uno de los productos, probá con una cantidad menor.",
+            "invalid_channel": "No pudimos registrar el pedido por este canal. Intentá de nuevo.",
             "generic": "Ocurrió un error inesperado. Intentá de nuevo.",
             "invalid_credentials": "Correo o contraseña incorrectos.",
             "signup_unavailable": "El registro no está disponible por el momento. Intentá más tarde.",
             "weak_password": "La contraseña es muy débil. Usá al menos 8 caracteres.",
             "rate_limited": "Demasiados intentos. Esperá unos minutos e intentá de nuevo.",
             "invalid_email": "Ingresá un correo válido."
+        },
+        "whatsapp": {
+            "button": "Pedir por WhatsApp",
+            "title": "Pedir por WhatsApp",
+            "guestIntro": "Dejanos tus datos y armamos tu pedido. Se abre WhatsApp con el detalle para que lo confirmes con nosotros.",
+            "accountIntro": "Vamos a usar los datos de tu cuenta. Se abre WhatsApp con el detalle de tu pedido.",
+            "name": "Nombre",
+            "phone": "Teléfono",
+            "address": "Dirección de entrega",
+            "notes": "Notas para el pedido (opcional)",
+            "submit": "Enviar por WhatsApp",
+            "sending": "Enviando…",
+            "cancel": "Cancelar",
+            "loginHint": "¿Tenés cuenta? Iniciá sesión",
+            "captchaFailed": "No pudimos verificar que sos una persona. Intentá de nuevo.",
+            "degraded": "Te llevamos a WhatsApp; el pedido se confirma por chat.",
+            "errors": {
+                "invalid_name": "Ingresá tu nombre (entre 2 y 120 caracteres).",
+                "invalid_phone": "Ingresá un teléfono válido de El Salvador (8 dígitos que empiecen con 2, 6 o 7).",
+                "invalid_address": "Ingresá una dirección de entrega (entre 5 y 300 caracteres).",
+                "too_many_pending": "Ya tenés varios pedidos pendientes con este teléfono. Esperá a que los confirmemos para hacer otro.",
+                "store_unavailable": "La tienda no está disponible por el momento."
+            },
+            "msg": {
+                "header": "Hola, quiero hacer este pedido.",
+                "order": "Pedido",
+                "total": "Total estimado: {{amount}} (sujeto a confirmación)",
+                "more": "y {{count}} productos más",
+                "name": "Nombre",
+                "address": "Dirección"
+            }
         },
         "footer": {
             "rights": "Todos los derechos reservados.",

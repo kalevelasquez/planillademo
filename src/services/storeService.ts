@@ -1,5 +1,10 @@
 import { storeSupabase } from '../config/storeSupabaseClient';
 import { STORE_TENANT_ID } from '../config/env';
+import { normalizeSvPhone } from '../utils/phoneUtils';
+import {
+    classifyGuestOrderResult,
+    type WhatsAppOrderOutcome,
+} from '../ui/features/store/whatsappOrderFlow';
 
 /**
  * storeService.ts
@@ -36,6 +41,7 @@ export type StoreErrorKey =
     | 'store.errors.invalid_quantity'
     | 'store.errors.product_unavailable'
     | 'store.errors.insufficient_availability'
+    | 'store.errors.invalid_channel'
     // Auth de cliente (storeAuthService)
     | 'store.errors.invalid_credentials'
     | 'store.errors.signup_unavailable'
@@ -158,6 +164,7 @@ const ORDER_ERROR_BY_CODE: Record<string, StoreErrorKey> = {
     SW006: 'store.errors.too_many_pending',
     SW007: 'store.errors.email_unconfirmed',
     SW008: 'store.errors.store_unavailable',
+    SW009: 'store.errors.invalid_channel',
     '42501': 'store.errors.auth_required',
 };
 
@@ -190,7 +197,13 @@ const validateOrderItems = (items: OrderItemInput[]): void => {
  * precio, tenant, cliente y vendedor los resuelve el servidor desde la sesion (nunca se mandan).
  * Cualquier fallo se traduce a un `StoreError` con clave i18n; el mensaje de la base no se filtra.
  */
-export async function createStoreOrder(items: OrderItemInput[], notes?: string): Promise<CreatedOrder> {
+export type OrderChannel = 'tienda' | 'whatsapp';
+
+export async function createStoreOrder(
+    items: OrderItemInput[],
+    notes?: string,
+    channel?: OrderChannel,
+): Promise<CreatedOrder> {
     validateOrderItems(items);
 
     let data: unknown;
@@ -198,6 +211,8 @@ export async function createStoreOrder(items: OrderItemInput[], notes?: string):
         const res = await storeSupabase.rpc('store_create_order', {
             p_items: items.map((i) => ({ product_key: i.productKey.trim(), quantity: i.quantity })),
             p_notes: notes?.trim() || null,
+            // Solo se manda si se pide: sin canal la llamada es identica a la de C1 (default 'tienda' en el servidor).
+            ...(channel ? { p_channel: channel } : {}),
         });
         if (res.error) throw toOrderError(res.error);
         data = res.data;
@@ -208,6 +223,91 @@ export async function createStoreOrder(items: OrderItemInput[], notes?: string):
     const row = (Array.isArray(data) ? data[0] : data) as CreatedOrderRow | null | undefined;
     if (!row?.order_id || !row.order_number) throw new StoreError('store.errors.generic');
     return { orderId: row.order_id, orderNumber: row.order_number, total: Number(row.total ?? 0) };
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Pedir por WhatsApp (Batch E). Numero publico de la tienda y pedido de INVITADO (Edge Function).
+// ─────────────────────────────────────────────────────────────────
+
+/**
+ * Numero de WhatsApp de la tienda (`store_get_public_config`, lectura anon). Sin fila, con error, con
+ * un formato inesperado o sin tenant devuelve `null`: el boton "Pedir por WhatsApp" queda oculto.
+ */
+export async function getStoreWhatsapp(): Promise<string | null> {
+    if (!STORE_TENANT_ID) return null;
+    try {
+        const { data, error } = await storeSupabase.rpc('store_get_public_config', { p_tenant_id: STORE_TENANT_ID });
+        if (error || !Array.isArray(data)) return null;
+        const raw = (data[0] as { whatsapp_number?: unknown } | undefined)?.whatsapp_number;
+        const digits = typeof raw === 'string' ? raw.trim() : '';
+        // Canonico del servidor (CHECK ^503[267][0-9]{7}$): lo demas no se usa para armar el link.
+        return /^503[267][0-9]{7}$/.test(digits) ? digits : null;
+    } catch {
+        return null;
+    }
+}
+
+export interface GuestOrderInput {
+    name: string;
+    phone: string;
+    address: string;
+    notes?: string;
+    items: OrderItemInput[];
+    turnstileToken: string;
+    /** Honeypot `company_website`: un humano lo deja vacio. */
+    companyWebsite: string;
+}
+
+/** Tiempo maximo de espera de la Edge Function (design E.8). */
+export const GUEST_ORDER_TIMEOUT_MS = 12_000;
+
+/**
+ * Pedido de INVITADO: `POST /functions/v1/store-guest-order` (verify_jwt=false; la proteccion es
+ * Turnstile). Nunca lanza: devuelve el desenlace ya clasificado (ok / business / degraded).
+ */
+export async function createGuestOrder(input: GuestOrderInput): Promise<WhatsAppOrderOutcome> {
+    const phone = normalizeSvPhone(input.phone);
+    if (!phone) return { kind: 'business', i18nKey: 'store.whatsapp.errors.invalid_phone' };
+    try {
+        validateOrderItems(input.items);
+    } catch (e) {
+        return { kind: 'business', i18nKey: e instanceof StoreError ? e.i18nKey : 'store.errors.generic' };
+    }
+
+    const baseUrl = String(import.meta.env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
+    const anonKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
+    if (!baseUrl || !anonKey) return { kind: 'degraded' };
+
+    const notes = input.notes?.trim();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), GUEST_ORDER_TIMEOUT_MS);
+    try {
+        const res = await fetch(`${baseUrl}/functions/v1/store-guest-order`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+            body: JSON.stringify({
+                name: input.name.trim(),
+                phone,
+                address: input.address.trim(),
+                ...(notes ? { notes } : {}),
+                items: input.items.map((i) => ({ product_key: i.productKey.trim(), quantity: i.quantity })),
+                turnstile_token: input.turnstileToken,
+                company_website: input.companyWebsite,
+            }),
+            signal: controller.signal,
+        });
+        let body: unknown;
+        try {
+            body = await res.json();
+        } catch {
+            body = undefined;
+        }
+        return classifyGuestOrderResult(res.status, body);
+    } catch {
+        return { kind: 'degraded' };
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────

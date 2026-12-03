@@ -24,6 +24,13 @@ describe('config/env (tienda)', () => {
         expect(env.STORE_TENANT_ID).toBe('11111111-1111-1111-1111-111111111111');
     });
 
+    it('VITE_TURNSTILE_SITE_KEY: vacia por defecto y recortada si existe', async () => {
+        vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '');
+        expect((await load()).TURNSTILE_SITE_KEY).toBe('');
+        vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '  0x4AAAA-site ');
+        expect((await load()).TURNSTILE_SITE_KEY).toBe('0x4AAAA-site');
+    });
+
     it('captcha solo se enciende con el literal "true"', async () => {
         vi.stubEnv('VITE_STORE_CAPTCHA_ENABLED', 'true');
         expect((await load()).STORE_CAPTCHA_ENABLED).toBe(true);

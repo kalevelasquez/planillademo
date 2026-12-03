@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
     rpc: vi.fn(),
@@ -16,7 +16,16 @@ vi.mock('../config/supabaseClient', () => {
     throw new Error('storeService NO debe importar el cliente admin');
 });
 
-import { listProducts, getProduct, createStoreOrder, getMyAccount, listMyOrders, StoreError } from './storeService';
+import {
+    listProducts,
+    getProduct,
+    createStoreOrder,
+    createGuestOrder,
+    getStoreWhatsapp,
+    getMyAccount,
+    listMyOrders,
+    StoreError,
+} from './storeService';
 
 const ROW = {
     product_key: 'abc123',
@@ -442,5 +451,188 @@ describe('storeService.listMyOrders', () => {
 
         mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: 'XX000', message: 'boom' } });
         await expect(listMyOrders()).rejects.toMatchObject({ i18nKey: 'store.errors.generic' });
+    });
+});
+
+describe('storeService.createStoreOrder canal (E3.4)', () => {
+    const ITEMS = [{ productKey: 'a', quantity: 2 }];
+    const OK_ROW = { order_id: 'o1', order_number: 'PED-1', total: '10.00' };
+
+    it('sin canal NO manda p_channel (llamada identica a C1)', async () => {
+        mocks.rpc.mockResolvedValue({ data: [OK_ROW], error: null });
+        await createStoreOrder(ITEMS, 'hola');
+        expect(mocks.rpc).toHaveBeenCalledWith('store_create_order', {
+            p_items: [{ product_key: 'a', quantity: 2 }],
+            p_notes: 'hola',
+        });
+        expect(mocks.rpc.mock.calls[0][1]).not.toHaveProperty('p_channel');
+    });
+
+    it("con canal 'whatsapp' manda p_channel", async () => {
+        mocks.rpc.mockResolvedValue({ data: [OK_ROW], error: null });
+        await createStoreOrder(ITEMS, undefined, 'whatsapp');
+        expect(mocks.rpc).toHaveBeenCalledWith('store_create_order', {
+            p_items: [{ product_key: 'a', quantity: 2 }],
+            p_notes: null,
+            p_channel: 'whatsapp',
+        });
+    });
+
+    it('SW009 => store.errors.invalid_channel', async () => {
+        mocks.rpc.mockResolvedValue({ data: null, error: { code: 'SW009', message: 'invalid_channel' } });
+        await expect(createStoreOrder(ITEMS, undefined, 'whatsapp')).rejects.toMatchObject({
+            i18nKey: 'store.errors.invalid_channel',
+        });
+    });
+});
+
+describe('storeService.getStoreWhatsapp (E3.4, WAS-03/04)', () => {
+    it('llama store_get_public_config con el tenant y devuelve el numero', async () => {
+        mocks.rpc.mockResolvedValue({ data: [{ whatsapp_number: '50377777777' }], error: null });
+        await expect(getStoreWhatsapp()).resolves.toBe('50377777777');
+        expect(mocks.rpc).toHaveBeenCalledWith('store_get_public_config', {
+            p_tenant_id: '11111111-1111-4111-8111-111111111111',
+        });
+    });
+
+    it('sin fila, numero nulo/vacio o formato raro => null', async () => {
+        mocks.rpc.mockResolvedValue({ data: [], error: null });
+        await expect(getStoreWhatsapp()).resolves.toBeNull();
+        mocks.rpc.mockResolvedValue({ data: [{ whatsapp_number: null }], error: null });
+        await expect(getStoreWhatsapp()).resolves.toBeNull();
+        mocks.rpc.mockResolvedValue({ data: [{ whatsapp_number: '  ' }], error: null });
+        await expect(getStoreWhatsapp()).resolves.toBeNull();
+        mocks.rpc.mockResolvedValue({ data: [{ whatsapp_number: '77777777' }], error: null });
+        await expect(getStoreWhatsapp()).resolves.toBeNull();
+    });
+
+    it('error del RPC o red caida => null (el boton queda oculto, nunca rompe)', async () => {
+        mocks.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } });
+        await expect(getStoreWhatsapp()).resolves.toBeNull();
+        mocks.rpc.mockRejectedValue(new TypeError('Failed to fetch'));
+        await expect(getStoreWhatsapp()).resolves.toBeNull();
+    });
+
+    it('sin tenant => null y no llama al RPC', async () => {
+        mocks.tenantId.current = '';
+        await expect(getStoreWhatsapp()).resolves.toBeNull();
+        expect(mocks.rpc).not.toHaveBeenCalled();
+    });
+});
+
+describe('storeService.createGuestOrder (E3.4, WAO-02/06; contrato Edge E.7)', () => {
+    const INPUT = {
+        name: 'Ana Perez',
+        phone: '7777-7777',
+        address: 'Col. Escalon, calle 3',
+        notes: 'tocar timbre',
+        items: [{ productKey: 'a', quantity: 2 }],
+        turnstileToken: 'tok-1',
+        companyWebsite: '',
+    };
+    const fetchMock = vi.fn();
+
+    beforeEach(() => {
+        fetchMock.mockReset();
+        vi.stubGlobal('fetch', fetchMock);
+        vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
+        vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+    });
+
+    const json = (status: number, body: unknown) =>
+        Promise.resolve({ status, json: () => Promise.resolve(body) } as unknown as Response);
+
+    it('POST a /functions/v1/store-guest-order con apikey + Bearer anon y el cuerpo del contrato', async () => {
+        fetchMock.mockReturnValue(json(200, { ok: true, order_number: 'PED-9', total: 20 }));
+
+        const res = await createGuestOrder(INPUT);
+
+        expect(res).toEqual({ kind: 'ok', orderNumber: 'PED-9' });
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('https://proj.supabase.co/functions/v1/store-guest-order');
+        expect(init.method).toBe('POST');
+        expect(init.headers).toMatchObject({
+            apikey: 'anon-key',
+            Authorization: 'Bearer anon-key',
+            'Content-Type': 'application/json',
+        });
+        expect(init.signal).toBeInstanceOf(AbortSignal);
+        expect(JSON.parse(init.body)).toEqual({
+            name: 'Ana Perez',
+            phone: '50377777777',
+            address: 'Col. Escalon, calle 3',
+            notes: 'tocar timbre',
+            items: [{ product_key: 'a', quantity: 2 }],
+            turnstile_token: 'tok-1',
+            company_website: '',
+        });
+    });
+
+    it('notes vacias => se omiten (no se manda cadena vacia)', async () => {
+        fetchMock.mockReturnValue(json(200, { ok: true, order_number: 'PED-9' }));
+        await createGuestOrder({ ...INPUT, notes: '   ' });
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty('notes');
+    });
+
+    it('clasifica con classifyGuestOrderResult: 422 => business, 429 guest_rate_limited => degraded', async () => {
+        fetchMock.mockReturnValueOnce(json(422, { ok: false, code: 'invalid_phone', message: 'x' }));
+        await expect(createGuestOrder(INPUT)).resolves.toEqual({
+            kind: 'business',
+            i18nKey: 'store.whatsapp.errors.invalid_phone',
+        });
+        fetchMock.mockReturnValueOnce(json(429, { ok: false, code: 'guest_rate_limited', message: 'x' }));
+        await expect(createGuestOrder(INPUT)).resolves.toEqual({ kind: 'degraded' });
+    });
+
+    it('red caida o respuesta no-JSON => degraded', async () => {
+        fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        await expect(createGuestOrder(INPUT)).resolves.toEqual({ kind: 'degraded' });
+        fetchMock.mockReturnValueOnce(
+            Promise.resolve({ status: 502, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }),
+        );
+        await expect(createGuestOrder(INPUT)).resolves.toEqual({ kind: 'degraded' });
+    });
+
+    it('timeout de 12 s aborta el fetch => degraded', async () => {
+        vi.useFakeTimers();
+        fetchMock.mockImplementation(
+            (_url: string, init: { signal: AbortSignal }) =>
+                new Promise((_resolve, reject) => {
+                    init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+                }),
+        );
+        const pending = createGuestOrder(INPUT);
+        await vi.advanceTimersByTimeAsync(11_999);
+        expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(2);
+        await expect(pending).resolves.toEqual({ kind: 'degraded' });
+        expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    });
+
+    it('telefono invalido => business invalid_phone SIN llamar a la Edge Function', async () => {
+        await expect(createGuestOrder({ ...INPUT, phone: '5777-7777' })).resolves.toEqual({
+            kind: 'business',
+            i18nKey: 'store.whatsapp.errors.invalid_phone',
+        });
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('carrito invalido (vacio) => business invalid_items sin fetch', async () => {
+        await expect(createGuestOrder({ ...INPUT, items: [] })).resolves.toEqual({
+            kind: 'business',
+            i18nKey: 'store.errors.invalid_items',
+        });
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('sin VITE_SUPABASE_URL => degraded sin fetch', async () => {
+        vi.stubEnv('VITE_SUPABASE_URL', '');
+        await expect(createGuestOrder(INPUT)).resolves.toEqual({ kind: 'degraded' });
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

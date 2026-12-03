@@ -6,4 +6,9 @@
  */
 export const STORE_TENANT_ID: string = (import.meta.env.VITE_STORE_TENANT_ID ?? '').trim();
 
+/**
+ * Site key PUBLICA de Cloudflare Turnstile para "Pedir por WhatsApp" (invitados). Si falta, el panel
+ * de invitado no llama a la Edge Function: degrada directo a WhatsApp con un `console.warn`.
+ */
+export const TURNSTILE_SITE_KEY: string = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '').trim();
 export const STORE_CAPTCHA_ENABLED: boolean = import.meta.env.VITE_STORE_CAPTCHA_ENABLED === 'true';
