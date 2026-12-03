@@ -92,7 +92,10 @@ export const CaptchaSlot = forwardRef<CaptchaSlotHandle, CaptchaSlotProps>(funct
     const apiRef = useRef<TurnstileApi | null>(null);
     // Callbacks en refs: cambiar un handler no debe re-renderizar (ni reiniciar) el widget.
     const handlers = useRef({ onToken, onExpire, onError });
-    handlers.current = { onToken, onExpire, onError };
+    // Se actualiza tras el commit (no durante el render); declarado antes del efecto del widget.
+    useEffect(() => {
+        handlers.current = { onToken, onExpire, onError };
+    });
 
     useImperativeHandle(ref, () => ({
         reset: () => {

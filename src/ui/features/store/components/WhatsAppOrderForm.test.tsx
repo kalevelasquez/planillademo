@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import React from 'react';
 
 vi.mock('./CaptchaSlot', () => ({
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- forwardRef exige la firma (props, ref)
     CaptchaSlot: React.forwardRef((props: { siteKey?: string; action?: string }, _ref) => (
         <div data-testid="captcha" data-sitekey={props.siteKey} data-action={props.action} />
     )),

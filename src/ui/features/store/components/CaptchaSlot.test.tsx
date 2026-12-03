@@ -14,7 +14,7 @@ type TurnstileOptions = {
 const scripts = () => document.querySelectorAll(`script[src="${TURNSTILE_SCRIPT_SRC}"]`);
 
 const installTurnstile = () => {
-    const api = { render: vi.fn((_el: HTMLElement, _opts: TurnstileOptions) => 'widget-1'), reset: vi.fn(), remove: vi.fn() };
+    const api = { render: vi.fn<(el: HTMLElement, opts: TurnstileOptions) => string>(() => 'widget-1'), reset: vi.fn(), remove: vi.fn() };
     (window as unknown as { turnstile?: typeof api }).turnstile = api;
     return api;
 };
