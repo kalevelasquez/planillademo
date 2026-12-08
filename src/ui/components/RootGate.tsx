@@ -16,6 +16,8 @@ import { ROUTES } from '../../config/storePaths';
  */
 export function RootGate() {
     const location = useLocation();
+    // search/hash del enlace ORIGINAL: supabase-js puede limpiar el hash mientras se resuelve la sesion.
+    const [initial] = useState(() => ({ search: location.search, hash: location.hash }));
     const [target, setTarget] = useState<string | null>(null);
 
     useEffect(() => {
@@ -41,5 +43,5 @@ export function RootGate() {
         );
     }
 
-    return <Navigate to={{ pathname: target, search: location.search, hash: location.hash }} replace />;
+    return <Navigate to={{ pathname: target, search: initial.search, hash: initial.hash }} replace />;
 }

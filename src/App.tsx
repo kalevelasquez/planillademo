@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { RootGate } from './ui/components/RootGate';
@@ -39,7 +39,15 @@ const ShellFallback = () => (
 
 function PublicShell() {
   const location = useLocation();
-  if (location.pathname === ROUTES.LANDING && hasAuthLinkParams(location)) return <RootGate />;
+  const isRoot = location.pathname === ROUTES.LANDING;
+  // Se "engancha" la decision del gate: el cliente admin de supabase-js canjea el token y hace
+  // `window.location.hash = ''` ANTES de que RootGate resuelva la sesion. Sin este latch el router
+  // ve "/" sin hash, desmonta el gate y muestra la landing (la tienda) en vez del panel.
+  const [authLinkPending, setAuthLinkPending] = useState(() => isRoot && hasAuthLinkParams(location));
+  // Al salir de "/" se suelta (ajuste de estado en render, patron recomendado por React).
+  if (!isRoot && authLinkPending) setAuthLinkPending(false);
+
+  if (isRoot && (authLinkPending || hasAuthLinkParams(location))) return <RootGate />;
   return (
     <Suspense fallback={<ShellFallback />}>
       <PublicApp />

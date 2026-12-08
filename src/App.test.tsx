@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, configure } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { render, screen, waitFor, configure, act, fireEvent } from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 
 const { getSession, getBootstrapData, listProducts, getProduct } = vi.hoisted(() => ({
     getSession: vi.fn(),
@@ -34,6 +34,12 @@ import { AppRoutes } from './App';
 const Probe = () => {
     const loc = useLocation();
     return <div data-testid="loc">{`${loc.pathname}${loc.search}${loc.hash}`}</div>;
+};
+
+// Simula el `window.location.hash = ''` de supabase-js: navega a "/" sin hash (replace).
+const GoRoot = () => {
+    const navigate = useNavigate();
+    return <button data-testid="go-root" onClick={() => navigate('/', { replace: true })} />;
 };
 
 const renderAt = (entry: string) =>
@@ -107,6 +113,38 @@ describe('App (router delgado)', () => {
             getSession.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
             renderAt('/#access_token=abc&type=invite');
             await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/inicio#access_token=abc&type=invite'));
+        });
+
+        it('si el cliente admin limpia el hash (window.location.hash = "") antes de resolver la sesion, NO cae en la landing', async () => {
+            // Bug real: supabase-js canjea el token y hace `location.hash = ''` ANTES de resolver
+            // getSession(); el router ve "/" sin hash y mostraba la tienda en vez del panel.
+            let resolveSession: (v: unknown) => void = () => { };
+            getSession.mockReturnValue(new Promise((r) => { resolveSession = r; }));
+            render(
+                <MemoryRouter initialEntries={['/#access_token=abc&refresh_token=def&type=invite']}>
+                    <AppRoutes />
+                    <Probe />
+                    <GoRoot />
+                </MemoryRouter>,
+            );
+            fireEvent.click(screen.getByTestId('go-root'));
+            await act(async () => resolveSession({ data: { session: { user: { id: 'u1' } } }, error: null }));
+            await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(/^\/inicio/));
+            expect(screen.queryByRole('heading', { level: 1, name: LANDING_H1 })).not.toBeInTheDocument();
+        });
+
+        it('tras salir del gate, volver a "/" sin enlace de auth muestra la landing normal', async () => {
+            getSession.mockResolvedValue({ data: { session: null }, error: null });
+            render(
+                <MemoryRouter initialEntries={['/#access_token=abc&type=invite']}>
+                    <AppRoutes />
+                    <Probe />
+                    <GoRoot />
+                </MemoryRouter>,
+            );
+            await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(/^\/login/));
+            fireEvent.click(screen.getByTestId('go-root'));
+            expect(await screen.findByRole('heading', { level: 1, name: LANDING_H1 })).toBeInTheDocument();
         });
 
         it('no monta AdminApp ni la landing antes de resolver la sesion', () => {
