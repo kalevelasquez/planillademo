@@ -6,6 +6,8 @@ import { ROUTES } from '../../../../config/storePaths';
 import { signUpStoreCustomer } from '../../../../services/storeAuthService';
 import { useStoreSessionStore } from '../../../../store/storeSessionStore';
 import { RegisterForm, type RegisterValues } from '../components/RegisterForm';
+import { StaffAccountNote } from '../components/StaffAccountNote';
+import { isStaffEmail, useStaffEmail } from '../hooks/useStaffSession';
 import { storeErrorMessage } from '../utils/storeErrors';
 import { PRIMARY_LINK_BTN } from '../utils/storeStyles';
 
@@ -19,10 +21,17 @@ const RegisterPage: React.FC = () => {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState(false);
+    const staffEmail = useStaffEmail();
 
     if (session) return <Navigate to={ROUTES.ACCOUNT} replace />;
 
     const handleSubmit = async (values: RegisterValues) => {
+        // Una cuenta de empleado no puede ser cliente (mismo usuario de Auth; el servidor rechaza sus
+        // pedidos). Solo se avisa si ESE correo tiene sesion de empleado aqui: no revela correos ajenos.
+        if (isStaffEmail(values.email, staffEmail)) {
+            setError(t('store.account.staffEmailBlocked'));
+            return;
+        }
         setSubmitting(true);
         setError(null);
         try {
@@ -54,6 +63,7 @@ const RegisterPage: React.FC = () => {
         <div className="mx-auto w-full max-w-[28rem] px-md py-8 md:py-12">
             <h1 className="font-display text-3xl">{t('store.account.registerTitle')}</h1>
             <p className="mt-1 mb-lg text-text-secondary">{t('store.account.registerSubtitle')}</p>
+            {staffEmail !== null && <StaffAccountNote />}
             <RegisterForm onSubmit={handleSubmit} submitting={submitting} errorMessage={error} />
         </div>
     );

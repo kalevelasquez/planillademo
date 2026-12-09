@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 
-const mocks = vi.hoisted(() => ({ signUp: vi.fn() }));
+const mocks = vi.hoisted(() => ({ signUp: vi.fn(), staffEmail: vi.fn<() => string | null>(() => null) }));
+vi.mock('../hooks/useStaffSession', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../hooks/useStaffSession')>()),
+    useStaffEmail: mocks.staffEmail,
+}));
 vi.mock('../../../../services/storeAuthService', () => ({
     signUpStoreCustomer: mocks.signUp,
     getStoreSession: vi.fn(),
@@ -36,7 +40,33 @@ const fill = async () => {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    mocks.staffEmail.mockReturnValue(null);
     useStoreSessionStore.setState({ session: null, status: 'ready' });
+});
+
+describe('RegisterPage con sesion de empleado en el navegador', () => {
+    it('registrarse con el MISMO correo del empleado: aviso claro y NO llama a signUp', async () => {
+        mocks.staffEmail.mockReturnValue('ana@x.com');
+        renderPage();
+        await fill();
+        expect(await screen.findByRole('alert')).toHaveTextContent('Este correo pertenece a una cuenta de empleado');
+        expect(mocks.signUp).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeEnabled();
+    });
+
+    it('con OTRO correo: muestra la nota informativa y registra normal', async () => {
+        mocks.staffEmail.mockReturnValue('empleado@x.com');
+        mocks.signUp.mockResolvedValue(undefined);
+        renderPage();
+        expect(screen.getByText(/Tenés una sesión de empleado abierta/)).toBeInTheDocument();
+        await fill();
+        expect(mocks.signUp).toHaveBeenCalled();
+    });
+
+    it('sin sesion de empleado no muestra la nota', () => {
+        renderPage();
+        expect(screen.queryByText(/Tenés una sesión de empleado abierta/)).toBeNull();
+    });
 });
 
 describe('RegisterPage', () => {

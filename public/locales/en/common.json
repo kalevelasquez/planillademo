@@ -2689,6 +2689,8 @@
             "loginLink": "Sign in",
             "registerTitle": "Create your account",
             "registerSubtitle": "We email you a link to confirm your account before your first order.",
+            "staffSessionNote": "You have an employee session open in this browser. To shop as a customer, use a different email (for example, youremail+customer@gmail.com).",
+            "staffEmailBlocked": "This email belongs to an employee account and cannot shop in the store. Use a different email for your customer account.",
             "passwordHint": "At least 8 characters.",
             "details": "My details",
             "checkEmailTitle": "Check your email",

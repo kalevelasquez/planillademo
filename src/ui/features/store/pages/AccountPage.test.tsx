@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
     subscribe: vi.fn(),
     account: vi.fn(),
     orders: vi.fn(),
+    staffEmail: vi.fn<() => string | null>(() => null),
+}));
+vi.mock('../hooks/useStaffSession', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../hooks/useStaffSession')>()),
+    useStaffEmail: mocks.staffEmail,
 }));
 vi.mock('../../../../services/storeAuthService', () => ({
     signInStoreCustomer: mocks.signIn,
@@ -55,6 +60,25 @@ beforeEach(() => {
     mocks.orders.mockResolvedValue([
         { orderNumber: 'PED-1', status: 'Pending', total: 20, createdAt: '2026-12-08T18:00:00Z', items: [] },
     ]);
+});
+
+describe('AccountPage: login con sesion de empleado en el navegador', () => {
+    it('ingresar con el MISMO correo del empleado: aviso claro y NO llama a signIn', async () => {
+        mocks.staffEmail.mockReturnValue('ana@x.com');
+        renderAt();
+        expect(screen.getByText(/Tenés una sesión de empleado abierta/)).toBeInTheDocument();
+        await userEvent.type(screen.getByLabelText('Correo electrónico'), 'ANA@x.com');
+        await userEvent.type(screen.getByLabelText('Contraseña'), 'Secreta123');
+        await userEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Este correo pertenece a una cuenta de empleado');
+        expect(mocks.signIn).not.toHaveBeenCalled();
+    });
+
+    it('sin sesion de empleado no muestra la nota', () => {
+        mocks.staffEmail.mockReturnValue(null);
+        renderAt();
+        expect(screen.queryByText(/Tenés una sesión de empleado abierta/)).toBeNull();
+    });
 });
 
 describe('AccountPage', () => {

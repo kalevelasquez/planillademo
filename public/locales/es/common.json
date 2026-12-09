@@ -2695,6 +2695,8 @@
             "loginLink": "Ingresá",
             "registerTitle": "Creá tu cuenta",
             "registerSubtitle": "Te enviamos un correo para confirmar tu cuenta antes de tu primer pedido.",
+            "staffSessionNote": "Tenés una sesión de empleado abierta en este navegador. Para comprar como cliente usá otro correo (por ejemplo, tucorreo+cliente@gmail.com).",
+            "staffEmailBlocked": "Este correo pertenece a una cuenta de empleado y no puede comprar en la tienda. Usá otro correo para tu cuenta de cliente.",
             "passwordHint": "Mínimo 8 caracteres.",
             "details": "Mis datos",
             "checkEmailTitle": "Revisá tu correo",

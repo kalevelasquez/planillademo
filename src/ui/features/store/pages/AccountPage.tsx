@@ -5,6 +5,8 @@ import { signInStoreCustomer } from '../../../../services/storeAuthService';
 import { useStoreSessionStore } from '../../../../store/storeSessionStore';
 import { useMyAccount } from '../hooks/useMyAccount';
 import { LoginForm, type LoginValues } from '../components/LoginForm';
+import { StaffAccountNote } from '../components/StaffAccountNote';
+import { isStaffEmail, useStaffEmail } from '../hooks/useStaffSession';
 import { MyOrdersSection } from './MyOrdersPage';
 import { storeErrorMessage } from '../utils/storeErrors';
 import { resolveStoreReturnPath } from '../utils/storeReturnPath';
@@ -16,8 +18,13 @@ const LoginView: React.FC = () => {
     const navigate = useNavigate();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const staffEmail = useStaffEmail();
 
     const handleSubmit = async (values: LoginValues) => {
+        if (isStaffEmail(values.email, staffEmail)) {
+            setError(t('store.account.staffEmailBlocked'));
+            return;
+        }
         setSubmitting(true);
         setError(null);
         try {
@@ -35,6 +42,7 @@ const LoginView: React.FC = () => {
         <div className="mx-auto w-full max-w-[28rem] px-md py-8 md:py-12">
             <h1 className="font-display text-3xl">{t('store.account.loginTitle')}</h1>
             <p className="mt-1 mb-lg text-text-secondary">{t('store.account.loginSubtitle')}</p>
+            {staffEmail !== null && <StaffAccountNote />}
             <LoginForm onSubmit={handleSubmit} submitting={submitting} errorMessage={error} />
         </div>
     );
