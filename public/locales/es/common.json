@@ -2722,12 +2722,12 @@
             "total": "Total",
             "retry": "Reintentar",
             "rejectionReason": "Motivo: {{reason}}",
+            "awaitingConfirmation": "Pendiente de confirmación",
             "status": {
-                "Pending": "Pendiente de confirmación",
-                "Approved": "Confirmado",
-                "InPreparation": "En preparación",
-                "Delivered": "Entregado",
-                "Cancelled": "Cancelado",
+                "received": "Recibido",
+                "in_preparation": "En preparación",
+                "delivered": "Entregado",
+                "cancelled": "Cancelado",
                 "unknown": "En proceso"
             }
         }

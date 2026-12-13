@@ -327,12 +327,39 @@ export interface MyOrderItem {
     quantity: number;
     unitPrice: number;
     lineTotal: number;
+    /** Clave estable del grupo nombre+calibre+calidad (la misma del catalogo). null con el RPC viejo. */
+    productKey: string | null;
 }
 
+/** Estado visible para el cliente (mapeado en el servidor; `unknown` = valor no reconocido). */
+export type CustomerOrderStatus = 'received' | 'in_preparation' | 'delivered' | 'cancelled' | 'unknown';
+
+const CUSTOMER_STATUSES: readonly CustomerOrderStatus[] = ['received', 'in_preparation', 'delivered', 'cancelled', 'unknown'];
+
+const CUSTOMER_STATUS_BY_RAW: Record<string, CustomerOrderStatus> = {
+    Pending: 'received',
+    Approved: 'received',
+    'In Preparation': 'in_preparation',
+    Delivered: 'delivered',
+    Cancelled: 'cancelled',
+    Rejected: 'cancelled',
+};
+
+/**
+ * Mapeo de respaldo del estado crudo -> estado de cliente. Solo se usa cuando el RPC viejo no trae
+ * `customer_status`; la fuente de verdad es el servidor (`store_list_my_orders`).
+ */
+export const toCustomerStatus = (raw: string): CustomerOrderStatus => CUSTOMER_STATUS_BY_RAW[raw] ?? 'unknown';
+
 export interface MyOrder {
+    /** null con el RPC viejo (no devolvia order_id). */
+    id: string | null;
     orderNumber: string;
-    /** Estado crudo de la base (Pending, Approved, Cancelled...). La UI lo traduce. */
+    /** Estado crudo de la base (Pending, Approved, Cancelled...). Solo informativo; la UI usa `customerStatus`. */
     status: string;
+    customerStatus: CustomerOrderStatus;
+    /** Pedido web a la espera de que el equipo lo confirme (sub-etiqueta "Pendiente de confirmacion"). */
+    awaitingConfirmation: boolean;
     total: number;
     createdAt: string;
     /** Motivo del rechazo; el RPC solo lo devuelve para pedidos Cancelled. */
@@ -379,19 +406,31 @@ const toMyOrderItem = (raw: unknown): MyOrderItem | null => {
         quantity: Number(i.quantity ?? 0),
         unitPrice: Number(i.unit_price ?? 0),
         lineTotal: Number(i.total_price ?? 0),
+        productKey: asText(i.product_key),
     };
 };
 
 export async function listMyOrders(): Promise<MyOrder[]> {
     const rows = (await callCustomerRpc('store_list_my_orders')) as Record<string, unknown>[];
-    return rows.map((r) => ({
-        orderNumber: String(r.order_number ?? ''),
-        status: String(r.status ?? ''),
-        total: Number(r.total_amount ?? 0),
-        createdAt: String(r.created_at ?? ''),
-        rejectionReason: asText(r.rejection_reason),
-        items: Array.isArray(r.items)
-            ? r.items.map(toMyOrderItem).filter((i): i is MyOrderItem => i !== null)
-            : [],
-    }));
+    return rows.map((r) => {
+        const status = String(r.status ?? '');
+        const hasNewShape = typeof r.customer_status === 'string';
+        return {
+            id: asText(r.order_id),
+            orderNumber: String(r.order_number ?? ''),
+            status,
+            customerStatus: hasNewShape
+                ? (CUSTOMER_STATUSES as readonly string[]).includes(r.customer_status as string)
+                    ? (r.customer_status as CustomerOrderStatus)
+                    : 'unknown'
+                : toCustomerStatus(status),
+            awaitingConfirmation: typeof r.awaiting_confirmation === 'boolean' ? r.awaiting_confirmation : status === 'Pending',
+            total: Number(r.total_amount ?? 0),
+            createdAt: String(r.created_at ?? ''),
+            rejectionReason: asText(r.rejection_reason),
+            items: Array.isArray(r.items)
+                ? r.items.map(toMyOrderItem).filter((i): i is MyOrderItem => i !== null)
+                : [],
+        };
+    });
 }

@@ -2716,12 +2716,12 @@
             "total": "Total",
             "retry": "Retry",
             "rejectionReason": "Reason: {{reason}}",
+            "awaitingConfirmation": "Pending confirmation",
             "status": {
-                "Pending": "Pending confirmation",
-                "Approved": "Confirmed",
-                "InPreparation": "Being prepared",
-                "Delivered": "Delivered",
-                "Cancelled": "Cancelled",
+                "received": "Received",
+                "in_preparation": "Being prepared",
+                "delivered": "Delivered",
+                "cancelled": "Cancelled",
                 "unknown": "In progress"
             }
         }

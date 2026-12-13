@@ -10,14 +10,17 @@ vi.mock('../../../../services/storeService', async (importOriginal) => ({
 }));
 
 import MyOrdersPage from './MyOrdersPage';
-import { StoreError, type MyOrder } from '../../../../services/storeService';
+import { StoreError, toCustomerStatus, type MyOrder } from '../../../../services/storeService';
 
 const ORDER = (n: string, status: string, total: number): MyOrder => ({
+    id: `id-${n}`,
     orderNumber: n,
     status,
+    customerStatus: toCustomerStatus(status),
+    awaitingConfirmation: status === 'Pending',
     total,
     createdAt: '2026-12-08T18:00:00Z',
-    items: [{ name: 'Pera', caliber: null, quality: null, quantity: 2, unitPrice: total / 2, lineTotal: total }],
+    items: [{ name: 'Pera', caliber: null, quality: null, quantity: 2, unitPrice: total / 2, lineTotal: total, productKey: null }],
 });
 
 const renderPage = () =>
@@ -37,7 +40,7 @@ describe('MyOrdersPage', () => {
         expect(await screen.findByText('Pedido PED-1')).toBeInTheDocument();
         expect(screen.getByText('Pedido PED-2')).toBeInTheDocument();
         expect(screen.getByText('Pendiente de confirmación')).toBeInTheDocument();
-        expect(screen.getByText('Confirmado')).toBeInTheDocument();
+        expect(screen.getAllByText('Recibido')).toHaveLength(2);
         expect(screen.getByRole('heading', { name: 'Mis pedidos' })).toBeInTheDocument();
     });
 

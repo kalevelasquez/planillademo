@@ -24,6 +24,7 @@ import {
     getStoreWhatsapp,
     getMyAccount,
     listMyOrders,
+    toCustomerStatus,
     StoreError,
 } from './storeService';
 
@@ -403,8 +404,66 @@ describe('storeService.listMyOrders', () => {
                 total: 37.5,
                 createdAt: '2026-12-08T10:00:00Z',
                 rejectionReason: null,
-                items: [{ name: 'Manzana Fuji', caliber: '80', quality: 'Primera', quantity: 3, unitPrice: 12.5, lineTotal: 37.5 }],
+                id: null,
+                customerStatus: 'received',
+                awaitingConfirmation: true,
+                items: [
+                    { name: 'Manzana Fuji', caliber: '80', quality: 'Primera', quantity: 3, unitPrice: 12.5, lineTotal: 37.5, productKey: null },
+                ],
             },
+        ]);
+    });
+
+    it('forma NUEVA: toma order_id, customer_status, awaiting_confirmation y product_key del servidor', async () => {
+        mocks.rpc.mockResolvedValueOnce({
+            data: [
+                {
+                    ...ORDER_ROW,
+                    order_id: 'ord-1',
+                    status: 'Approved',
+                    customer_status: 'in_preparation',
+                    awaiting_confirmation: false,
+                    items: [{ ...ORDER_ROW.items[0], product_key: 'abc123' }],
+                },
+            ],
+            error: null,
+        });
+        const [o] = await listMyOrders();
+        expect(o.id).toBe('ord-1');
+        expect(o.customerStatus).toBe('in_preparation');
+        expect(o.awaitingConfirmation).toBe(false);
+        expect(o.items[0].productKey).toBe('abc123');
+    });
+
+    it('forma NUEVA: customer_status desconocido => unknown; awaiting_confirmation del servidor manda sobre el status crudo', async () => {
+        mocks.rpc.mockResolvedValueOnce({
+            data: [
+                { ...ORDER_ROW, order_id: 'o-a', status: 'Pending', customer_status: 'algo_raro', awaiting_confirmation: false },
+                { ...ORDER_ROW, order_id: 'o-b', status: 'Approved', customer_status: 'received', awaiting_confirmation: true },
+            ],
+            error: null,
+        });
+        const orders = await listMyOrders();
+        expect(orders.map((o) => [o.customerStatus, o.awaitingConfirmation])).toEqual([
+            ['unknown', false],
+            ['received', true],
+        ]);
+    });
+
+    it('forma VIEJA (sin columnas nuevas): cae al mapeo local y awaiting = status Pending', async () => {
+        mocks.rpc.mockResolvedValueOnce({
+            data: [
+                { ...ORDER_ROW, order_number: 'V1', status: 'Approved' },
+                { ...ORDER_ROW, order_number: 'V2', status: 'In Preparation' },
+                { ...ORDER_ROW, order_number: 'V3', status: 'Pending' },
+            ],
+            error: null,
+        });
+        const orders = await listMyOrders();
+        expect(orders.map((o) => [o.customerStatus, o.awaitingConfirmation, o.id])).toEqual([
+            ['received', false, null],
+            ['in_preparation', false, null],
+            ['received', true, null],
         ]);
     });
 
@@ -634,5 +693,24 @@ describe('storeService.createGuestOrder (E3.4, WAO-02/06; contrato Edge E.7)', (
         vi.stubEnv('VITE_SUPABASE_URL', '');
         await expect(createGuestOrder(INPUT)).resolves.toEqual({ kind: 'degraded' });
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('storeService.toCustomerStatus', () => {
+    it.each([
+        ['Pending', 'received'],
+        ['Approved', 'received'],
+        ['In Preparation', 'in_preparation'],
+        ['Delivered', 'delivered'],
+        ['Cancelled', 'cancelled'],
+        ['Rejected', 'cancelled'],
+    ])('%s => %s', (raw, expected) => {
+        expect(toCustomerStatus(raw)).toBe(expected);
+    });
+
+    it('Draft, vacio o desconocido => unknown (nunca el valor crudo)', () => {
+        expect(toCustomerStatus('Draft')).toBe('unknown');
+        expect(toCustomerStatus('')).toBe('unknown');
+        expect(toCustomerStatus('InPreparation')).toBe('unknown');
     });
 });

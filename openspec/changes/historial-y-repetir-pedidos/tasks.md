@@ -11,15 +11,15 @@
 
 ## S1 - Historial + estados + helper (`20261218090000_historial_pedidos_cliente.sql`)
 
-- [ ] 1.1 RED SQL: escribir al final de la migracion los DO-blocks (firma/columnas de `store_list_my_orders`; `prosrc` sin `origin = 'web'`; helper = inline sobre todos los `products`; sinteticos `ZZ`: web Pending, interno Approved, `In Preparation`, Draft, Cancelled interno con motivo). Sin implementacion aun: debe fallar. (SCA Mapeo de estados, Pendiente de confirmacion, Draft oculto, Sin datos internos; SPC Misma clave)
-- [ ] 1.2 GREEN SQL: crear `supabase/migrations/20261218090000_historial_pedidos_cliente.sql`: `store_product_key` IMMUTABLE (formula exacta, sin trim) + GRANT anon/authenticated; `DROP`+`CREATE store_list_my_orders` con columnas nuevas, mapeo, `awaiting_confirmation`, items por key, `rejection_reason` solo web, LIMIT 100, REVOKE/GRANT. (SCA Lista de pedidos web y staff, Tope de 100, Aislamiento, Sesion requerida; SPC Lote distinto misma clave)
-- [ ] 1.3 Crear `supabase/rollback/20261218090000_historial_pedidos_cliente.down.sql` (recrea version de `20261215090000:390-447`, DROP helper; requiere S2 revertido antes).
-- [ ] 1.4 [P] RED vitest `src/services/storeService.test.ts`: `listMyOrders` con forma nueva y vieja; `toCustomerStatus` ('In Preparation' -> in_preparation, desconocido -> unknown); fallback `awaiting = status==='Pending'`. (SCA Mapeo de estados, Pendiente de confirmacion)
-- [ ] 1.5 [P] RED vitest `OrderStatusList` (junto a `src/components/store/OrderStatusList.tsx`): 4 badges, sub-etiqueta "pendiente de confirmacion", `key = id ?? orderNumber`. (SCA Mapeo de estados, Pendiente de confirmacion)
-- [ ] 1.6 GREEN `src/services/storeService.ts`: `MyOrder` (+`id`, `customerStatus`, `awaitingConfirmation`), `MyOrderItem` (+`productKey`), export `toCustomerStatus` con fallback.
-- [ ] 1.7 GREEN `OrderStatusList.tsx` + i18n es/en `store.orders.status.{received,in_preparation,delivered,cancelled,unknown}` y `store.orders.awaitingConfirmation` (en ambos locales).
-- [ ] 1.8 REFACTOR: quitar el mapeo roto `'In Preparation'` del front y cualquier mapeo duplicado; tests siguen verdes.
-- [ ] 1.9 Verificacion S1 (comandos de arriba).
+- [x] 1.1 RED SQL: escribir al final de la migracion los DO-blocks (firma/columnas de `store_list_my_orders`; `prosrc` sin `origin = 'web'`; helper = inline sobre todos los `products`; sinteticos `ZZ`: web Pending, interno Approved, `In Preparation`, Draft, Cancelled interno con motivo). Sin implementacion aun: debe fallar. (SCA Mapeo de estados, Pendiente de confirmacion, Draft oculto, Sin datos internos; SPC Misma clave)
+- [x] 1.2 GREEN SQL: crear `supabase/migrations/20261218090000_historial_pedidos_cliente.sql`: `store_product_key` IMMUTABLE (formula exacta, sin trim) + GRANT anon/authenticated; `DROP`+`CREATE store_list_my_orders` con columnas nuevas, mapeo, `awaiting_confirmation`, items por key, `rejection_reason` solo web, LIMIT 100, REVOKE/GRANT. (SCA Lista de pedidos web y staff, Tope de 100, Aislamiento, Sesion requerida; SPC Lote distinto misma clave)
+- [x] 1.3 Crear `supabase/rollback/20261218090000_historial_pedidos_cliente.down.sql` (recrea version de `20261215090000:390-447`, DROP helper; requiere S2 revertido antes).
+- [x] 1.4 [P] RED vitest `src/services/storeService.test.ts`: `listMyOrders` con forma nueva y vieja; `toCustomerStatus` ('In Preparation' -> in_preparation, desconocido -> unknown); fallback `awaiting = status==='Pending'`. (SCA Mapeo de estados, Pendiente de confirmacion)
+- [x] 1.5 [P] RED vitest `OrderStatusList` (junto a `src/components/store/OrderStatusList.tsx`): 4 badges, sub-etiqueta "pendiente de confirmacion", `key = id ?? orderNumber`. (SCA Mapeo de estados, Pendiente de confirmacion)
+- [x] 1.6 GREEN `src/services/storeService.ts`: `MyOrder` (+`id`, `customerStatus`, `awaitingConfirmation`), `MyOrderItem` (+`productKey`), export `toCustomerStatus` con fallback.
+- [x] 1.7 GREEN `OrderStatusList.tsx` + i18n es/en `store.orders.status.{received,in_preparation,delivered,cancelled,unknown}` y `store.orders.awaitingConfirmation` (en ambos locales).
+- [x] 1.8 REFACTOR: quitar el mapeo roto `'In Preparation'` del front y cualquier mapeo duplicado; tests siguen verdes.
+- [x] 1.9 Verificacion S1 (comandos de arriba).
 - [ ] 1.10 [MANUAL] Tras push, en produccion: (a) login cliente en tienda -> Mis pedidos muestra pedidos web y de staff; (b) web Pending dice "Pendiente de confirmacion"; (c) un pedido en preparacion muestra "En preparacion"; (d) no aparecen Draft ni notas internas; (e) admin sigue viendo el menu completo.
 
 ## S2 - Repetir pedido (`20261218100000_rpc_productos_por_keys.sql`) [requiere S1]

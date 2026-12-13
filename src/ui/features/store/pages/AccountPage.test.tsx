@@ -58,7 +58,7 @@ beforeEach(() => {
         email: 'ana@x.com',
     });
     mocks.orders.mockResolvedValue([
-        { orderNumber: 'PED-1', status: 'Pending', total: 20, createdAt: '2026-12-08T18:00:00Z', items: [] },
+        { id: 'id-1', orderNumber: 'PED-1', status: 'Pending', customerStatus: 'received', awaitingConfirmation: true, total: 20, createdAt: '2026-12-08T18:00:00Z', items: [] },
     ]);
 });
 

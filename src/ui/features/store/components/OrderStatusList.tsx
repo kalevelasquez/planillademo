@@ -1,18 +1,14 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MyOrder } from '../../../../services/storeService';
+import type { CustomerOrderStatus, MyOrder } from '../../../../services/storeService';
 import { formatOrderDate, formatPrice } from '../utils/storeFormat';
 
-const KNOWN_STATUS = ['Pending', 'Approved', 'InPreparation', 'Delivered', 'Cancelled'] as const;
-type KnownStatus = (typeof KNOWN_STATUS)[number];
-const isKnownStatus = (s: string): s is KnownStatus => (KNOWN_STATUS as readonly string[]).includes(s);
-
-const STATUS_STYLE: Record<KnownStatus, string> = {
-    Pending: 'bg-warning-light text-primary',
-    Approved: 'bg-success-light text-success-dark',
-    InPreparation: 'bg-primary-light text-primary',
-    Delivered: 'bg-success-light text-success-dark',
-    Cancelled: 'bg-error-light text-error-dark',
+const STATUS_STYLE: Record<CustomerOrderStatus, string> = {
+    received: 'bg-success-light text-success-dark',
+    in_preparation: 'bg-primary-light text-primary',
+    delivered: 'bg-success-light text-success-dark',
+    cancelled: 'bg-error-light text-error-dark',
+    unknown: 'bg-surface-hover text-text-secondary',
 };
 
 interface OrderStatusListProps {
@@ -27,15 +23,22 @@ export const OrderStatusList: React.FC<OrderStatusListProps> = ({ orders }) => {
         <ul className="m-0 flex list-none flex-col gap-md p-0">
             {orders.map((o) => {
                 return (
-                    <li key={o.orderNumber} data-order={o.orderNumber} className="flex flex-col gap-sm rounded-lg border border-border bg-surface p-md shadow-cards">
+                    <li key={o.id ?? o.orderNumber} data-order={o.orderNumber} className="flex flex-col gap-sm rounded-lg border border-border bg-surface p-md shadow-cards">
                         <div className="flex flex-wrap items-center justify-between gap-sm">
                             <p className="font-display text-lg font-bold">{t('store.orders.number', { number: o.orderNumber })}</p>
-                            <span className={`rounded-full px-3 py-0.5 text-sm font-semibold ${isKnownStatus(o.status) ? STATUS_STYLE[o.status] : 'bg-surface-hover text-text-secondary'}`}>
-                                {t(`store.orders.status.${isKnownStatus(o.status) ? o.status : 'unknown'}`)}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-xs">
+                                <span className={`rounded-full px-3 py-0.5 text-sm font-semibold ${STATUS_STYLE[o.customerStatus]}`}>
+                                    {t(`store.orders.status.${o.customerStatus}`)}
+                                </span>
+                                {o.awaitingConfirmation && (
+                                    <span className="rounded-full bg-warning-light px-3 py-0.5 text-sm font-semibold text-primary">
+                                        {t('store.orders.awaitingConfirmation')}
+                                    </span>
+                                )}
+                            </div>
                         </div>
                         <p className="text-sm text-text-secondary">{formatOrderDate(o.createdAt, i18n.language)}</p>
-                        {o.status === 'Cancelled' && o.rejectionReason && (
+                        {o.customerStatus === 'cancelled' && o.rejectionReason && (
                             <p className="text-sm font-medium text-error-dark">{t('store.orders.rejectionReason', { reason: o.rejectionReason })}</p>
                         )}
                         {o.items.length > 0 && (
