@@ -180,3 +180,88 @@ describe('cartStore: persistencia y migracion', () => {
         expect(migrateCart(null).items).toEqual([]);
     });
 });
+
+describe('cartStore: addMany (carga en lote)', () => {
+    const prod = (key: string, over: Partial<StoreProduct> = {}): StoreProduct => ({ ...APPLE, productKey: key, name: key, ...over });
+    const seed = (n: number) => {
+        for (let i = 0; i < n; i++) useCartStore.getState().add(prod(`seed-${i}`));
+    };
+
+    it('suma a lo existente y agrega lo nuevo; reporta added/merged', () => {
+        useCartStore.getState().add(APPLE, 2);
+        const res = useCartStore.getState().addMany([
+            { product: APPLE, qty: 3 },
+            { product: PEAR, qty: 1 },
+        ]);
+        const items = useCartStore.getState().items;
+        expect(items.find((i) => i.productKey === 'k-apple')?.qty).toBe(5);
+        expect(items.find((i) => i.productKey === 'k-pear')?.qty).toBe(1);
+        expect(res).toEqual({ added: ['k-pear'], merged: ['k-apple'], soldOut: [], overLimit: [] });
+    });
+
+    it('usa el precio del producto recibido (actual) al agregar una linea nueva', () => {
+        useCartStore.getState().addMany([{ product: { ...PEAR, price: 7.25 }, qty: 2 }]);
+        expect(useCartStore.getState().items[0]).toMatchObject({ productKey: 'k-pear', price: 7.25, qty: 2 });
+    });
+
+    it('clamp a 500 por linea al sumar', () => {
+        useCartStore.getState().add(APPLE, 400);
+        useCartStore.getState().addMany([{ product: APPLE, qty: 300 }]);
+        expect(useCartStore.getState().items[0].qty).toBe(500);
+    });
+
+    it('clamp a 500 tambien en una linea nueva', () => {
+        useCartStore.getState().addMany([{ product: PEAR, qty: 900 }]);
+        expect(useCartStore.getState().items[0].qty).toBe(500);
+    });
+
+    it('tope de 30 lineas: con 29 entra 1 y se reportan 2 en overLimit (las existentes siempre suman)', () => {
+        seed(29);
+        const res = useCartStore.getState().addMany([
+            { product: prod('n1'), qty: 1 },
+            { product: prod('n2'), qty: 1 },
+            { product: prod('n3'), qty: 1 },
+            { product: prod('seed-0'), qty: 2 },
+        ]);
+        expect(useCartStore.getState().items).toHaveLength(30);
+        expect(res.added).toEqual(['n1']);
+        expect(res.overLimit).toEqual(['n2', 'n3']);
+        expect(res.merged).toEqual(['seed-0']);
+        expect(useCartStore.getState().items.find((i) => i.productKey === 'seed-0')?.qty).toBe(3);
+    });
+
+    it('carrito con 28 lineas y 5 nuevos: entran 2 y 3 no entran', () => {
+        seed(28);
+        const res = useCartStore.getState().addMany(['a', 'b', 'c', 'd', 'e'].map((k) => ({ product: prod(k), qty: 1 })));
+        expect(res.added).toEqual(['a', 'b']);
+        expect(res.overLimit).toEqual(['c', 'd', 'e']);
+        expect(useCartStore.getState().items).toHaveLength(30);
+    });
+
+    it('producto Agotado no se agrega y se reporta en soldOut', () => {
+        const res = useCartStore.getState().addMany([
+            { product: PEAR, qty: 1 },
+            { product: prod('gone', { availability: 'Agotado' }), qty: 4 },
+        ]);
+        expect(useCartStore.getState().items.map((i) => i.productKey)).toEqual(['k-pear']);
+        expect(res).toEqual({ added: ['k-pear'], merged: [], soldOut: ['gone'], overLimit: [] });
+    });
+
+    it('cantidades invalidas se ignoran sin tocar el carrito', () => {
+        const res = useCartStore.getState().addMany([
+            { product: APPLE, qty: 0 },
+            { product: PEAR, qty: 1.5 },
+        ]);
+        expect(useCartStore.getState().items).toEqual([]);
+        expect(res).toEqual({ added: [], merged: [], soldOut: [], overLimit: [] });
+    });
+
+    it('la misma key repetida en el lote se suma en una sola linea', () => {
+        useCartStore.getState().addMany([
+            { product: PEAR, qty: 2 },
+            { product: PEAR, qty: 3 },
+        ]);
+        expect(useCartStore.getState().items).toHaveLength(1);
+        expect(useCartStore.getState().items[0].qty).toBe(5);
+    });
+});

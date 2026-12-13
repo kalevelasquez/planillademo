@@ -2717,6 +2717,17 @@
             "retry": "Retry",
             "rejectionReason": "Reason: {{reason}}",
             "awaitingConfirmation": "Pending confirmation",
+            "reorder": {
+                "button": "Reorder",
+                "loading": "Adding…",
+                "added_one": "We added {{count}} product to your cart.",
+                "added_other": "We added {{count}} products to your cart.",
+                "unavailable_one": "{{count}} product is no longer available: {{list}}",
+                "unavailable_other": "{{count}} products are no longer available: {{list}}",
+                "overLimit": "These did not fit in the cart ({{max}}-product limit): {{list}}",
+                "none": "None of the products in this order are available right now.",
+                "viewCart": "View cart"
+            },
             "status": {
                 "received": "Received",
                 "in_preparation": "Being prepared",

@@ -24,13 +24,13 @@
 
 ## S2 - Repetir pedido (`20261218100000_rpc_productos_por_keys.sql`) [requiere S1]
 
-- [ ] 2.1 RED SQL: DO-blocks: >30 keys -> SW004; key inexistente no devuelve fila; normalizacion `lower(btrim)`+DISTINCT; tenant deshabilitado sin filas; columnas minimas. (SPC Keys validas, Key inexistente, Mas de 30 keys, Tenant deshabilitado, Payload minimo)
-- [ ] 2.2 GREEN SQL: `supabase/migrations/20261218100000_rpc_productos_por_keys.sql` con `store_get_products_by_keys` (DEFINER STABLE, lee `store_catalog_groups`, GRANT anon/authenticated) + `supabase/rollback/20261218100000_rpc_productos_por_keys.down.sql`.
-- [ ] 2.3 [P] RED vitest `src/store/cartStore.test.ts`: `addMany` suma a existentes, clamp 500, tope 30 lineas (`overLimit`), `Agotado` -> `soldOut`, retorna `{added,merged,soldOut,overLimit}`. (SWO Agregar varios y sumar, Clamp de cantidad, Tope de 30 lineas, Producto Agotado; SRO Carrito con contenido, Carrito casi lleno)
-- [ ] 2.4 [P] RED vitest `storeService.getProductsByKeys` (mock RPC, un solo request) y `src/hooks/useReorder.test.ts`: cruza items x catalogo, precio actual, ausente/Agotado = no disponible, pedido de staff, nada disponible. (SRO Todo disponible, Precio cambio, Parcialmente disponible, Producto renombrado, Nada disponible, Pedido de staff)
-- [ ] 2.5 GREEN `storeService.getProductsByKeys` en `src/services/storeService.ts` y `addMany` en `src/store/cartStore.ts`.
-- [ ] 2.6 GREEN `src/hooks/useReorder.ts` + boton "Repetir pedido" en `OrderStatusList.tsx` (oculto si ningun item trae `productKey`), navegacion al carrito con `StoreNotice` listando no disponibles; i18n es/en.
-- [ ] 2.7 Verificacion S2.
+- [x] 2.1 RED SQL: DO-blocks: >30 keys -> SW004; key inexistente no devuelve fila; normalizacion `lower(btrim)`+DISTINCT; tenant deshabilitado sin filas; columnas minimas. (SPC Keys validas, Key inexistente, Mas de 30 keys, Tenant deshabilitado, Payload minimo)
+- [x] 2.2 GREEN SQL: `supabase/migrations/20261218100000_rpc_productos_por_keys.sql` con `store_get_products_by_keys` (DEFINER STABLE, lee `store_catalog_groups`, GRANT anon/authenticated) + `supabase/rollback/20261218100000_rpc_productos_por_keys.down.sql`.
+- [x] 2.3 [P] RED vitest `src/store/cartStore.test.ts`: `addMany` suma a existentes, clamp 500, tope 30 lineas (`overLimit`), `Agotado` -> `soldOut`, retorna `{added,merged,soldOut,overLimit}`. (SWO Agregar varios y sumar, Clamp de cantidad, Tope de 30 lineas, Producto Agotado; SRO Carrito con contenido, Carrito casi lleno)
+- [x] 2.4 [P] RED vitest `storeService.getProductsByKeys` (mock RPC, un solo request) y `src/hooks/useReorder.test.ts`: cruza items x catalogo, precio actual, ausente/Agotado = no disponible, pedido de staff, nada disponible. (SRO Todo disponible, Precio cambio, Parcialmente disponible, Producto renombrado, Nada disponible, Pedido de staff)
+- [x] 2.5 GREEN `storeService.getProductsByKeys` en `src/services/storeService.ts` y `addMany` en `src/store/cartStore.ts`.
+- [x] 2.6 GREEN `src/hooks/useReorder.ts` + boton "Repetir pedido" en `OrderStatusList.tsx` (oculto si ningun item trae `productKey`), navegacion al carrito con `StoreNotice` listando no disponibles; i18n es/en.
+- [x] 2.7 Verificacion S2.
 - [ ] 2.8 [MANUAL] Produccion: repetir un pedido completo (carrito con precios actuales); uno con producto agotado (aviso lista el faltante); con carrito ya lleno (tope 30); confirmar que el checkout sigue funcionando.
 
 ## S3 - Email en cliente + auto-vinculo + backfill (`20261219090000_*`, `20261219100000_*`)

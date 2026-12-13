@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { OrderStatusList } from './OrderStatusList';
 import type { CustomerOrderStatus, MyOrder } from '../../../../services/storeService';
 
@@ -96,5 +97,46 @@ describe('OrderStatusList', () => {
         expect(within(a).getByText('Motivo: Sin stock de Pera')).toBeInTheDocument();
         expect(within(b).queryByText(/Motivo/)).toBeNull();
         expect(within(c).queryByText(/Motivo/)).toBeNull();
+    });
+});
+
+describe('OrderStatusList: Repetir pedido', () => {
+    const NO_KEYS: MyOrder = { ...BASE, id: 'old', orderNumber: 'PED-OLD', items: [{ ...BASE.items[0], productKey: null }] };
+
+    it('con onReorder y items con product_key: un boton por pedido que lo invoca con ese pedido', async () => {
+        const onReorder = vi.fn();
+        const other: MyOrder = { ...BASE, id: 'ord-2', orderNumber: 'PED-2' };
+        render(<OrderStatusList orders={[BASE, other]} onReorder={onReorder} />);
+        const buttons = screen.getAllByRole('button', { name: 'Repetir pedido' });
+        expect(buttons).toHaveLength(2);
+        await userEvent.click(buttons[1]);
+        expect(onReorder).toHaveBeenCalledTimes(1);
+        expect(onReorder).toHaveBeenCalledWith(other);
+    });
+
+    it('oculto si NINGUN item trae product_key (forma vieja del RPC); visible si al menos uno lo trae', () => {
+        const mixed: MyOrder = {
+            ...BASE,
+            id: 'mix',
+            orderNumber: 'PED-MIX',
+            items: [{ ...BASE.items[0], productKey: null }, { ...BASE.items[0], name: 'Uva', productKey: 'k-uva' }],
+        };
+        render(<OrderStatusList orders={[NO_KEYS, mixed]} onReorder={vi.fn()} />);
+        const [oldRow, mixedRow] = rows();
+        expect(within(oldRow).queryByRole('button', { name: 'Repetir pedido' })).toBeNull();
+        expect(within(mixedRow).getByRole('button', { name: 'Repetir pedido' })).toBeInTheDocument();
+    });
+
+    it('sin onReorder no se muestra el boton aunque haya keys', () => {
+        render(<OrderStatusList orders={[BASE]} />);
+        expect(screen.queryByRole('button', { name: 'Repetir pedido' })).toBeNull();
+    });
+
+    it('mientras se repite un pedido, su boton queda deshabilitado y el de otros tambien (no se solapan)', () => {
+        const other: MyOrder = { ...BASE, id: 'ord-2', orderNumber: 'PED-2' };
+        render(<OrderStatusList orders={[BASE, other]} onReorder={vi.fn()} reorderingId="ord-1" />);
+        const [first, second] = rows();
+        expect(within(first).getByRole('button', { name: 'Agregando…' })).toBeDisabled();
+        expect(within(second).getByRole('button', { name: 'Repetir pedido' })).toBeDisabled();
     });
 });

@@ -122,6 +122,20 @@ export async function getProduct(productKey: string): Promise<StoreProduct | nul
     return rows.length > 0 ? toStoreProduct(rows[0]) : null;
 }
 
+/**
+ * Catalogo actual para un lote de product_key (`store_get_products_by_keys`, lectura anon): UNA llamada
+ * devuelve precio vigente y disponibilidad por key. Las keys ausentes (inactivas/renombradas) no vienen
+ * en la respuesta. Recorta, deduplica y descarta vacias; mas de 30 distintas => too_many_items sin llamar.
+ */
+export async function getProductsByKeys(productKeys: string[]): Promise<StoreProduct[]> {
+    const keys = [...new Set(productKeys.map((k) => k.trim()).filter((k) => k !== ''))];
+    if (keys.length === 0) return [];
+    if (keys.length > MAX_ORDER_ITEMS) throw new StoreError('store.errors.too_many_items');
+    const tenantId = requireTenant();
+    const rows = await callRpc('store_get_products_by_keys', { p_tenant_id: tenantId, p_keys: keys });
+    return rows.map(toStoreProduct);
+}
+
 // ─────────────────────────────────────────────────────────────────
 // Pedidos web (F2). Requiere sesion de CLIENTE de tienda en `storeSupabase`.
 // ─────────────────────────────────────────────────────────────────

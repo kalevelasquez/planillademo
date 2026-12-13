@@ -25,6 +25,7 @@ import {
     getMyAccount,
     listMyOrders,
     toCustomerStatus,
+    getProductsByKeys,
     StoreError,
 } from './storeService';
 
@@ -712,5 +713,51 @@ describe('storeService.toCustomerStatus', () => {
         expect(toCustomerStatus('Draft')).toBe('unknown');
         expect(toCustomerStatus('')).toBe('unknown');
         expect(toCustomerStatus('InPreparation')).toBe('unknown');
+    });
+});
+
+describe('storeService.getProductsByKeys', () => {
+    it('un solo request anon con tenant y keys; mapea a StoreProduct (precio numerico)', async () => {
+        mocks.rpc.mockResolvedValue({
+            data: [ROW, { ...ROW, product_key: 'def456', name: 'Pera', price: 3, availability: 'Agotado' }],
+            error: null,
+        });
+        const res = await getProductsByKeys(['abc123', 'def456']);
+        expect(mocks.rpc).toHaveBeenCalledTimes(1);
+        expect(mocks.rpc).toHaveBeenCalledWith('store_get_products_by_keys', {
+            p_tenant_id: '11111111-1111-4111-8111-111111111111',
+            p_keys: ['abc123', 'def456'],
+        });
+        expect(res).toEqual([
+            { productKey: 'abc123', name: 'Manzana Fuji', caliber: '80', quality: 'Primera', price: 12.5, imageUrl: 'https://cdn/x.webp', availability: 'Disponible' },
+            { productKey: 'def456', name: 'Pera', caliber: '80', quality: 'Primera', price: 3, imageUrl: 'https://cdn/x.webp', availability: 'Agotado' },
+        ]);
+    });
+
+    it('recorta, deduplica y descarta keys vacias antes de llamar', async () => {
+        mocks.rpc.mockResolvedValue({ data: [ROW], error: null });
+        await getProductsByKeys([' abc123 ', 'abc123', '', '   ']);
+        expect(mocks.rpc).toHaveBeenCalledWith('store_get_products_by_keys', expect.objectContaining({ p_keys: ['abc123'] }));
+    });
+
+    it('sin keys utiles no llama al RPC y devuelve lista vacia', async () => {
+        expect(await getProductsByKeys(['', '  '])).toEqual([]);
+        expect(mocks.rpc).not.toHaveBeenCalled();
+    });
+
+    it('mas de 30 keys distintas: too_many_items sin llamar al RPC; exactamente 30 si llama', async () => {
+        const keys = Array.from({ length: 31 }, (_, i) => `k${i}`);
+        await expect(getProductsByKeys(keys)).rejects.toMatchObject({ i18nKey: 'store.errors.too_many_items' });
+        expect(mocks.rpc).not.toHaveBeenCalled();
+        mocks.rpc.mockResolvedValue({ data: [], error: null });
+        await getProductsByKeys(keys.slice(0, 30));
+        expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    });
+
+    it('error del RPC => StoreError generic; sin tenant => store_unavailable', async () => {
+        mocks.rpc.mockResolvedValue({ data: null, error: { message: 'boom' } });
+        await expect(getProductsByKeys(['a'])).rejects.toMatchObject({ i18nKey: 'store.errors.generic' });
+        mocks.tenantId.current = '';
+        await expect(getProductsByKeys(['a'])).rejects.toMatchObject({ i18nKey: 'store.errors.store_unavailable' });
     });
 });

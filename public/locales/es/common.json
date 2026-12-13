@@ -2723,6 +2723,17 @@
             "retry": "Reintentar",
             "rejectionReason": "Motivo: {{reason}}",
             "awaitingConfirmation": "Pendiente de confirmación",
+            "reorder": {
+                "button": "Repetir pedido",
+                "loading": "Agregando…",
+                "added_one": "Agregamos {{count}} producto a tu carrito.",
+                "added_other": "Agregamos {{count}} productos a tu carrito.",
+                "unavailable_one": "{{count}} producto ya no está disponible: {{list}}",
+                "unavailable_other": "{{count}} productos ya no están disponibles: {{list}}",
+                "overLimit": "No entraron al carrito por el límite de {{max}} productos: {{list}}",
+                "none": "Ninguno de los productos de este pedido está disponible por ahora.",
+                "viewCart": "Ver carrito"
+            },
             "status": {
                 "received": "Recibido",
                 "in_preparation": "En preparación",

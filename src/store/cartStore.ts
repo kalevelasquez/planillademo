@@ -26,9 +26,28 @@ export interface CartItem {
 
 export type AddResult = 'added' | 'soldOut' | 'invalid' | 'limit';
 
+export interface AddManyLine {
+    product: StoreProduct;
+    qty: number;
+}
+
+/** Resultado de `addMany`: product_keys por desenlace (sin duplicados). */
+export interface AddManyResult {
+    /** Lineas nuevas creadas. */
+    added: string[];
+    /** Lineas que ya existian y a las que se sumo cantidad. */
+    merged: string[];
+    /** Agotados: no se agregan. */
+    soldOut: string[];
+    /** Lineas nuevas que no entraron por el tope de 30 lineas. */
+    overLimit: string[];
+}
+
 interface CartState {
     items: CartItem[];
     add: (product: StoreProduct, qty?: number) => AddResult;
+    /** Carga en lote SUMANDO a lo existente (clamp 500 por linea, tope 30 lineas); reporta lo que no entro. */
+    addMany: (lines: AddManyLine[]) => AddManyResult;
     setQty: (productKey: string, qty: number) => void;
     remove: (productKey: string) => void;
     clear: () => void;
@@ -115,6 +134,43 @@ export const useCartStore = create<CartState>()(
                     ],
                 });
                 return 'added';
+            },
+
+            addMany: (lines) => {
+                const result: AddManyResult = { added: [], merged: [], soldOut: [], overLimit: [] };
+                let next = get().items;
+                for (const { product, qty } of lines) {
+                    const key = product.productKey;
+                    if (product.availability !== 'Disponible') {
+                        if (!result.soldOut.includes(key)) result.soldOut.push(key);
+                        continue;
+                    }
+                    if (!isValidQty(qty)) continue;
+                    if (next.some((i) => i.productKey === key)) {
+                        next = next.map((i) => (i.productKey === key ? { ...i, qty: clampQty(i.qty + qty) } : i));
+                        if (!result.added.includes(key) && !result.merged.includes(key)) result.merged.push(key);
+                        continue;
+                    }
+                    if (next.length >= MAX_ORDER_ITEMS) {
+                        if (!result.overLimit.includes(key)) result.overLimit.push(key);
+                        continue;
+                    }
+                    next = [
+                        ...next,
+                        {
+                            productKey: key,
+                            name: product.name,
+                            caliber: product.caliber,
+                            quality: product.quality,
+                            price: product.price,
+                            imageUrl: product.imageUrl,
+                            qty: clampQty(qty),
+                        },
+                    ];
+                    result.added.push(key);
+                }
+                if (next !== get().items) set({ items: next });
+                return result;
             },
 
             setQty: (productKey, qty) => {

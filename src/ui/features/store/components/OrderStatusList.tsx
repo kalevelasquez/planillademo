@@ -13,10 +13,16 @@ const STATUS_STYLE: Record<CustomerOrderStatus, string> = {
 
 interface OrderStatusListProps {
     orders: MyOrder[];
+    /** Si se pasa, cada pedido con algun item con `productKey` muestra "Repetir pedido". */
+    onReorder?: (order: MyOrder) => void;
+    /** Id (o numero) del pedido que se esta repitiendo: bloquea todos los botones mientras tanto. */
+    reorderingId?: string | null;
 }
 
+const orderRef = (o: MyOrder): string => o.id ?? o.orderNumber;
+
 /** Lista de pedidos del cliente con estado traducido (un estado desconocido nunca muestra el valor crudo). */
-export const OrderStatusList: React.FC<OrderStatusListProps> = ({ orders }) => {
+export const OrderStatusList: React.FC<OrderStatusListProps> = ({ orders, onReorder, reorderingId = null }) => {
     const { t, i18n } = useTranslation();
 
     return (
@@ -56,6 +62,16 @@ export const OrderStatusList: React.FC<OrderStatusListProps> = ({ orders }) => {
                             <span className="text-sm text-text-secondary">{t('store.orders.total')}</span>
                             <span className="font-display text-lg font-bold text-primary">{formatPrice(o.total)}</span>
                         </div>
+                        {onReorder && o.items.some((it) => it.productKey) && (
+                            <button
+                                type="button"
+                                onClick={() => onReorder(o)}
+                                disabled={reorderingId !== null}
+                                className="inline-flex h-11 items-center justify-center self-start rounded-full border border-primary px-lg font-semibold text-primary hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {reorderingId === orderRef(o) ? t('store.orders.reorder.loading') : t('store.orders.reorder.button')}
+                            </button>
+                        )}
                     </li>
                 );
             })}
