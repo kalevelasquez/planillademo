@@ -15,6 +15,18 @@ export interface OrderItem {
     isOverridden?: boolean; // US-ORD-03: Confirmación explícita de sobrepaso de inventario
 }
 
+/** Item del pedido original que no se pudo duplicar (sin lote activo con stock). */
+export interface SkippedItem {
+    name: string;
+    caliber: string | null;
+    quality: string | null;
+}
+
+export interface DuplicateResult {
+    addedCount: number;
+    skipped: SkippedItem[];
+}
+
 interface OrderState {
     selectedCustomer: Customer | null;
     items: Record<string, OrderItem>;
@@ -29,8 +41,8 @@ interface OrderState {
     // US-ORD-08: Repetir último pedido
     lastOrderPreview: OrderDTO | null;
     fetchLastOrder: (customerId: string) => Promise<void>;
-    duplicateLastOrder: () => Promise<void>;
-    duplicateSpecificOrder: (order: OrderDTO) => Promise<void>;
+    duplicateLastOrder: () => Promise<DuplicateResult | null>;
+    duplicateSpecificOrder: (order: OrderDTO) => Promise<DuplicateResult>;
     clearLastOrderPreview: () => void;
 
     setCustomer: (customer: Customer | null) => void;
@@ -176,9 +188,9 @@ export const useOrderStore = create<OrderState>()(
 
     duplicateLastOrder: async () => {
         const state = get();
-        if (!state.lastOrderPreview) return;
+        if (!state.lastOrderPreview) return null;
         try {
-            await get().duplicateSpecificOrder(state.lastOrderPreview);
+            return await get().duplicateSpecificOrder(state.lastOrderPreview);
         } finally {
             set({ lastOrderPreview: null });
         }
@@ -187,33 +199,39 @@ export const useOrderStore = create<OrderState>()(
     duplicateSpecificOrder: async (order: OrderDTO) => {
         set({ isRehydrating: true });
         try {
-            const id = order.id;
-            const items = await orderService.getOrderItems(id);
-            const productIds = items.map(i => i.products?.id).filter(Boolean) as string[];
+            // AOD: cada item se resuelve por identidad (nombre/calibre/calidad) al lote ACTIVO actual con stock.
+            const rows = await orderService.resolveForDuplicate(order.id);
+            const skipped: SkippedItem[] = [];
+            const resolvable = rows.filter(r => {
+                if (r.resolved_product_id) return true;
+                skipped.push({ name: r.name, caliber: r.caliber, quality: r.quality });
+                return false;
+            });
 
             const newItems: Record<string, OrderItem> = {};
-            if (productIds.length > 0) {
-                // Obtener info actual de productos para asegurar precios vigentes (US-ORD-08 CA4)
-                const currentProducts = await productService.getProductsByIds(productIds);
-                const productMap = currentProducts.reduce((acc, p) => ({ ...acc, [p.id]: p }), {} as Record<string, Product>);
+            if (resolvable.length > 0) {
+                const liveProducts = await productService.getProductsByIds(resolvable.map(r => r.resolved_product_id as string));
+                const productMap = liveProducts.reduce((acc, p) => ({ ...acc, [p.id]: p }), {} as Record<string, Product>);
 
-                for (const item of items) {
-                    if (!item.products?.id) continue;
-                    const liveProduct = productMap[item.products.id];
-                    if (!liveProduct) continue;
-
+                for (const r of resolvable) {
+                    const liveProduct = productMap[r.resolved_product_id as string];
+                    if (!liveProduct) {
+                        skipped.push({ name: r.name, caliber: r.caliber, quality: r.quality });
+                        continue;
+                    }
+                    // Precio ACTUAL del lote; los descuentos de linea y el precio negociado NO se copian (D9).
                     newItems[liveProduct.id] = {
                         product: liveProduct,
-                        quantity: item.quantity,
-                        unitPrice: Number(item.unit_price), // US-ORD-08: Preservar precio negociado original
-                        note: item.notes || undefined,
-                        discountType: (item.discount_type as 'fixed' | 'percentage') || undefined,
-                        discountValue: item.discount_type === 'percentage'
-                            ? (Number(item.unit_price) * Number(item.quantity) === 0 ? 0 : (Number(item.discount_amount || 0) / (Number(item.unit_price) * Number(item.quantity)) * 100))
-                            : Number(item.discount_amount || 0),
+                        quantity: r.quantity,
+                        unitPrice: Number(r.current_price ?? liveProduct.price),
+                        note: r.notes || undefined,
                     };
                 }
             }
+
+            const addedCount = Object.keys(newItems).length;
+            // Ninguno disponible: no se crea el borrador, solo se informa.
+            if (addedCount === 0) return { addedCount: 0, skipped };
 
             // Aplicar todo al estado (Cliente + Items + Notas + Descuentos)
             const customers = order.customers;
@@ -238,6 +256,7 @@ export const useOrderStore = create<OrderState>()(
                 editingOrderStatus: null,
                 _initializedForCustomerId: order.customer_id // Evita que initializeDraft limpie cosas
             });
+            return { addedCount, skipped };
         } catch (error) {
             console.error('Error duplicating order:', error);
             throw error;

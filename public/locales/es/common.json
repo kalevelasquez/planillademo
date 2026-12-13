@@ -1794,6 +1794,8 @@
         "search_results": "Resultados de búsqueda"
     },
     "orders": {
+        "duplicate_skipped": "Se omitieron {{count}} producto(s) sin lote activo con stock: {{items}}",
+        "duplicate_none_available": "No se creó el borrador: ninguno de los {{count}} producto(s) del pedido tiene lote activo con stock ({{items}})",
         "header_title": "Historial de Pedidos",
         "header_desc": "Monitoreo B2B de transacciones",
         "search_placeholder": "Buscar por folio o cliente...",

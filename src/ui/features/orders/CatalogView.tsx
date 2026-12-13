@@ -18,6 +18,8 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { useOrderCalculations } from './hooks/useOrderCalculations';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { buildDuplicateNotice } from './duplicateNotice';
+import { useToast } from '../../../context/ToastContext';
 import { useDraftAutosave } from '../../../hooks/useDraftAutosave';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -50,6 +52,7 @@ export const CatalogView: React.FC<{ onBack: () => void; onCheckout: () => void 
     onCheckout,
 }) => {
     const { t } = useTranslation();
+    const { showToast } = useToast();
     const { profile } = useAuthStore();
     const {
         selectedCustomer,
@@ -206,7 +209,10 @@ export const CatalogView: React.FC<{ onBack: () => void; onCheckout: () => void 
         if (!lastOrderPreview) return;
         setIsDuplicating(true);
         try {
-            await duplicateLastOrder();
+            const result = await duplicateLastOrder();
+            // AOD: avisar de los items omitidos (sin lote activo con stock) en lugar de descartarlos en silencio
+            const notice = buildDuplicateNotice(t, result);
+            if (notice) showToast(notice.message, notice.type);
             setIsConfirmingRepeat(false);
         } finally {
             setIsDuplicating(false);

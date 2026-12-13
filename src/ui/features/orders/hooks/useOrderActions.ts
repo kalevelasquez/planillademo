@@ -4,6 +4,8 @@ import type { OrderDTO, OrderItemDetail } from '../../../../services/orderServic
 import { orderService } from '../../../../services/orderService';
 import { storageService } from '../../../../services/storageService';
 import { useToast } from '../../../../context/ToastContext';
+import { useTranslation } from 'react-i18next';
+import { buildDuplicateNotice } from '../duplicateNotice';
 import { useOrderStore } from '../../../../store/orderStore';
 import type { Customer } from '../../../../services/customerService';
 
@@ -51,6 +53,7 @@ export interface UseOrderActionsReturn {
  */
 export const useOrderActions = (): UseOrderActionsReturn => {
     const { showToast } = useToast();
+    const { t } = useTranslation();
 
     const [fetchingDetailId, setFetchingDetailId] = useState<string | null>(null);
     const [isSendingWhatsAppId, setIsSendingWhatsAppId] = useState<string | null>(null);
@@ -348,13 +351,22 @@ export const useOrderActions = (): UseOrderActionsReturn => {
                 closeConfirmModal();
                 setFetchingDetailId(order.id);
                 try {
-                    await useOrderStore.getState().duplicateSpecificOrder(order);
+                    const result = await useOrderStore.getState().duplicateSpecificOrder(order);
+                    // AOD: nunca se descartan items en silencio. Sin ninguno disponible no hay borrador.
+                    const notice = buildDuplicateNotice(t, result);
+                    if (result.addedCount === 0) {
+                        showToast(notice?.message ?? t('orders.duplicate_none_available', { count: 0, items: '' }), 'error');
+                        return;
+                    }
+                    // El toast es unico: si hubo omitidos, el aviso reemplaza al mensaje de exito.
+                    const notify = (msg: string, type: 'success' | 'warning') =>
+                        notice ? showToast(notice.message, 'warning') : showToast(msg, type);
 
                     if (onDuplicated) {
                         const storeCustomer = useOrderStore.getState().selectedCustomer;
                         if (storeCustomer) {
                             onDuplicated(storeCustomer);
-                            showToast('Pedido duplicado. Redirigiendo al borrador...', 'success');
+                            notify('Pedido duplicado. Redirigiendo al borrador...', 'success');
                         } else if (order.customers) {
                             // Fallback si por alguna razón el store no se actualizó inmediatamente
                             const fallbackCustomer = {
@@ -364,9 +376,9 @@ export const useOrderActions = (): UseOrderActionsReturn => {
                                 phone: order.customers.phone ?? null,
                             } as Customer;
                             onDuplicated(fallbackCustomer);
-                            showToast('Pedido duplicado.', 'success');
+                            notify('Pedido duplicado.', 'success');
                         } else {
-                            showToast('Pedido duplicado, pero no se pudo identificar al cliente.', 'warning');
+                            notify('Pedido duplicado, pero no se pudo identificar al cliente.', 'warning');
                         }
                     }
                 } catch (err: unknown) {
@@ -377,7 +389,7 @@ export const useOrderActions = (): UseOrderActionsReturn => {
                 }
             }
         });
-    }, [showToast, closeConfirmModal]);
+    }, [showToast, closeConfirmModal, t]);
 
     return {
         fetchingDetailId,

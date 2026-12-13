@@ -1787,6 +1787,8 @@
         "products_other": "[EN] products"
     },
     "orders": {
+        "duplicate_skipped": "{{count}} product(s) skipped because they have no active lot in stock: {{items}}",
+        "duplicate_none_available": "No draft was created: none of the {{count}} product(s) in the order has an active lot in stock ({{items}})",
         "header_title": "[EN] Historial de Pedidos",
         "header_desc": "[EN] Monitoreo B2B de transacciones",
         "search_placeholder": "[EN] Buscar por folio o cliente...",

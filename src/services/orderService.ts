@@ -95,6 +95,18 @@ export interface OrderItemDetail {
     } | null;
 }
 
+/** Fila de resolve_order_for_duplicate: un item agrupado por identidad de producto. */
+export interface DuplicateResolutionRow {
+    product_key: string;
+    name: string;
+    caliber: string | null;
+    quality: string | null;
+    quantity: number;
+    notes: string | null;
+    resolved_product_id: string | null;
+    current_price: number | string | null;
+}
+
 /** Filtros opcionales para la consulta de la lista de pedidos (US-HIS-01) */
 export interface OrderFilters {
     status?: string;    // Valor exacto del enum: 'Draft' | 'Approved' | etc.
@@ -680,6 +692,19 @@ export const orderService = {
 
         console.log(`[DEBUG] getOrderItems Hierarchical RESULT: Found ${formattedData.length} items`);
         return formattedData as unknown as OrderItemDetail[];
+    },
+
+    /**
+     * Duplicar pedido (AOD): resuelve cada item del pedido contra el lote ACTIVO actual con stock
+     * (misma identidad nombre/calibre/calidad). `resolved_product_id` NULL = no disponible.
+     */
+    async resolveForDuplicate(orderId: string): Promise<DuplicateResolutionRow[]> {
+        const { data, error } = await supabase.rpc('resolve_order_for_duplicate', { p_order_id: orderId });
+        if (error) {
+            Logger.error('Error al resolver items para duplicar', { orderId, action: 'resolveForDuplicate' }, error);
+            throw error;
+        }
+        return (data || []) as DuplicateResolutionRow[];
     },
 
     /**

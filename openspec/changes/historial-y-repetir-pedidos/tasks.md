@@ -58,10 +58,10 @@
 
 ## S5 - Duplicar pedido admin (`20261221090000_resolver_duplicar_pedido.sql`) [independiente]
 
-- [ ] 5.1 RED SQL: DO-blocks: lote reemplazado resuelve al `active` con stock FIFO; `unavailable` nunca se revive; sin lote -> `resolved_product_id` NULL; suma por key; RLS: vendedor solo ve lo suyo. (AOD Lote reemplazado, Lote unavailable, Producto ya no existe)
-- [ ] 5.2 GREEN SQL: `supabase/migrations/20261221090000_resolver_duplicar_pedido.sql` (`resolve_order_for_duplicate`, SECURITY INVOKER, `tenant_id = get_auth_tenant_id()`) + `supabase/rollback/20261221090000_resolver_duplicar_pedido.down.sql`.
-- [ ] 5.3 RED vitest `orderStore`/`orderService`: `duplicateSpecificOrder` usa lote resuelto, `unitPrice = current_price`, sin descuentos de linea, conserva notas, devuelve `skipped`, ninguno disponible. (AOD Precio cambio, Producto ya no existe, Ninguno disponible)
-- [ ] 5.4 GREEN `orderService.resolveForDuplicate` y `duplicateSpecificOrder` en `src/store/orderStore.ts:191-208` (usa `getProductsByIds`, `skipped`).
-- [ ] 5.5 [P] GREEN toasts de omitidos en `src/hooks/useOrderActions.ts:351` y `CatalogView.tsx:209`; i18n es/en.
-- [ ] 5.6 Verificacion S5.
+- [x] 5.1 RED SQL: DO-blocks: lote reemplazado resuelve al `active` con stock FIFO; `unavailable` nunca se revive; sin lote -> `resolved_product_id` NULL; suma por key; RLS: vendedor solo ve lo suyo. (AOD Lote reemplazado, Lote unavailable, Producto ya no existe)
+- [x] 5.2 GREEN SQL: `supabase/migrations/20261221090000_resolver_duplicar_pedido.sql` (`resolve_order_for_duplicate`, SECURITY INVOKER, `tenant_id = get_auth_tenant_id()`) + `supabase/rollback/20261221090000_resolver_duplicar_pedido.down.sql`.
+- [x] 5.3 RED vitest `orderStore`/`orderService`: `duplicateSpecificOrder` usa lote resuelto, `unitPrice = current_price`, sin descuentos de linea, conserva notas, devuelve `skipped`, ninguno disponible. (AOD Precio cambio, Producto ya no existe, Ninguno disponible)
+- [x] 5.4 GREEN `orderService.resolveForDuplicate` y `duplicateSpecificOrder` en `src/store/orderStore.ts:191-208` (usa `getProductsByIds`, `skipped`).
+- [x] 5.5 [P] GREEN toasts de omitidos en `src/hooks/useOrderActions.ts:351` y `CatalogView.tsx:209`; i18n es/en.
+- [x] 5.6 Verificacion S5.
 - [ ] 5.7 [MANUAL] Produccion: duplicar un pedido viejo cuyo lote ya se agoto/reemplazo; confirmar precio actual, notas conservadas y toast con omitidos; como vendedor solo ver lo propio.
