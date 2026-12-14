@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link2, Link2Off } from 'lucide-react';
 import { usePermissions } from '../../../../hooks/usePermissions';
@@ -75,7 +76,7 @@ const LinkControlsInner: React.FC<{ customer: Customer }> = ({ customer }) => {
                 onClose={() => setLinkOpen(false)}
                 onLinked={() => updateCustomer(customer.id, { linked_at: new Date().toISOString() })}
             />
-            <ConfirmModal
+            {unlinkOpen && createPortal(<ConfirmModal
                 isOpen={unlinkOpen}
                 onClose={() => setUnlinkOpen(false)}
                 onConfirm={handleUnlink}
@@ -86,7 +87,7 @@ const LinkControlsInner: React.FC<{ customer: Customer }> = ({ customer }) => {
                 variant="danger"
                 Icon={Link2Off}
                 isLoading={busy}
-            />
+            />, document.body)}
         </>
     );
 };

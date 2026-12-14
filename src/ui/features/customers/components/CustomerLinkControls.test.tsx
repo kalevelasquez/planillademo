@@ -43,6 +43,20 @@ describe('CustomerLinkControls (S4)', () => {
         expect(screen.getByRole('button', { name: /buscar cuenta/i })).toBeInTheDocument();
     });
 
+    it('los modales se montan en document.body (portal), no dentro de la fila de la tabla', () => {
+        mocks.perms = { isAdmin: true, isSupervisor: false };
+        const { container, rerender } = render(<CustomerLinkControls customer={base} />);
+        fireEvent.click(screen.getByRole('button', { name: /vincular cuenta/i }));
+        const dialog = screen.getByRole('dialog');
+        expect(container.contains(dialog)).toBe(false);
+        expect(document.body.contains(dialog)).toBe(true);
+
+        rerender(<CustomerLinkControls customer={linked} />);
+        fireEvent.click(screen.getByRole('button', { name: /desvincular/i }));
+        const confirm = screen.getByRole('button', { name: /^desvincular cuenta$/i });
+        expect(container.contains(confirm)).toBe(false);
+    });
+
     it('invitado de WhatsApp: no se puede vincular', () => {
         mocks.perms = { isAdmin: true, isSupervisor: false };
         const { container } = render(<CustomerLinkControls customer={{ ...(base as object), source: 'whatsapp' } as never} />);

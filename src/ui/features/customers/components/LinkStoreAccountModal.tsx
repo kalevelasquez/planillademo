@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, Link2 } from 'lucide-react';
 import { Button } from '../../../components/Button';
@@ -22,8 +23,13 @@ interface LinkStoreAccountModalProps {
 /** Vinculo manual en 2 pasos: email -> vista previa de la cuenta -> confirmar (solo admin/supervisor). */
 export const LinkStoreAccountModal: React.FC<LinkStoreAccountModalProps> = ({ customer, isOpen, onClose, onLinked }) => {
     if (!isOpen || !customer) return null;
-    // key: cada apertura monta un estado limpio (email precargado, sin vista previa)
-    return <ModalBody key={customer.id} customer={customer} onClose={onClose} onLinked={onLinked} />;
+    // key: cada apertura monta un estado limpio (email precargado, sin vista previa).
+    // Portal: el boton vive dentro de una fila de tabla/card; un ancestro con transform/overflow
+    // atrapa el `fixed` y el modal se ve colapsado. En document.body siempre cubre la pantalla.
+    return createPortal(
+        <ModalBody key={customer.id} customer={customer} onClose={onClose} onLinked={onLinked} />,
+        document.body,
+    );
 };
 
 const ModalBody: React.FC<{ customer: Customer; onClose: () => void; onLinked: () => void }> = ({ customer, onClose, onLinked }) => {
