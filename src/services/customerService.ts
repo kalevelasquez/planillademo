@@ -17,6 +17,12 @@ export interface Customer {
     price_type: 'empleado' | 'cliente' | 'mayoreo';
     /** 'whatsapp' = invitado creado por "Pedir por WhatsApp" (sin cuenta); null/ausente = cliente normal. */
     source?: 'whatsapp' | null;
+    /** Email de contacto (minusculas, sin espacios). Con cuenta de tienda confirmada, permite el auto-vinculo. */
+    email?: string | null;
+    /** Cuenta de tienda vinculada (solo lectura: la fija el servidor, nunca el formulario). */
+    auth_user_id?: string | null;
+    /** Cuando se vinculo la cuenta de tienda con esta ficha (solo lectura). */
+    linked_at?: string | null;
     created_at: string;
     deleted_at: string | null;
     seller?: {
@@ -24,7 +30,7 @@ export interface Customer {
     } | null;
 }
 
-export type CreateCustomerDTO = Omit<Customer, 'id' | 'created_at' | 'deleted_at' | 'seller' | 'status' | 'source'> & { status?: string };
+export type CreateCustomerDTO = Omit<Customer, 'id' | 'created_at' | 'deleted_at' | 'seller' | 'status' | 'source' | 'auth_user_id' | 'linked_at'> & { status?: string };
 export type UpdateCustomerDTO = Partial<CreateCustomerDTO>;
 
 export interface CustomerFilters {
@@ -41,6 +47,35 @@ export interface GetCustomersResult {
 }
 
 export const PAGE_SIZE = 20;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Error de validacion del email del cliente (`code: 'invalid_email'`). */
+export class InvalidCustomerEmailError extends Error {
+    readonly code = 'invalid_email';
+    constructor() {
+        super('invalid_email');
+        this.name = 'InvalidCustomerEmailError';
+    }
+}
+
+/** lower(trim()); vacio/ausente -> null (coincide con la comparacion del auto-vinculo en SQL). */
+export const normalizeCustomerEmail = (raw: string | null | undefined): string | null => {
+    const v = (raw ?? '').trim().toLowerCase();
+    return v === '' ? null : v;
+};
+
+export const isValidCustomerEmail = (raw: string): boolean => EMAIL_RE.test(raw.trim());
+
+/**
+ * Normaliza el email de un DTO. `undefined` = no tocar la columna; si trae valor, debe ser valido.
+ */
+const resolveEmail = (raw: string | null | undefined): string | null | undefined => {
+    if (raw === undefined) return undefined;
+    const email = normalizeCustomerEmail(raw);
+    if (email !== null && !isValidCustomerEmail(email)) throw new InvalidCustomerEmailError();
+    return email;
+};
 
 export const customerService = {
     /**
@@ -92,9 +127,11 @@ export const customerService = {
      * Crea un nuevo cliente.
      */
     async createCustomer(customerData: CreateCustomerDTO): Promise<Customer> {
+        const email = resolveEmail(customerData.email);
+        const payload = email === undefined ? customerData : { ...customerData, email };
         const { data, error } = await supabase
             .from('customers')
-            .insert([customerData])
+            .insert([payload])
             .select()
             .single();
 
@@ -118,6 +155,8 @@ export const customerService = {
      * Actualiza la información completa de un cliente.
      */
     async updateCustomer(customerId: string, customerData: UpdateCustomerDTO): Promise<Customer> {
+        const email = resolveEmail(customerData.email);
+
         // Limpieza estricta de datos para evitar errores de tipo en DB (como objetos o arrays mal formados)
         const cleanData = {
             business_name: customerData.business_name,
@@ -132,6 +171,7 @@ export const customerService = {
             status: customerData.status,
             price_type: customerData.price_type,
             assigned_seller_id: customerData.assigned_seller_id,
+            email,
         };
 
         // Eliminar undefined para que Supabase no intente actualizarlos a literal 'undefined'

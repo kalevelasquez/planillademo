@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../store/authStore';
 import { useCustomerStore } from '../../../../store/customerStore';
-import { customerService, type Customer } from '../../../../services/customerService';
+import { customerService, isValidCustomerEmail, normalizeCustomerEmail, type Customer } from '../../../../services/customerService';
 import { tenantService, type Profile } from '../../../../services/tenantService';
 import { formatPhoneForDB, formatPhoneForInput } from '../../../../utils/phoneUtils';
 import { MESSAGES } from '../../../../config/constants';
@@ -14,6 +15,7 @@ export interface CustomerFormData {
     businessName: string;
     contactName: string;
     phone: string;
+    email: string;
     address: string;
     department: string;
     municipality: string;
@@ -53,6 +55,7 @@ export interface UseCustomerManagementReturn {
  * Envoltura lógica interactiva para el directorio de clientes.
  */
 export const useCustomerManagement = (): UseCustomerManagementReturn => {
+    const { t } = useTranslation();
     const { profile } = useAuthStore();
     const { addCustomer, updateCustomer } = useCustomerStore();
     const { showToast } = useToast();
@@ -69,6 +72,7 @@ export const useCustomerManagement = (): UseCustomerManagementReturn => {
         businessName: '',
         contactName: '',
         phone: '',
+        email: '',
         address: '',
         department: '',
         municipality: '',
@@ -98,6 +102,7 @@ export const useCustomerManagement = (): UseCustomerManagementReturn => {
             businessName: '',
             contactName: '',
             phone: '',
+            email: '',
             address: '',
             department: '',
             municipality: '',
@@ -122,6 +127,7 @@ export const useCustomerManagement = (): UseCustomerManagementReturn => {
             businessName: customer.business_name,
             contactName: customer.contact_name || '',
             phone: formatPhoneForInput(customer.phone),
+            email: customer.email || '',
             address: customer.address || '',
             department: customer.department || '',
             municipality: customer.municipality || '',
@@ -150,6 +156,12 @@ export const useCustomerManagement = (): UseCustomerManagementReturn => {
             return;
         }
 
+        const normalizedEmail = normalizeCustomerEmail(formData.email);
+        if (normalizedEmail !== null && !isValidCustomerEmail(normalizedEmail)) {
+            setError(t('customers.error_email_invalid'));
+            return;
+        }
+
         const normalizedPhone = formatPhoneForDB(formData.phone);
 
         const dataToSubmit = {
@@ -157,6 +169,7 @@ export const useCustomerManagement = (): UseCustomerManagementReturn => {
             business_name: formData.businessName,
             contact_name: formData.contactName || null,
             phone: normalizedPhone,
+            email: normalizedEmail,
             address: formData.address || null,
             department: formData.department || null,
             municipality: formData.municipality || null,

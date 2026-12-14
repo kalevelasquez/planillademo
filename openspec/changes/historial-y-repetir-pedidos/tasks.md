@@ -7,6 +7,7 @@
 > Siglas de spec: SCA store-customer-accounts, SPC store-public-catalog, SRO store-reorder, SWO store-web-orders, CAL customer-account-linking, AOD admin-order-duplicate.
 > Leyenda: [P] = paralelizable con las tareas [P] de su mismo grupo (archivos disjuntos); [MANUAL] = paso del usuario.
 > Verificacion de slice (tarea final de cada uno): `npx vitest run` completo, `npx tsc --noEmit`, lint (`npx eslint <archivos cambiados>`). Unica falla base aceptada: `src/utils/excelUtils.test.ts` 'Manzana'.
+> Nota S3: las migraciones de S3 se renombraron a 20261222* (deben ir DESPUES de 20261221090000). S4 (`20261220090000_vinculo_manual_admin.sql`) depende de S3: al implementarlo, renombrarlo a un timestamp posterior a 20261222100000.
 > Dependencias: S1 -> S2; S3 -> S4; S5 independiente. S1 y S5 pueden ir en paralelo; S3 tambien.
 
 ## S1 - Historial + estados + helper (`20261218090000_historial_pedidos_cliente.sql`)
@@ -33,17 +34,17 @@
 - [x] 2.7 Verificacion S2.
 - [ ] 2.8 [MANUAL] Produccion: repetir un pedido completo (carrito con precios actuales); uno con producto agotado (aviso lista el faltante); con carrito ya lleno (tope 30); confirmar que el checkout sigue funcionando.
 
-## S3 - Email en cliente + auto-vinculo + backfill (`20261219090000_*`, `20261219100000_*`)
+## S3 - Email en cliente + auto-vinculo + backfill (`20261222090000_*`, `20261222100000_*`)
 
-- [ ] 3.1 RED SQL: DO-blocks de `20261219090000_vinculo_cliente_cuenta.sql`: triggers con su WHEN; `prosrc` con `EXCEPTION WHEN OTHERS` y `teknergy.web_order_op`; escenarios sinteticos 1 candidato (con web Pending movido), 0, 2 ambiguo, invitado WhatsApp, staff, email sin confirmar, otro tenant, cuenta creada ya confirmada; error forzado no aborta el UPDATE de `auth.users`. (CAL Un candidato, Email sin confirmar, Ambiguos, Sin candidato, Invitado WhatsApp, Aislamiento, Cuenta de staff, Creada ya confirmada, Error interno, Merge con pedidos)
-- [ ] 3.2 GREEN SQL esquema: `customers.merged_into`, `customers.linked_at`, indice `idx_customers_email_link`, tabla `customer_account_links` (RLS sin politicas, REVOKE anon/authenticated).
-- [ ] 3.3 GREEN SQL `link_customer_to_auth_user` (algoritmo 9 pasos: lock advisory, marca `web_order_op` por fila, completar solo NULL, liberar S antes de asignar X, auditoria con `moved_order_ids`; REVOKE total). (CAL Merge con pedidos, Datos existentes preservados)
-- [ ] 3.4 GREEN SQL triggers `fn_link_customer_on_confirm` (nunca lanza) + `on_auth_user_confirmed_link` + `on_auth_user_created_link`; crear `supabase/rollback/20261219090000_vinculo_cliente_cuenta.down.sql`.
-- [ ] 3.5 `supabase/migrations/20261219100000_backfill_vinculo_cliente_cuenta.sql` idempotente: sub-bloque con EXCEPTION por cuenta, `source='backfill'`, RAISE NOTICE con conteos, DO-block que re-ejecuta y verifica idempotencia. (CAL Cuenta confirmada previa)
-- [ ] 3.6 [P] RED vitest `src/services/customerService.test.ts`: email se normaliza `lower(trim())`, `''` -> null, formato invalido rechazado. (CAL Guardar email, Email invalido)
-- [ ] 3.7 [P] RED vitest form de `CustomerListView` (~:643-784): campo Email, error de formato visible.
-- [ ] 3.8 GREEN `Customer` (+`email?`, `auth_user_id?`, `linked_at?`) en tipos, `customerService`, campo Email en `src/components/.../CustomerListView.tsx`; i18n es/en `customers.input_email` y error.
-- [ ] 3.9 Verificacion S3.
+- [x] 3.1 RED SQL: DO-blocks de `20261222090000_vinculo_cliente_cuenta.sql`: triggers con su WHEN; `prosrc` con `EXCEPTION WHEN OTHERS` y `teknergy.web_order_op`; escenarios sinteticos 1 candidato (con web Pending movido), 0, 2 ambiguo, invitado WhatsApp, staff, email sin confirmar, otro tenant, cuenta creada ya confirmada; error forzado no aborta el UPDATE de `auth.users`. (CAL Un candidato, Email sin confirmar, Ambiguos, Sin candidato, Invitado WhatsApp, Aislamiento, Cuenta de staff, Creada ya confirmada, Error interno, Merge con pedidos)
+- [x] 3.2 GREEN SQL esquema: `customers.merged_into`, `customers.linked_at`, indice `idx_customers_email_link`, tabla `customer_account_links` (RLS sin politicas, REVOKE anon/authenticated).
+- [x] 3.3 GREEN SQL `link_customer_to_auth_user` (algoritmo 9 pasos: lock advisory, marca `web_order_op` por fila, completar solo NULL, liberar S antes de asignar X, auditoria con `moved_order_ids`; REVOKE total). (CAL Merge con pedidos, Datos existentes preservados)
+- [x] 3.4 GREEN SQL triggers `fn_link_customer_on_confirm` (nunca lanza) + `on_auth_user_confirmed_link` + `on_auth_user_created_link`; crear `supabase/rollback/20261222090000_vinculo_cliente_cuenta.down.sql`.
+- [x] 3.5 `supabase/migrations/20261222100000_backfill_vinculo_cliente_cuenta.sql` (+ `.down.sql`, funcion interna `fn_backfill_link_customers`) idempotente: sub-bloque con EXCEPTION por cuenta, `source='backfill'`, RAISE NOTICE con conteos, DO-block que re-ejecuta y verifica idempotencia. (CAL Cuenta confirmada previa)
+- [x] 3.6 [P] RED vitest `src/services/customerService.test.ts`: email se normaliza `lower(trim())`, `''` -> null, formato invalido rechazado. (CAL Guardar email, Email invalido)
+- [x] 3.7 [P] RED vitest form de `CustomerListView` (~:643-784): campo Email, error de formato visible.
+- [x] 3.8 GREEN `Customer` (+`email?`, `auth_user_id?`, `linked_at?`) en tipos, `customerService`, campo Email en `src/components/.../CustomerListView.tsx`; i18n es/en `customers.input_email` y error.
+- [x] 3.9 Verificacion S3.
 - [ ] 3.10 [MANUAL] Produccion: (a) revisar en logs/NOTICE del push los conteos del backfill; (b) crear cliente con email en admin; (c) registrar y confirmar cuenta de tienda con ese email -> Mis pedidos muestra el historial; (d) cuenta sin confirmar no ve nada; (e) el alta/confirmacion de cuentas nuevas sigue funcionando y no hay errores en logs de Auth.
 
 ## S4 - Vinculo manual admin (`20261220090000_vinculo_manual_admin.sql`) [requiere S3]

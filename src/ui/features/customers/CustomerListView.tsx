@@ -19,7 +19,7 @@ import { LoadMoreButton } from '../../components/LoadMoreButton';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 
-import { Plus, X, Building, User, Phone, ShoppingCart, Search, Loader2, MessageCircle, MapPin, Tag, SlidersHorizontal, Edit2, History } from 'lucide-react';
+import { Plus, X, Building, User, Phone, ShoppingCart, Search, Loader2, MessageCircle, MapPin, Tag, SlidersHorizontal, Edit2, History, Mail } from 'lucide-react';
 import { CustomerHistoryModal } from './components/CustomerHistoryModal';
 import { GuestBadge } from './components/GuestBadge';
 
@@ -684,6 +684,16 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
                                             mask="phone"
                                             value={formData.phone}
                                             onChange={(e) => updateField('phone', e.target.value)}
+                                        />
+                                        <InputField
+                                            id="customer-email"
+                                            type="email"
+                                            label={t('customers.input_email')}
+                                            placeholder={t('customers.input_email_placeholder')}
+                                            icon={<Mail size={18} />}
+                                            value={formData.email}
+                                            onChange={(e) => updateField('email', e.target.value)}
+                                            className="sm:col-span-2"
                                         />
                                         <InputField
                                             id="customer-department"
