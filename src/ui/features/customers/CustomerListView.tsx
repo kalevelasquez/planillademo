@@ -22,6 +22,7 @@ import { Pagination } from '../../components/Pagination';
 import { Plus, X, Building, User, Phone, ShoppingCart, Search, Loader2, MessageCircle, MapPin, Tag, SlidersHorizontal, Edit2, History, Mail } from 'lucide-react';
 import { CustomerHistoryModal } from './components/CustomerHistoryModal';
 import { GuestBadge } from './components/GuestBadge';
+import { CustomerLinkControls, LinkedBadge } from './components/CustomerLinkControls';
 
 
 interface CustomerListViewProps {
@@ -315,11 +316,13 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
                                                 <button onClick={() => openHistoryModal(customer)} className="p-1.5 bg-surface border border-border rounded-md text-text-secondary hover:text-primary transition-colors" title="Ver Historial">
                                                     <History size={14} />
                                                 </button>
+                                                <CustomerLinkControls customer={customer} />
                                                 <StatusBadge status={customer.status === 'activo' ? 'Approved' : 'Cancelled'} customLabel={customer.status === 'activo' ? 'ACTIVO' : 'INACTIVO'} />
                                             </div>
                                         </div>
                                         <div className="flex flex-wrap gap-2 mb-1">
                                             <GuestBadge source={customer.source} />
+<LinkedBadge linkedAt={customer.linked_at} />
                                             {customer.department && (
                                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary/5 text-primary text-[10px] font-bold rounded-full border border-primary/10">
                                                     <MapPin size={10} /> {customer.department}
@@ -456,6 +459,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
                                                         <div className="flex flex-col gap-1">
                                                             {customer.business_name}
                                                             <GuestBadge source={customer.source} />
+<LinkedBadge linkedAt={customer.linked_at} />
                                                         </div>
                                                     </td>
                                                     <td className="p-md text-body text-text-secondary">
@@ -554,6 +558,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({ onStartOrder
                                                             >
                                                                 <History size={16} />
                                                             </button>
+                                                            <CustomerLinkControls customer={customer} />
                                                             <Button
                                                                 variant="outline-secondary"
                                                                 size="sm"

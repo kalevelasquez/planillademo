@@ -77,6 +77,51 @@ const resolveEmail = (raw: string | null | undefined): string | null | undefined
     return email;
 };
 
+// ---------------------------------------------------------------------------
+// Vinculo manual cliente <-> cuenta de tienda (S4). La autorizacion real vive en el servidor
+// (admin/supervisor del tenant); la UI solo oculta los botones.
+// ---------------------------------------------------------------------------
+
+const LINK_ERROR_CODES = ['CL001', 'CL002', 'CL003', 'CL004', 'CL005', 'CL006', 'CL007', 'CL008'];
+
+/** Codigo SQLSTATE del RPC (CL001..CL008, 42501) -> clave i18n `customers.link.errors.*`. */
+export const linkErrorKey = (code: string | undefined | null): string => {
+    if (code && LINK_ERROR_CODES.includes(code)) return `customers.link.errors.${code}`;
+    if (code === '42501') return 'customers.link.errors.forbidden';
+    return 'customers.link.errors.unknown';
+};
+
+/** Error de un RPC de vinculo, con la clave i18n lista para mostrar. */
+export class CustomerLinkError extends Error {
+    readonly code: string;
+    readonly i18nKey: string;
+    constructor(code: string, message?: string) {
+        super(message ?? code);
+        this.code = code;
+        this.name = 'CustomerLinkError';
+        this.i18nKey = linkErrorKey(code);
+    }
+}
+
+export interface CustomerLinkPreview {
+    accountFound: boolean;
+    accountConfirmed: boolean;
+    accountIsStaff: boolean;
+    accountAlreadyLinked: boolean;
+    /** Pedidos de la ficha que la cuenta pasara a ver. */
+    ordersToExpose: number;
+    /** Pedidos de la fila auto-creada de la tienda que se moveran a la ficha. */
+    storeOrdersToMove: number;
+}
+
+const firstRow = <T,>(data: T | T[] | null): T | null => (Array.isArray(data) ? (data[0] ?? null) : data);
+
+const requireLinkEmail = (raw: string): string => {
+    const email = normalizeCustomerEmail(raw);
+    if (email === null || !isValidCustomerEmail(email)) throw new InvalidCustomerEmailError();
+    return email;
+};
+
 export const customerService = {
     /**
      * Obtiene la lista de clientes con paginación y búsqueda.
@@ -188,5 +233,40 @@ export const customerService = {
 
         if (error) throw error;
         return data;
-    }
+    },
+
+    /** Vista previa del vinculo manual: que cuenta hay detras del email y cuantos pedidos quedarian visibles. */
+    async previewLink(customerId: string, email: string): Promise<CustomerLinkPreview> {
+        const { data, error } = await supabase.rpc('admin_preview_customer_link', {
+            p_customer_id: customerId,
+            p_email: requireLinkEmail(email),
+        });
+        if (error) throw new CustomerLinkError(error.code, error.message);
+        const r = firstRow<Record<string, unknown>>(data);
+        return {
+            accountFound: Boolean(r?.account_found),
+            accountConfirmed: Boolean(r?.account_confirmed),
+            accountIsStaff: Boolean(r?.account_is_staff),
+            accountAlreadyLinked: Boolean(r?.account_already_linked),
+            ordersToExpose: Number(r?.orders_to_expose ?? 0),
+            storeOrdersToMove: Number(r?.store_orders_to_move ?? 0),
+        };
+    },
+
+    /** Vincula la ficha con la cuenta de tienda confirmada de ese email (solo admin/supervisor). */
+    async linkStoreAccount(customerId: string, email: string): Promise<{ result: string; movedOrders: number }> {
+        const { data, error } = await supabase.rpc('admin_link_customer_to_store_account', {
+            p_customer_id: customerId,
+            p_email: requireLinkEmail(email),
+        });
+        if (error) throw new CustomerLinkError(error.code, error.message);
+        const r = firstRow<{ result?: string; moved_orders?: number }>(data);
+        return { result: r?.result ?? 'linked', movedOrders: Number(r?.moved_orders ?? 0) };
+    },
+
+    /** Desvincula la cuenta de tienda de la ficha (solo admin/supervisor). */
+    async unlinkStoreAccount(customerId: string): Promise<void> {
+        const { error } = await supabase.rpc('admin_unlink_customer_store_account', { p_customer_id: customerId });
+        if (error) throw new CustomerLinkError(error.code, error.message);
+    },
 };

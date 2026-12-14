@@ -7,7 +7,7 @@
 > Siglas de spec: SCA store-customer-accounts, SPC store-public-catalog, SRO store-reorder, SWO store-web-orders, CAL customer-account-linking, AOD admin-order-duplicate.
 > Leyenda: [P] = paralelizable con las tareas [P] de su mismo grupo (archivos disjuntos); [MANUAL] = paso del usuario.
 > Verificacion de slice (tarea final de cada uno): `npx vitest run` completo, `npx tsc --noEmit`, lint (`npx eslint <archivos cambiados>`). Unica falla base aceptada: `src/utils/excelUtils.test.ts` 'Manzana'.
-> Nota S3: las migraciones de S3 se renombraron a 20261222* (deben ir DESPUES de 20261221090000). S4 (`20261220090000_vinculo_manual_admin.sql`) depende de S3: al implementarlo, renombrarlo a un timestamp posterior a 20261222100000.
+> Nota S3: las migraciones de S3 se renombraron a 20261222* (deben ir DESPUES de 20261221090000). S4 depende de S3 y se implemento como `20261223090000_vinculo_manual_admin.sql` (posterior a 20261222100000).
 > Dependencias: S1 -> S2; S3 -> S4; S5 independiente. S1 y S5 pueden ir en paralelo; S3 tambien.
 
 ## S1 - Historial + estados + helper (`20261218090000_historial_pedidos_cliente.sql`)
@@ -47,14 +47,14 @@
 - [x] 3.9 Verificacion S3.
 - [ ] 3.10 [MANUAL] Produccion: (a) revisar en logs/NOTICE del push los conteos del backfill; (b) crear cliente con email en admin; (c) registrar y confirmar cuenta de tienda con ese email -> Mis pedidos muestra el historial; (d) cuenta sin confirmar no ve nada; (e) el alta/confirmacion de cuentas nuevas sigue funcionando y no hay errores en logs de Auth.
 
-## S4 - Vinculo manual admin (`20261220090000_vinculo_manual_admin.sql`) [requiere S3]
+## S4 - Vinculo manual admin (`20261223090000_vinculo_manual_admin.sql`) [requiere S3]
 
-- [ ] 4.1 RED SQL: DO-blocks: vendedor -> 42501 en las 3 RPC; link y unlink son ida y vuelta exactos (pedidos, `deleted_at`, `auth_user_id`, `linked_at`); codigos CL001-CL008. (CAL Admin vincula, Vendedor no puede, Cuenta sin confirmar, Cliente de otro tenant, Invitado WhatsApp, Desvincular)
-- [ ] 4.2 GREEN SQL: `supabase/migrations/20261220090000_vinculo_manual_admin.sql` con `admin_preview_customer_link`, `admin_link_customer_to_store_account`, `admin_unlink_customer_store_account` (guarda `assert_internal_user` + admin/supervisor, GRANT authenticated) + `supabase/rollback/20261220090000_vinculo_manual_admin.down.sql`.
-- [ ] 4.3 [P] RED vitest `customerService.previewLink/linkStoreAccount/unlinkStoreAccount` (RPC mock, mapeo CLxxx -> clave i18n).
-- [ ] 4.4 [P] RED vitest `LinkStoreAccountModal` (2 pasos email -> preview -> confirmar; errores CLxxx), badge "Vinculado" si `linked_at`, boton oculto para vendedor.
-- [ ] 4.5 GREEN `customerService` (3 metodos), `useCustomerManagement`, `src/components/.../LinkStoreAccountModal.tsx`, badge y boton en `CustomerListView`; i18n es/en (incluye errores CLxxx).
-- [ ] 4.6 Verificacion S4.
+- [x] 4.1 RED SQL: DO-blocks: vendedor -> 42501 en las 3 RPC; link y unlink son ida y vuelta exactos (pedidos, `deleted_at`, `auth_user_id`, `linked_at`); codigos CL001-CL008. (CAL Admin vincula, Vendedor no puede, Cuenta sin confirmar, Cliente de otro tenant, Invitado WhatsApp, Desvincular)
+- [x] 4.2 GREEN SQL: `supabase/migrations/20261223090000_vinculo_manual_admin.sql` con `admin_preview_customer_link`, `admin_link_customer_to_store_account`, `admin_unlink_customer_store_account` (guarda `assert_internal_user` + admin/supervisor, GRANT authenticated) + `supabase/rollback/20261223090000_vinculo_manual_admin.down.sql`.
+- [x] 4.3 [P] RED vitest `customerService.previewLink/linkStoreAccount/unlinkStoreAccount` (RPC mock, mapeo CLxxx -> clave i18n).
+- [x] 4.4 [P] RED vitest `LinkStoreAccountModal` + `CustomerLinkControls` (2 pasos email -> preview -> confirmar; errores CLxxx), badge "Vinculado" si `linked_at`, boton oculto para vendedor.
+- [x] 4.5 GREEN `customerService` (3 metodos), `useCustomerManagement`, `src/components/.../LinkStoreAccountModal.tsx`, badge y boton en `CustomerListView`; i18n es/en (incluye errores CLxxx).
+- [x] 4.6 Verificacion S4.
 - [ ] 4.7 [MANUAL] Produccion como admin: vincular cliente con email de cuenta confirmada y ver el historial desde la cuenta; desvincular y comprobar que vuelve al estado anterior; como vendedor, el boton no aparece.
 
 ## S5 - Duplicar pedido admin (`20261221090000_resolver_duplicar_pedido.sql`) [independiente]
