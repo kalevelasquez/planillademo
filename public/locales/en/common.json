@@ -1818,7 +1818,7 @@
         "back_to_customers": "[EN] Volver a Clientes",
         "loading_catalog": "[EN] Cargando catálogo...",
         "repeat_confirm_title": "[EN] ¿Repetir pedido {{number}}?",
-        "repeat_confirm_msg": "[EN] Se cargará el carrito con los mismos productos y cantidades del pedido anterior. Los precios se actualizarán a los valores actuales.",
+        "repeat_confirm_msg": "The cart will be loaded with the same products and quantities as the previous order, at current prices (no per-line discounts). We will let you know if any product is no longer available.",
         "repeat_confirm_btn": "[EN] Sí, Repetir",
         "view_grid": "[EN] Grid View",
         "view_list": "[EN] List View",

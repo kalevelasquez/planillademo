@@ -57,6 +57,13 @@ describe('CustomerLinkControls (S4)', () => {
         expect(container.contains(confirm)).toBe(false);
     });
 
+    it('la tarjeta del modal no usa max-w-{xs..xl}: el tema redefine --spacing-md (16px) y la colapsa', () => {
+        mocks.perms = { isAdmin: true, isSupervisor: false };
+        render(<CustomerLinkControls customer={base} />);
+        fireEvent.click(screen.getByRole('button', { name: /vincular cuenta/i }));
+        expect(screen.getByRole('dialog').className).not.toMatch(/\bmax-w-(xs|sm|md|lg|xl)\b/);
+    });
+
     it('invitado de WhatsApp: no se puede vincular', () => {
         mocks.perms = { isAdmin: true, isSupervisor: false };
         const { container } = render(<CustomerLinkControls customer={{ ...(base as object), source: 'whatsapp' } as never} />);

@@ -89,7 +89,7 @@ const ModalBody: React.FC<{ customer: Customer; onClose: () => void; onLinked: (
 
     return (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-6 bg-slate-900/40 backdrop-blur-md">
-            <div role="dialog" aria-label={t('customers.link.modal_title')} className="bg-white rounded-2xl shadow-xl w-full max-w-md border border-border relative">
+            <div role="dialog" aria-label={t('customers.link.modal_title')} className="bg-white rounded-2xl shadow-xl w-full max-w-[28rem] border border-border relative">
                 <button onClick={onClose} disabled={busy} aria-label={t('customers.link.cancel')} className="absolute top-4 right-4 p-2 text-text-secondary hover:bg-surface rounded-full">
                     <X size={18} />
                 </button>

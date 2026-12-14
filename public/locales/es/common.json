@@ -1823,7 +1823,7 @@
         "back_to_customers": "Volver a Clientes",
         "loading_catalog": "Cargando catálogo...",
         "repeat_confirm_title": "¿Repetir pedido {{number}}?",
-        "repeat_confirm_msg": "Se cargará el carrito con los mismos productos y cantidades del pedido anterior. Los precios se actualizarán a los valores actuales.",
+        "repeat_confirm_msg": "Se cargará el carrito con los mismos productos y cantidades del pedido anterior. Los precios se actualizarán a los valores actuales (sin descuentos por línea) y te avisamos si algún producto ya no está disponible.",
         "repeat_confirm_btn": "Sí, Repetir",
         "view_grid": "Vista Cuadrícula",
         "view_list": "Vista Lista",
