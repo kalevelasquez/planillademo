@@ -34,6 +34,15 @@ describe('LinkStoreAccountModal (S4)', () => {
         expect(screen.getByRole('button', { name: /confirmar v[ií]nculo/i })).toBeEnabled();
     });
 
+    it('singular: "1 pedido" (no "1 pedidos") en la vista previa', async () => {
+        mocks.previewLink.mockResolvedValue(preview({ ordersToExpose: 1, storeOrdersToMove: 1 }));
+        render(<LinkStoreAccountModal customer={customer} isOpen onClose={vi.fn()} onLinked={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button', { name: /buscar cuenta/i }));
+        expect(await screen.findByText(/verá 1 pedido de este cliente/i)).toBeInTheDocument();
+        expect(screen.getByText(/1 pedido hecho desde la tienda se moverá/i)).toBeInTheDocument();
+        expect(screen.queryByText(/1 pedidos/i)).toBeNull();
+    });
+
     it('cuenta no encontrada: mensaje y sin boton de confirmar', async () => {
         mocks.previewLink.mockResolvedValue(preview({ accountFound: false, accountConfirmed: false }));
         render(<LinkStoreAccountModal customer={customer} isOpen onClose={vi.fn()} onLinked={vi.fn()} />);

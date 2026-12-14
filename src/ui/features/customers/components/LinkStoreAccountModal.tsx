@@ -115,9 +115,9 @@ const ModalBody: React.FC<{ customer: Customer; onClose: () => void; onLinked: (
 
                     {preview && canConfirm && (
                         <div className="rounded-md bg-success/10 text-success p-3 text-body flex flex-col gap-1">
-                            <span>{t('customers.link.orders_exposed', { orders: preview.ordersToExpose })}</span>
+                            <span>{t('customers.link.orders_exposed', { count: preview.ordersToExpose })}</span>
                             {preview.storeOrdersToMove > 0 && (
-                                <span>{t('customers.link.store_orders_to_move', { orders: preview.storeOrdersToMove })}</span>
+                                <span>{t('customers.link.store_orders_to_move', { count: preview.storeOrdersToMove })}</span>
                             )}
                         </div>
                     )}
