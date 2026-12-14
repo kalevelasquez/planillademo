@@ -70,6 +70,29 @@ describe('orderStore duplicateSpecificOrder (AOD)', () => {
         expect(useOrderStore.getState().draftNotes).toBe('nota del pedido');
     });
 
+    it('sin cliente visible (RLS de clientes): falla con mensaje claro y NO toca el borrador', async () => {
+        const hidden = { ...(order as object), customers: null } as unknown as OrderDTO;
+        useOrderStore.setState({ items: {}, selectedCustomer: null, draftNotes: 'previo' });
+
+        await expect(useOrderStore.getState().duplicateSpecificOrder(hidden)).rejects.toThrow(/cliente/i);
+
+        expect(mocks.resolveForDuplicate).not.toHaveBeenCalled();
+        expect(useOrderStore.getState().items).toEqual({});
+        expect(useOrderStore.getState().draftNotes).toBe('previo');
+    });
+
+    it('sin join de cliente pero con ese mismo cliente ya seleccionado: duplica igual', async () => {
+        const noJoin = { ...(order as object), customers: null } as unknown as OrderDTO;
+        useOrderStore.setState({ selectedCustomer: { id: 'c-1', business_name: 'Cliente SA' } as never });
+        mocks.resolveForDuplicate.mockResolvedValue([row({ resolved_product_id: 'p1', current_price: 10 })]);
+        mocks.getProductsByIds.mockResolvedValue([liveProduct('p1', 10)]);
+
+        const result = await useOrderStore.getState().duplicateSpecificOrder(noJoin);
+
+        expect(result.addedCount).toBe(1);
+        expect(useOrderStore.getState().selectedCustomer?.id).toBe('c-1');
+    });
+
     it('informa los omitidos (producto ya no existe) y agrega el resto', async () => {
         mocks.resolveForDuplicate.mockResolvedValue([
             row({ product_key: 'a', resolved_product_id: 'p1', current_price: 10 }),

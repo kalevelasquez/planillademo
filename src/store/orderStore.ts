@@ -197,6 +197,25 @@ export const useOrderStore = create<OrderState>()(
     },
 
     duplicateSpecificOrder: async (order: OrderDTO) => {
+        // Sin cliente no hay borrador posible. Si la RLS de clientes lo oculta (ej. vendedor sin permiso
+        // en Clientes) el join llega vacio: se falla ANTES de tocar el estado, salvo que ese mismo cliente
+        // ya este seleccionado (flujo "Repetir ultimo pedido" desde el catalogo).
+        const current = get().selectedCustomer;
+        const customer: Customer | null = order.customers
+            ? {
+                id: order.customers.id,
+                business_name: order.customers.business_name,
+                contact_name: order.customers.contact_name || null,
+                phone: order.customers.phone || null,
+                status: 'activo',
+                price_type: (order.customers as any).price_type || 'cliente',
+                tenant_id: order.customers.tenant_id || order.tenant_id || '',
+            } as Customer
+            : (current && current.id === order.customer_id ? current : null);
+        if (!customer) {
+            throw new Error('No se puede duplicar: no tenés acceso a los datos del cliente de este pedido.');
+        }
+
         set({ isRehydrating: true });
         try {
             // AOD: cada item se resuelve por identidad (nombre/calibre/calidad) al lote ACTIVO actual con stock.
@@ -234,17 +253,8 @@ export const useOrderStore = create<OrderState>()(
             if (addedCount === 0) return { addedCount: 0, skipped };
 
             // Aplicar todo al estado (Cliente + Items + Notas + Descuentos)
-            const customers = order.customers;
             set({
-                selectedCustomer: customers ? {
-                    id: customers.id,
-                    business_name: customers.business_name,
-                    contact_name: customers.contact_name || null,
-                    phone: customers.phone || null,
-                    status: 'activo',
-                    price_type: (customers as any).price_type || 'cliente',
-                    tenant_id: customers.tenant_id || order.tenant_id || '',
-                } as Customer : null,
+                selectedCustomer: customer,
                 items: newItems,
                 draftNotes: order.notes || '',
                 draftDiscount: {

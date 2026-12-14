@@ -343,7 +343,7 @@ export const useOrderActions = (): UseOrderActionsReturn => {
         setConfirmModal({
             isOpen: true,
             title: `¿Duplicar pedido ${order.order_number}?`,
-            message: 'Se creará un nuevo borrador con los mismos productos, notas, descuentos y precios negociados del pedido original.',
+            message: 'Se creará un nuevo borrador con los mismos productos y notas del pedido original, a los precios vigentes de hoy (sin descuentos por línea). Si algún producto ya no está disponible, te avisamos cuál.',
             confirmLabel: 'Sí, Duplicar',
             variant: 'primary',
             Icon: Copy,
