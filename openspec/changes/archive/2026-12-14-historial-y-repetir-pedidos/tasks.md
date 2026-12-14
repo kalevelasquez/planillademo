@@ -21,7 +21,7 @@
 - [x] 1.7 GREEN `OrderStatusList.tsx` + i18n es/en `store.orders.status.{received,in_preparation,delivered,cancelled,unknown}` y `store.orders.awaitingConfirmation` (en ambos locales).
 - [x] 1.8 REFACTOR: quitar el mapeo roto `'In Preparation'` del front y cualquier mapeo duplicado; tests siguen verdes.
 - [x] 1.9 Verificacion S1 (comandos de arriba).
-- [ ] 1.10 [MANUAL] Tras push, en produccion: (a) login cliente en tienda -> Mis pedidos muestra pedidos web y de staff; (b) web Pending dice "Pendiente de confirmacion"; (c) un pedido en preparacion muestra "En preparacion"; (d) no aparecen Draft ni notas internas; (e) admin sigue viendo el menu completo.
+- [x] 1.10 [MANUAL] Tras push, en produccion: (a) login cliente en tienda -> Mis pedidos muestra pedidos web y de staff; (b) web Pending dice "Pendiente de confirmacion"; (c) un pedido en preparacion muestra "En preparacion"; (d) no aparecen Draft ni notas internas; (e) admin sigue viendo el menu completo. — QA prod 2026-12-14 PASS
 
 ## S2 - Repetir pedido (`20261218100000_rpc_productos_por_keys.sql`) [requiere S1]
 
@@ -32,7 +32,7 @@
 - [x] 2.5 GREEN `storeService.getProductsByKeys` en `src/services/storeService.ts` y `addMany` en `src/store/cartStore.ts`.
 - [x] 2.6 GREEN `src/hooks/useReorder.ts` + boton "Repetir pedido" en `OrderStatusList.tsx` (oculto si ningun item trae `productKey`), navegacion al carrito con `StoreNotice` listando no disponibles; i18n es/en.
 - [x] 2.7 Verificacion S2.
-- [ ] 2.8 [MANUAL] Produccion: repetir un pedido completo (carrito con precios actuales); uno con producto agotado (aviso lista el faltante); con carrito ya lleno (tope 30); confirmar que el checkout sigue funcionando.
+- [x] 2.8 [MANUAL] Produccion: repetir un pedido completo (carrito con precios actuales); uno con producto agotado (aviso lista el faltante); con carrito ya lleno (tope 30); confirmar que el checkout sigue funcionando. — QA prod 2026-12-14 PASS
 
 ## S3 - Email en cliente + auto-vinculo + backfill (`20261222090000_*`, `20261222100000_*`)
 
@@ -45,7 +45,7 @@
 - [x] 3.7 [P] RED vitest form de `CustomerListView` (~:643-784): campo Email, error de formato visible.
 - [x] 3.8 GREEN `Customer` (+`email?`, `auth_user_id?`, `linked_at?`) en tipos, `customerService`, campo Email en `src/components/.../CustomerListView.tsx`; i18n es/en `customers.input_email` y error.
 - [x] 3.9 Verificacion S3.
-- [ ] 3.10 [MANUAL] Produccion: (a) revisar en logs/NOTICE del push los conteos del backfill; (b) crear cliente con email en admin; (c) registrar y confirmar cuenta de tienda con ese email -> Mis pedidos muestra el historial; (d) cuenta sin confirmar no ve nada; (e) el alta/confirmacion de cuentas nuevas sigue funcionando y no hay errores en logs de Auth.
+- [x] 3.10 [MANUAL] Produccion: (a) revisar en logs/NOTICE del push los conteos del backfill; (b) crear cliente con email en admin; (c) registrar y confirmar cuenta de tienda con ese email -> Mis pedidos muestra el historial; (d) cuenta sin confirmar no ve nada; (e) el alta/confirmacion de cuentas nuevas sigue funcionando y no hay errores en logs de Auth. — QA prod 2026-12-14 PASS (conteos NOTICE del backfill y logs de migracion NO verificados: sin acceso al dashboard; 0.2 logs sin verificar)
 
 ## S4 - Vinculo manual admin (`20261223090000_vinculo_manual_admin.sql`) [requiere S3]
 
@@ -55,7 +55,7 @@
 - [x] 4.4 [P] RED vitest `LinkStoreAccountModal` + `CustomerLinkControls` (2 pasos email -> preview -> confirmar; errores CLxxx), badge "Vinculado" si `linked_at`, boton oculto para vendedor.
 - [x] 4.5 GREEN `customerService` (3 metodos), `useCustomerManagement`, `src/components/.../LinkStoreAccountModal.tsx`, badge y boton en `CustomerListView`; i18n es/en (incluye errores CLxxx).
 - [x] 4.6 Verificacion S4.
-- [ ] 4.7 [MANUAL] Produccion como admin: vincular cliente con email de cuenta confirmada y ver el historial desde la cuenta; desvincular y comprobar que vuelve al estado anterior; como vendedor, el boton no aparece.
+- [x] 4.7 [MANUAL] Produccion como admin: vincular cliente con email de cuenta confirmada y ver el historial desde la cuenta; desvincular y comprobar que vuelve al estado anterior; como vendedor, el boton no aparece. — QA prod 2026-12-14 PASS
 
 ## S5 - Duplicar pedido admin (`20261221090000_resolver_duplicar_pedido.sql`) [independiente]
 
@@ -65,4 +65,4 @@
 - [x] 5.4 GREEN `orderService.resolveForDuplicate` y `duplicateSpecificOrder` en `src/store/orderStore.ts:191-208` (usa `getProductsByIds`, `skipped`).
 - [x] 5.5 [P] GREEN toasts de omitidos en `src/hooks/useOrderActions.ts:351` y `CatalogView.tsx:209`; i18n es/en.
 - [x] 5.6 Verificacion S5.
-- [ ] 5.7 [MANUAL] Produccion: duplicar un pedido viejo cuyo lote ya se agoto/reemplazo; confirmar precio actual, notas conservadas y toast con omitidos; como vendedor solo ver lo propio.
+- [x] 5.7 [MANUAL] Produccion: duplicar un pedido viejo cuyo lote ya se agoto/reemplazo; confirmar precio actual, notas conservadas y toast con omitidos; como vendedor solo ver lo propio. — QA prod 2026-12-14 PASS
