@@ -94,7 +94,7 @@ const ModalBody: React.FC<{ customer: Customer; onClose: () => void; onLinked: (
                     <X size={18} />
                 </button>
                 <div className="p-6 flex flex-col gap-md">
-                    <div className="flex items-center gap-2 text-heading">
+                    <div className="flex items-center gap-2 text-heading pr-10">
                         <Link2 size={20} />
                         <h3 className="text-h3 font-display">{t('customers.link.modal_title')}</h3>
                     </div>

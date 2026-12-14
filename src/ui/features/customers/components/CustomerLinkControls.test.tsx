@@ -64,6 +64,14 @@ describe('CustomerLinkControls (S4)', () => {
         expect(screen.getByRole('dialog').className).not.toMatch(/\bmax-w-(xs|sm|md|lg|xl)\b/);
     });
 
+    it('el titulo del modal deja lugar para la X de cerrar (no se pega en celular)', () => {
+        mocks.perms = { isAdmin: true, isSupervisor: false };
+        render(<CustomerLinkControls customer={base} />);
+        fireEvent.click(screen.getByRole('button', { name: /vincular cuenta/i }));
+        const heading = screen.getByRole('heading', { level: 3 });
+        expect(heading.parentElement?.className).toMatch(/\bpr-(1[0-9]|[89])\b/);
+    });
+
     it('invitado de WhatsApp: no se puede vincular', () => {
         mocks.perms = { isAdmin: true, isSupervisor: false };
         const { container } = render(<CustomerLinkControls customer={{ ...(base as object), source: 'whatsapp' } as never} />);

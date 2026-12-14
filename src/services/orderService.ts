@@ -354,7 +354,8 @@ export const orderService = {
                 'order_items(id)'
             )
             .eq('customer_id', customerId)
-            .neq('status', 'Draft')
+            // Ni borradores ni cancelados/rechazados: no tiene sentido "repetir" un pedido que no se concretó.
+            .not('status', 'in', '("Draft","Cancelled")')
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
