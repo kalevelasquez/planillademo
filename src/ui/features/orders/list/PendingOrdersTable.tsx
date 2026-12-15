@@ -12,7 +12,7 @@ export type { OrdersTableProps } from './ordersTableParts';
 
 /** Tabla del tab "Por aprobar": mas antiguo primero, con espera, disponibilidad y pago. */
 export const PendingOrdersTable: React.FC<OrdersTableProps> = ({
-    orders, now, canApprove, canCancel, canDispatch, selectedIds, onToggleSelect, onToggleAll,
+    orders, now, canApprove, canCancel, canDispatch, canDispatchEdit, selectedIds, onToggleSelect, onToggleAll,
     expandedId, onToggleExpand, onAction,
 }) => {
     const { t } = useTranslation();
@@ -88,7 +88,7 @@ export const PendingOrdersTable: React.FC<OrdersTableProps> = ({
                                     <td className={TD_CLASS}><PaymentText order={order} /></td>
                                     <td className={`${TD_CLASS} max-w-[14rem] truncate text-text-secondary`}>{address || '—'}</td>
                                     <td className={`${TD_CLASS} text-right`}>
-                                        <OrderRowMenu order={order} canApprove={canApprove} canCancel={canCancel} canDispatch={canDispatch} onAction={onAction} />
+                                        <OrderRowMenu order={order} canApprove={canApprove} canCancel={canCancel} canDispatch={canDispatch} canDispatchEdit={canDispatchEdit} onAction={onAction} />
                                     </td>
                                 </tr>
                                 {expanded && (

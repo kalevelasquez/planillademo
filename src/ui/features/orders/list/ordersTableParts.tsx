@@ -18,6 +18,8 @@ export interface OrdersTableProps {
     canApprove: boolean;
     canCancel: boolean;
     canDispatch: boolean;
+    /** `despacho.can_edit`: gate de "Empezar a preparar" (R3b). */
+    canDispatchEdit: boolean;
     selectedIds: ReadonlySet<string>;
     onToggleSelect: (id: string) => void;
     /** `true` = seleccionar todas las filas seleccionables de la pagina; `false` = limpiar. */
@@ -86,14 +88,16 @@ interface OrderRowMenuProps {
     canApprove: boolean;
     canCancel: boolean;
     canDispatch: boolean;
+    /** `despacho.can_edit`: gate de "Empezar a preparar". */
+    canDispatchEdit: boolean;
     onAction: (action: RowActionId, order: OrderDTO) => void;
     presentation?: 'popover' | 'sheet';
 }
 
 /** Menu "…" de una fila/tarjeta: unica fuente de reglas = getOrderRowActions. */
-export const OrderRowMenu: React.FC<OrderRowMenuProps> = ({ order, canApprove, canCancel, canDispatch, onAction, presentation }) => {
+export const OrderRowMenu: React.FC<OrderRowMenuProps> = ({ order, canApprove, canCancel, canDispatch, canDispatchEdit, onAction, presentation }) => {
     const { t } = useTranslation();
-    const items: MenuItem[] = getOrderRowActions(order, { canApprove, canCancel, canDispatch }).map(a => {
+    const items: MenuItem[] = getOrderRowActions(order, { canApprove, canCancel, canDispatch, canDispatchEdit }).map(a => {
         const Icon = ICONS[a.icon];
         return {
             id: a.id,

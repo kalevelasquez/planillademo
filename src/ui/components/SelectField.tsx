@@ -4,6 +4,7 @@ import { AlertCircle, ChevronDown } from 'lucide-react';
 export interface SelectOption {
     value: string;
     label: string;
+    disabled?: boolean;
 }
 
 export interface SelectFieldProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
@@ -90,7 +91,7 @@ export const SelectField: React.FC<SelectFieldProps> = ({
                         </option>
                     )}
                     {options.map((option) => (
-                        <option key={option.value} value={option.value} className="text-heading">
+                        <option key={option.value} value={option.value} disabled={option.disabled} className="text-heading">
                             {option.label}
                         </option>
                     ))}

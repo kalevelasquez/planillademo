@@ -16,6 +16,7 @@ export interface OrderCardProps {
     canApprove: boolean;
     canCancel: boolean;
     canDispatch: boolean;
+    canDispatchEdit: boolean;
     selected: boolean;
     expanded: boolean;
     onToggleSelect: (id: string) => void;
@@ -25,7 +26,7 @@ export interface OrderCardProps {
 
 /** Tarjeta movil: expansion inline y menu de acciones como bottom sheet. */
 export const OrderCard: React.FC<OrderCardProps> = ({
-    order, now, variant, canApprove, canCancel, canDispatch, selected, expanded, onToggleSelect, onToggleExpand, onAction,
+    order, now, variant, canApprove, canCancel, canDispatch, canDispatchEdit, selected, expanded, onToggleSelect, onToggleExpand, onAction,
 }) => {
     const { t } = useTranslation();
     // Los items solo se cargan en Por aprobar: fuera de ahi no hay nada que expandir.
@@ -58,7 +59,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
                             <span className="font-semibold text-heading">{order.order_number}</span>
                         )}
                         <OrderRowMenu
-                            order={order} canApprove={canApprove} canCancel={canCancel} canDispatch={canDispatch}
+                            order={order} canApprove={canApprove} canCancel={canCancel} canDispatch={canDispatch} canDispatchEdit={canDispatchEdit}
                             onAction={onAction} presentation="sheet"
                         />
                     </div>

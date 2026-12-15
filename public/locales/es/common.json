@@ -2638,6 +2638,8 @@
         "filter_all_dispatchers": "Todos los despachadores",
         "unassigned": "Sin despachador",
         "success_cancelled": "Pedido cancelado.",
+        "success_assigned": "Despachador asignado.",
+        "success_unassigned": "Despachador quitado.",
         "board": {
             "eyebrow": "OPERACIÓN",
             "title": "Despacho",
@@ -2701,10 +2703,11 @@
             "colLot": "Lote y calidad",
             "colBoxes": "Cajas",
             "markLoaded": "Marcar {{name}} como cargado",
-            "dispatcher": "Despachador"
+            "dispatcher": "Despachador",
+            "assignLabel": "Asignar despachador"
         },
         "confirm": {
-            "startMessage": "El pedido pasará a En preparación y quedarás como despachador.",
+            "startMessage": "El pedido pasará a En preparación. Si no tiene despachador, quedarás asignado.",
             "deliverMessage": "El pedido se marcará como entregado.",
             "cancelMessage": "¿Cancelar el pedido {{folio}}? El inventario será restaurado."
         },
@@ -2712,10 +2715,15 @@
             "cancelled": "¡ATENCIÓN! El pedido {{folio}} ha sido CANCELADO por administración."
         },
         "errors": {
-            "stale": "El pedido cambió de estado. Actualizamos el tablero.",
+            "stale": "Este pedido cambió mientras lo veías. Actualizamos los datos.",
             "start": "No se pudo iniciar la preparación.",
             "deliver": "No se pudo marcar como entregado.",
-            "cancel": "No se pudo cancelar el pedido."
+            "cancel": "No se pudo cancelar el pedido.",
+            "forbidden": "No tenés permiso para realizar esta acción.",
+            "notFound": "No se encontró el pedido.",
+            "invalidDispatcher": "El despachador seleccionado no es válido.",
+            "assign": "No se pudo asignar el despachador.",
+            "generic": "Ocurrió un error. Intentá de nuevo."
         }
     },
     "pwa": {

@@ -44,8 +44,16 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('react-i18next', () => i18nMock());
 vi.mock('./useDispatcherOptions', () => ({ useDispatcherOptions: () => ({ options: [] }) }));
+// R3b: cancelar sale de la matriz (despacho.can_delete), no del nombre del rol. Se simula la matriz del seed:
+// admin/supervisor pueden borrar, despachador no.
 vi.mock('../../../hooks/useCanApproveOrders', () => ({
-    useOrderApproval: () => ({ canApprove: false, canDispatch: true, isLoading: false }),
+    useOrderApproval: () => ({
+        canApprove: false,
+        canDispatch: true,
+        canDispatchEdit: true,
+        canDispatchCancel: (mocks.profile.roles as string[]).some(r => r === 'admin' || r === 'supervisor'),
+        isLoading: false,
+    }),
 }));
 vi.mock('../../../services/orderService', async importOriginal => ({
     ...(await importOriginal<typeof import('../../../services/orderService')>()),
@@ -152,7 +160,7 @@ beforeEach(() => {
 });
 
 describe('Despacho (caracterizacion) - empezar a preparar', () => {
-    it('Empezar a preparar abre un ConfirmModal y al confirmar llama startPreparation(id, profile.id)', async () => {
+    it('Empezar a preparar abre un ConfirmModal y al confirmar llama startPreparation(id)', async () => {
         await renderDashboard([APPROVED]);
         openMenu();
         fireEvent.click(menuItem('dispatch.actions.startPreparation')!);
@@ -161,7 +169,7 @@ describe('Despacho (caracterizacion) - empezar a preparar', () => {
         expect(mocks.startPreparation).not.toHaveBeenCalled();
 
         fireEvent.click(screen.getByRole('button', { name: 'common.yes' }));
-        await waitFor(() => expect(mocks.startPreparation).toHaveBeenCalledWith('o1', 'u1'));
+        await waitFor(() => expect(mocks.startPreparation).toHaveBeenCalledWith('o1'));
     });
 
     it('descartar el modal NO llama al servicio', async () => {
@@ -255,7 +263,7 @@ describe('Despacho (caracterizacion) - realtime', () => {
         await renderDashboard([APPROVED]);
         const callsBefore = mocks.getDispatchColumns.mock.calls.length;
 
-        mocks.handlers.current?.({ new: { order_number: 'PED-009' } });
+        mocks.handlers.current?.({ new: { order_number: 'PED-009', tenant_id: 't1' } });
 
         await waitFor(() => expect(mocks.toast).toHaveBeenCalledTimes(1));
         const [message, type] = mocks.toast.mock.calls[0] as [string, string];

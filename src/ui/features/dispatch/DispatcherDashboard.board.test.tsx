@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => {
         toast: vi.fn(),
         viewOrder: vi.fn(),
         canDispatch: { current: true },
+        canEdit: { current: true },
+        canCancel: { current: true },
+        canApprove: { current: false },
         profile: { current: { id: 'u1', tenant_id: 't1', role: 'admin', roles: ['admin'] } as Record<string, unknown> },
     };
 });
@@ -27,7 +30,13 @@ vi.mock('./useDispatcherOptions', () => ({
 vi.mock('../../../store/authStore', () => ({ useAuthStore: () => ({ profile: mocks.profile.current }) }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ showToast: mocks.toast }) }));
 vi.mock('../../../hooks/useCanApproveOrders', () => ({
-    useOrderApproval: () => ({ canApprove: false, canDispatch: mocks.canDispatch.current, isLoading: false }),
+    useOrderApproval: () => ({
+        canApprove: mocks.canApprove.current,
+        canDispatch: mocks.canDispatch.current,
+        canDispatchEdit: mocks.canEdit.current,
+        canDispatchCancel: mocks.canCancel.current,
+        isLoading: false,
+    }),
 }));
 vi.mock('../../../services/authService', () => ({
     supabase: { channel: () => mocks.channel, removeChannel: vi.fn() },
@@ -79,6 +88,9 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.profile.current = { id: 'u1', tenant_id: 't1', role: 'admin', roles: ['admin'] };
     mocks.canDispatch.current = true;
+    mocks.canEdit.current = true;
+    mocks.canCancel.current = true;
+    mocks.canApprove.current = false;
     mocks.channel.on.mockReturnValue(mocks.channel);
     mocks.channel.subscribe.mockReturnValue(mocks.channel);
     spy = vi.spyOn(orderService, 'getDispatchColumns').mockResolvedValue(result() as never);
@@ -86,6 +98,7 @@ beforeEach(() => {
     vi.spyOn(orderService, 'completeDelivery').mockResolvedValue(undefined);
     vi.spyOn(orderService, 'cancelDispatchOrder').mockResolvedValue(undefined);
     vi.spyOn(orderService, 'getDispatchOrder').mockResolvedValue(null);
+    vi.spyOn(orderService, 'assignDispatcher').mockResolvedValue([{ id: 'a1', ok: true, code: null, order_number: 'PED-1-a1' }] as never);
     navRefetch.mockClear();
     useNavBadgesStore.setState({ refetch: navRefetch });
 });
@@ -202,7 +215,7 @@ describe('DispatcherDashboard container - verify fixes (W5/W6/W7)', () => {
         spy.mockImplementationOnce(() => new Promise(res => { release = res; }) as never);
         fireEvent.click(within(dialog).getByRole('button', { name: /dispatch\.actions\.startPreparation/ }));
         fireEvent.click(screen.getByRole('button', { name: 'common.yes' }));
-        await waitFor(() => expect(orderService.startPreparation).toHaveBeenCalledWith('a1', 'u1'));
+        await waitFor(() => expect(orderService.startPreparation).toHaveBeenCalledWith('a1'));
         await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
 
         const primary = within(screen.getByRole('dialog')).getByRole('button', { name: /dispatch\.actions\.startPreparation/ });
@@ -289,7 +302,7 @@ describe('DispatcherDashboard container - actions', () => {
         const before = spy.mock.calls.length;
 
         fireEvent.click(screen.getByRole('button', { name: 'common.yes' }));
-        await waitFor(() => expect(orderService.startPreparation).toHaveBeenCalledWith('a1', 'u1'));
+        await waitFor(() => expect(orderService.startPreparation).toHaveBeenCalledWith('a1'));
         await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(before));
         expect(screen.queryByText('dispatch.modal_start_prep_title|folio=PED-1-a1')).not.toBeInTheDocument();
     });
@@ -333,7 +346,7 @@ describe('DispatcherDashboard container - actions', () => {
         const dialog = await screen.findByRole('dialog');
         fireEvent.click(within(dialog).getByRole('button', { name: /dispatch\.actions\.startPreparation/ }));
         fireEvent.click(screen.getByRole('button', { name: 'common.yes' }));
-        await waitFor(() => expect(orderService.startPreparation).toHaveBeenCalledWith('a1', 'u1'));
+        await waitFor(() => expect(orderService.startPreparation).toHaveBeenCalledWith('a1'));
     });
 
     it('admin cancels via ConfirmModal; cancelling the OPEN order closes the panel', async () => {
@@ -348,8 +361,9 @@ describe('DispatcherDashboard container - actions', () => {
         expect(loc()).toBe('/despacho');
     });
 
-    it('cancel is hidden for a despachador who is not admin/supervisor', async () => {
-        mocks.profile.current = { id: 'u1', tenant_id: 't1', role: 'despachador', roles: ['despachador'] };
+    it('cancel is gated by despacho.can_delete (canDispatchCancel), NOT by the role name', async () => {
+        mocks.canCancel.current = false;
+        // un admin por nombre de rol pero sin el permiso del servidor: no ve Cancelar
         mount('/despacho');
         await screen.findByText('Cli a1');
         openCardMenu('por-preparar');
@@ -357,16 +371,17 @@ describe('DispatcherDashboard container - actions', () => {
         expect(screen.queryByRole('menuitem', { name: 'dispatch.actions.cancel' })).not.toBeInTheDocument();
     });
 
-    it('multi-role: despachador + supervisor can cancel', async () => {
-        mocks.profile.current = { id: 'u1', tenant_id: 't1', role: 'despachador', roles: ['despachador', 'supervisor'] };
+    it('a user with canDispatchCancel sees Cancelar whatever the role name is', async () => {
+        mocks.profile.current = { id: 'u1', tenant_id: 't1', role: 'despachador', roles: ['despachador'] };
         mount('/despacho');
         await screen.findByText('Cli a1');
         openCardMenu('por-preparar');
         expect(screen.getByRole('menuitem', { name: 'dispatch.actions.cancel' })).toBeInTheDocument();
     });
 
-    it('without despacho permission the workflow actions are hidden', async () => {
-        mocks.canDispatch.current = false;
+    it('without despacho.can_edit (view-only) the workflow actions are hidden even with canDispatch (view)', async () => {
+        mocks.canDispatch.current = true;
+        mocks.canEdit.current = false;
         mount('/despacho');
         await screen.findByText('Cli a1');
         openCardMenu('por-preparar');
@@ -399,5 +414,68 @@ describe('DispatcherDashboard container - actions', () => {
         openCardMenu('por-preparar');
         fireEvent.click(screen.getByRole('menuitem', { name: 'dispatch.actions.viewDetail' }));
         await waitFor(() => expect(loc()).toBe('/despacho/a1'));
+    });
+});
+
+describe('DispatcherDashboard container - assign dispatcher (R3b)', () => {
+    const select = () => within(screen.getByRole('dialog')).queryByRole('combobox', { name: 'dispatch.panel.assignLabel' });
+
+    it('canApprove (pedidos.approve) + Approved order: the panel offers the dispatcher select', async () => {
+        mocks.canApprove.current = true;
+        mount('/despacho?pedido=a1');
+        await screen.findByRole('dialog');
+        expect(select()).toBeInTheDocument();
+    });
+
+    it('without pedidos.approve (despachador): read-only, no select', async () => {
+        mocks.canApprove.current = false;
+        mount('/despacho?pedido=a1');
+        await screen.findByRole('dialog');
+        expect(select()).not.toBeInTheDocument();
+    });
+
+    it('choosing a dispatcher calls assignDispatcher([id], dispatcher) and then refetches the board (not optimistic)', async () => {
+        mocks.canApprove.current = true;
+        mount('/despacho?pedido=a1');
+        await screen.findByRole('dialog');
+        const before = spy.mock.calls.length;
+        fireEvent.change(select()!, { target: { value: 'u1' } });
+        await waitFor(() => expect(orderService.assignDispatcher).toHaveBeenCalledWith(['a1'], 'u1'));
+        await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('dispatch.success_assigned', 'success'));
+        await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(before));
+    });
+
+    it('"Sin despachador" sends null', async () => {
+        mocks.canApprove.current = true;
+        mount('/despacho?pedido=a1');
+        await screen.findByRole('dialog');
+        fireEvent.change(select()!, { target: { value: 'u1' } });
+        await waitFor(() => expect(orderService.assignDispatcher).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(select()).not.toBeDisabled());
+        fireEvent.change(select()!, { target: { value: '' } });
+        await waitFor(() => expect(orderService.assignDispatcher).toHaveBeenLastCalledWith(['a1'], null));
+    });
+
+    it('the select is disabled while the RPC runs', async () => {
+        mocks.canApprove.current = true;
+        let release!: (v: unknown) => void;
+        vi.spyOn(orderService, 'assignDispatcher').mockImplementation(() => new Promise(res => { release = res; }) as never);
+        mount('/despacho?pedido=a1');
+        await screen.findByRole('dialog');
+        fireEvent.change(select()!, { target: { value: 'u1' } });
+        await waitFor(() => expect(select()).toBeDisabled());
+        release([{ id: 'a1', ok: true, code: null, order_number: 'x' }]);
+        await waitFor(() => expect(select()).not.toBeDisabled());
+    });
+
+    it('stale on assign (WA001): neutral stale toast and the board is refetched', async () => {
+        mocks.canApprove.current = true;
+        vi.spyOn(orderService, 'assignDispatcher').mockRejectedValue(new DispatchStaleError());
+        mount('/despacho?pedido=a1');
+        await screen.findByRole('dialog');
+        const before = spy.mock.calls.length;
+        fireEvent.change(select()!, { target: { value: 'u1' } });
+        await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('dispatch.errors.stale', 'warning'));
+        await waitFor(() => expect(spy.mock.calls.length).toBeGreaterThan(before));
     });
 });

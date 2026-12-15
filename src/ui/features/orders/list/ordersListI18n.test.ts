@@ -11,7 +11,7 @@ const flatten = (obj: unknown, prefix = ''): string[] =>
         v && typeof v === 'object' ? flatten(v, `${prefix}${k}.`) : [`${prefix}${k}`]
     );
 
-const ALL = { canApprove: true, canCancel: true, canDispatch: true };
+const ALL = { canApprove: true, canCancel: true, canDispatch: true, canDispatchEdit: true };
 const STATUSES = ['Draft', 'Pending', 'Approved', 'In Preparation', 'Delivered', 'Cancelled'];
 
 /** Misma palabra en ambos idiomas es legitima (marca / termino). */

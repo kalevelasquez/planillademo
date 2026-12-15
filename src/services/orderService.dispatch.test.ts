@@ -10,12 +10,16 @@ const state: {
     byId: Result;
     customers: Result;
     update: Result;
+    rpcCalls: Array<{ fn: string; args: unknown }>;
+    rpc: Result;
 } = {
     builders: [],
     byStatus: {},
     byId: { data: null, error: null },
     customers: { data: [], error: null },
     update: { data: [{ id: 'o1' }], error: null },
+    rpcCalls: [],
+    rpc: { data: null, error: null },
 };
 
 const makeBuilder = (table: string) => {
@@ -38,11 +42,14 @@ const makeBuilder = (table: string) => {
     return b;
 };
 
-vi.mock('./authService', () => ({ supabase: { from: (t: string) => makeBuilder(t) } }));
+vi.mock('./authService', () => ({ supabase: {
+    from: (t: string) => makeBuilder(t),
+    rpc: (fn: string, args: unknown) => { state.rpcCalls.push({ fn, args }); return Promise.resolve(state.rpc); },
+} }));
 vi.mock('../utils/logger', () => ({ Logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 import {
-    orderService, DISPATCH_SELECT, DispatchStaleError,
+    orderService, DISPATCH_SELECT, DispatchStaleError, DispatchError, toDispatchError,
 } from './orderService';
 
 const ordersBuilders = () => state.builders.filter(b => b.table === 'orders');
@@ -65,6 +72,8 @@ beforeEach(() => {
     state.byId = { data: null, error: null };
     state.customers = { data: [], error: null };
     state.update = { data: [{ id: 'o1' }], error: null };
+    state.rpcCalls = [];
+    state.rpc = { data: null, error: null };
 });
 
 describe('DISPATCH_SELECT', () => {
@@ -179,6 +188,15 @@ describe('orderService.getDispatchOrder', () => {
         expect(callsOf(b, 'eq')).toEqual(expect.arrayContaining([['id', 'o9'], ['tenant_id', 't1']]));
     });
 
+    it('S2: solo estados de Despacho (Draft y Pending no existen para el deep link)', async () => {
+        state.byId = { data: null, error: null };
+        await orderService.getDispatchOrder('o9', 't1');
+        const [b] = ordersBuilders();
+        expect(callsOf(b, 'in')).toEqual([
+            ['status', ['Approved', 'In Preparation', 'Delivered', 'Cancelled']],
+        ]);
+    });
+
     it('no encontrado (o sin acceso por RLS) -> null', async () => {
         state.byId = { data: null, error: null };
         expect(await orderService.getDispatchOrder('nope', 't1')).toBeNull();
@@ -190,62 +208,107 @@ describe('orderService.getDispatchOrder', () => {
     });
 });
 
-describe('orderService.startPreparation / completeDelivery (deteccion de estado viejo)', () => {
-    it('startPreparation: exito conserva handled_by = actor y pide select(id)', async () => {
-        await expect(orderService.startPreparation('o1', 'u1')).resolves.toBeUndefined();
-        const [b] = ordersBuilders();
-        const [payload] = callsOf(b, 'update')[0] as [Record<string, unknown>];
-        expect(payload).toMatchObject({ status: 'In Preparation', handled_by: 'u1' });
-        expect(callsOf(b, 'eq')).toEqual(expect.arrayContaining([['id', 'o1'], ['status', 'Approved']]));
-        expect(callsOf(b, 'select')).toEqual([['id']]);
+describe('toDispatchError (mapper unico de errores del servidor)', () => {
+    it.each([
+        ['WA001', 'stale', 'dispatch.errors.stale'],
+        ['42501', 'forbidden', 'dispatch.errors.forbidden'],
+        ['WA004', 'notFound', 'dispatch.errors.notFound'],
+        ['WA006', 'invalidDispatcher', 'dispatch.errors.invalidDispatcher'],
+        ['22023', 'invalidInput', 'dispatch.errors.assign'],
+        ['XX000', 'generic', 'dispatch.errors.generic'],
+    ])('code %s -> kind %s / %s', (code, kind, i18nKey) => {
+        const err = toDispatchError({ code, message: 'm' });
+        expect(err).toBeInstanceOf(DispatchError);
+        expect(err.kind).toBe(kind);
+        expect(err.i18nKey).toBe(i18nKey);
     });
 
-    it('startPreparation: 0 filas actualizadas -> DispatchStaleError', async () => {
-        state.update = { data: [], error: null };
-        await expect(orderService.startPreparation('o1', 'u1')).rejects.toBeInstanceOf(DispatchStaleError);
+    it('WA001 produce DispatchStaleError (los instanceof existentes siguen funcionando)', () => {
+        const err = toDispatchError({ code: 'WA001' });
+        expect(err).toBeInstanceOf(DispatchStaleError);
+        expect(err).toBeInstanceOf(DispatchError);
+        expect(new DispatchStaleError().kind).toBe('stale');
     });
 
-    it('completeDelivery: exito escribe Delivered + delivered_at y pide select(id)', async () => {
-        await expect(orderService.completeDelivery('o1')).resolves.toBeUndefined();
-        const [b] = ordersBuilders();
-        const [payload] = callsOf(b, 'update')[0] as [Record<string, unknown>];
-        expect(payload).toMatchObject({ status: 'Delivered' });
-        expect(typeof payload.delivered_at).toBe('string');
-        expect(callsOf(b, 'eq')).toContainEqual(['status', 'In Preparation']);
-        expect(callsOf(b, 'select')).toEqual([['id']]);
+    it('sin code -> generic; los demas codigos NO son DispatchStaleError', () => {
+        expect(toDispatchError({ message: 'x' }).kind).toBe('generic');
+        expect(toDispatchError({ code: '42501' })).not.toBeInstanceOf(DispatchStaleError);
+    });
+});
+
+describe('orderService.startPreparation / completeDelivery / cancelDispatchOrder (RPC)', () => {
+    it.each([
+        ['startPreparation', 'start_order_preparation'],
+        ['completeDelivery', 'confirm_order_delivery'],
+        ['cancelDispatchOrder', 'cancel_dispatch_order'],
+    ] as const)('%s llama rpc %s con p_order_id y no toca la tabla', async (method, fn) => {
+        state.rpc = { data: 'PED-1', error: null };
+        await expect(orderService[method]('o1')).resolves.toBeUndefined();
+        expect(state.rpcCalls).toEqual([{ fn, args: { p_order_id: 'o1' } }]);
+        expect(state.builders).toHaveLength(0);
     });
 
-    it('completeDelivery: 0 filas -> DispatchStaleError', async () => {
-        state.update = { data: [], error: null };
-        await expect(orderService.completeDelivery('o1')).rejects.toBeInstanceOf(DispatchStaleError);
+    it.each([
+        ['startPreparation'], ['completeDelivery'], ['cancelDispatchOrder'],
+    ] as const)('%s: WA001 -> DispatchStaleError, 42501 -> forbidden, WA004 -> notFound', async method => {
+        state.rpc = { data: null, error: { code: 'WA001', message: 'invalid_state' } };
+        await expect(orderService[method]('o1')).rejects.toBeInstanceOf(DispatchStaleError);
+        state.rpc = { data: null, error: { code: '42501', message: 'forbidden' } };
+        await expect(orderService[method]('o1')).rejects.toMatchObject({ kind: 'forbidden', i18nKey: 'dispatch.errors.forbidden' });
+        state.rpc = { data: null, error: { code: 'WA004', message: 'order_not_found' } };
+        await expect(orderService[method]('o1')).rejects.toMatchObject({ kind: 'notFound' });
     });
 
-    it('cancelDispatchOrder: solo cancela desde Approved / In Preparation y pide select(id)', async () => {
-        await expect(orderService.cancelDispatchOrder('o1')).resolves.toBeUndefined();
-        const [b] = ordersBuilders();
-        const [payload] = callsOf(b, 'update')[0] as [Record<string, unknown>];
-        expect(payload).toEqual({ status: 'Cancelled' });
-        expect(callsOf(b, 'eq')).toContainEqual(['id', 'o1']);
-        expect(callsOf(b, 'in')).toEqual([['status', ['Approved', 'In Preparation']]]);
-        expect(callsOf(b, 'select')).toEqual([['id']]);
+    it('un error desconocido de DB -> DispatchError generic (no stale)', async () => {
+        state.rpc = { data: null, error: { code: '08006', message: 'conn' } };
+        const err = await orderService.completeDelivery('o1').catch(e => e);
+        expect(err).toBeInstanceOf(DispatchError);
+        expect(err).not.toBeInstanceOf(DispatchStaleError);
+        expect(err.kind).toBe('generic');
     });
 
-    it('cancelDispatchOrder: 0 filas (ya Entregado/Cancelado por otro usuario) -> DispatchStaleError', async () => {
-        state.update = { data: [], error: null };
-        await expect(orderService.cancelDispatchOrder('o1')).rejects.toBeInstanceOf(DispatchStaleError);
-    });
-
-    it('cancelOrder (resto de pantallas) NO cambia: sin guarda de estado', async () => {
+    it('cancelOrder (resto de pantallas) NO cambia: sin guarda de estado ni RPC', async () => {
         await orderService.cancelOrder('o1');
         const [b] = ordersBuilders();
         expect(callsOf(b, 'in')).toEqual([]);
         expect(callsOf(b, 'select')).toEqual([]);
+        expect(state.rpcCalls).toEqual([]);
+    });
+});
+
+describe('orderService.assignDispatcher', () => {
+    it('llama assign_order_dispatcher con p_order_ids/p_dispatcher_id y mapea el resultado', async () => {
+        state.rpc = { data: [
+            { id: 'a', ok: true, code: null, order_number: 'PED-1' },
+            { id: 'b', ok: false, code: 'WA001', order_number: 'PED-2' },
+            { id: 'c', ok: false, code: 'WA004' },
+        ], error: null };
+        const res = await orderService.assignDispatcher(['a', 'b', 'c'], 'd1');
+        expect(state.rpcCalls).toEqual([{ fn: 'assign_order_dispatcher', args: { p_order_ids: ['a', 'b', 'c'], p_dispatcher_id: 'd1' } }]);
+        expect(res).toEqual([
+            { id: 'a', ok: true, code: null, orderNumber: 'PED-1' },
+            { id: 'b', ok: false, code: 'WA001', orderNumber: 'PED-2' },
+            { id: 'c', ok: false, code: 'WA004', orderNumber: null },
+        ]);
     });
 
-    it('un error real de DB se propaga tal cual (no es stale)', async () => {
-        const dbError = new Error('rls');
-        state.update = { data: null, error: dbError };
-        await expect(orderService.startPreparation('o1', 'u1')).rejects.toBe(dbError);
-        await expect(orderService.completeDelivery('o1')).rejects.toBe(dbError);
+    it('dispatcherId null (quitar) se envia como p_dispatcher_id null', async () => {
+        state.rpc = { data: [{ id: 'a', ok: true, code: null, order_number: 'PED-1' }], error: null };
+        await orderService.assignDispatcher(['a'], null);
+        expect(state.rpcCalls[0].args).toEqual({ p_order_ids: ['a'], p_dispatcher_id: null });
+    });
+
+    it('errores a nivel RPC pasan por el mapper (WA006, 42501, 22023)', async () => {
+        state.rpc = { data: null, error: { code: 'WA006', message: 'x' } };
+        await expect(orderService.assignDispatcher(['a'], 'd1')).rejects.toMatchObject({ kind: 'invalidDispatcher' });
+        state.rpc = { data: null, error: { code: '42501', message: 'x' } };
+        await expect(orderService.assignDispatcher(['a'], 'd1')).rejects.toMatchObject({ kind: 'forbidden' });
+        state.rpc = { data: null, error: { code: '22023', message: 'x' } };
+        await expect(orderService.assignDispatcher([], 'd1')).rejects.toMatchObject({ kind: 'invalidInput' });
+    });
+
+    it('data null -> lista vacia', async () => {
+        state.rpc = { data: null, error: null };
+        await expect(orderService.assignDispatcher(['a'], 'd1')).resolves.toEqual([]);
     });
 });

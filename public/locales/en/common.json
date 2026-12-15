@@ -2631,6 +2631,8 @@
         "filter_all_dispatchers": "All dispatchers",
         "unassigned": "No dispatcher",
         "success_cancelled": "Order cancelled.",
+        "success_assigned": "Dispatcher assigned.",
+        "success_unassigned": "Dispatcher removed.",
         "board": {
             "eyebrow": "OPERATIONS",
             "title": "Dispatch",
@@ -2694,10 +2696,11 @@
             "colLot": "Lot and quality",
             "colBoxes": "Boxes",
             "markLoaded": "Mark {{name}} as loaded",
-            "dispatcher": "Dispatcher"
+            "dispatcher": "Dispatcher",
+            "assignLabel": "Assign dispatcher"
         },
         "confirm": {
-            "startMessage": "The order will move to In preparation and you will be set as its dispatcher.",
+            "startMessage": "The order will move to In preparation. If it has no dispatcher, you will be assigned.",
             "deliverMessage": "The order will be marked as delivered.",
             "cancelMessage": "Cancel order {{folio}}? Inventory will be restored."
         },
@@ -2705,10 +2708,15 @@
             "cancelled": "ATTENTION! Order {{folio}} was CANCELLED by administration."
         },
         "errors": {
-            "stale": "The order changed status. We refreshed the board.",
+            "stale": "This order changed while you were viewing it. We refreshed the data.",
             "start": "Could not start preparation.",
             "deliver": "Could not mark the order as delivered.",
-            "cancel": "Could not cancel the order."
+            "cancel": "Could not cancel the order.",
+            "forbidden": "You do not have permission to perform this action.",
+            "notFound": "The order was not found.",
+            "invalidDispatcher": "The selected dispatcher is not valid.",
+            "assign": "Could not assign the dispatcher.",
+            "generic": "Something went wrong. Please try again."
         }
     },
     "pwa": {

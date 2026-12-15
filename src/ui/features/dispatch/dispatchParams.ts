@@ -35,15 +35,21 @@ const pick = <T extends string>(raw: string | null, allowed: readonly T[], fallb
 
 const isoDateOrEmpty = (raw: string | null): string => (raw && ISO_DATE.test(raw) ? raw : '');
 
-export const parseDispatchParams = (sp: URLSearchParams): DispatchParams => ({
-    q: sp.get('q') ?? '',
-    despachador: sp.get('despachador') ?? '',
-    desde: isoDateOrEmpty(sp.get('desde')),
-    hasta: isoDateOrEmpty(sp.get('hasta')),
-    orden: pick(sp.get('orden'), ORDENES, DEFAULT_DISPATCH_PARAMS.orden),
-    pedido: sp.get('pedido') ?? '',
-    tab: pick(sp.get('tab'), DISPATCH_COLUMNS, DEFAULT_DISPATCH_PARAMS.tab),
-});
+export const parseDispatchParams = (sp: URLSearchParams): DispatchParams => {
+    const desde = isoDateOrEmpty(sp.get('desde'));
+    const hasta = isoDateOrEmpty(sp.get('hasta'));
+    // Rango invertido en la URL (S4): se intercambian en vez de devolver un rango vacio.
+    const reversed = desde !== '' && hasta !== '' && desde > hasta;
+    return {
+        q: sp.get('q') ?? '',
+        despachador: sp.get('despachador') ?? '',
+        desde: reversed ? hasta : desde,
+        hasta: reversed ? desde : hasta,
+        orden: pick(sp.get('orden'), ORDENES, DEFAULT_DISPATCH_PARAMS.orden),
+        pedido: sp.get('pedido') ?? '',
+        tab: pick(sp.get('tab'), DISPATCH_COLUMNS, DEFAULT_DISPATCH_PARAMS.tab),
+    };
+};
 
 /** Serializa omitiendo los valores por defecto (URL limpia). */
 export const serializeDispatchParams = (p: DispatchParams): URLSearchParams => {

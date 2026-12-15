@@ -1,9 +1,11 @@
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { Check, MapPin, MessageCircle } from 'lucide-react';
+import { ORDER_STATUS } from '../../../../config/constants';
 import type { OrderDTO } from '../../../../services/orderService';
 import { Button } from '../../../components/Button';
+import { SelectField } from '../../../components/SelectField';
 import { SidePanel } from '../../../components/SidePanel';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { formatPhoneForDisplay } from '../../../../utils/phoneUtils';
@@ -13,15 +15,26 @@ import {
     getDispatchActions, getPanelMenuActions, getPanelPrimaryAction, type DispatchActionId,
 } from '../dispatchActions';
 import { mapsUrl, shortDateTime, shortFolio, telUrl, whatsappUrl } from '../dispatchFormat';
+import type { DispatcherOption } from '../useDispatcherOptions';
 import { DispatchGoodsTable } from './DispatchGoodsTable';
+
+/** Estados en los que el Despachador se puede asignar / reasignar (R3b). */
+const ASSIGNABLE_STATUSES: readonly string[] = [ORDER_STATUS.APPROVED, ORDER_STATUS.IN_PREPARATION];
 
 export interface DispatchPanelProps {
     order: OrderDTO;
     canDispatch: boolean;
     canCancel: boolean;
+    /** El usuario puede asignar despachador (`pedidos.approve`). */
+    canAssign: boolean;
+    dispatcherOptions: DispatcherOption[];
+    /** Hay una asignacion en curso (RPC): el select se deshabilita y muestra el valor pendiente. */
+    isAssigning: boolean;
     /** Hay una escritura en curso sobre ESTE pedido: el boton primario se deshabilita. */
     isProcessing: boolean;
     onAction: (action: DispatchActionId, order: OrderDTO) => void;
+    /** `null` = quitar despachador (solo en Aprobado). */
+    onAssignDispatcher: (order: OrderDTO, dispatcherId: string | null) => void;
     onClose: () => void;
 }
 
@@ -29,15 +42,30 @@ const SECTION = 'rounded-lg bg-surface-soft p-3';
 const LABEL = 'text-[10px] font-bold uppercase tracking-wider text-text-secondary';
 
 /**
- * Panel lateral del pedido (R3a). Presentacional: todo llega por props. El Despachador es solo lectura
- * (asignar/reasignar llega en R3b). El "cargado" de la mercaderia se reinicia al cambiar de pedido
- * (`key={order.id}` en la tabla).
+ * Panel lateral del pedido (R3a). Presentacional: todo llega por props. El Despachador es un select editable
+ * solo con `canAssign` y pedido Aprobado / En preparacion (R3b); no es optimista: mientras corre el RPC se
+ * muestra el valor pendiente deshabilitado y despues vuelve al valor del pedido (el contenedor refresca).
+ * El "cargado" de la mercaderia se reinicia al cambiar de pedido (`key={order.id}` en la tabla).
  */
 export const DispatchPanel: React.FC<DispatchPanelProps> = ({
-    order, canDispatch, canCancel, isProcessing, onAction, onClose,
+    order, canDispatch, canCancel, canAssign, dispatcherOptions, isAssigning, isProcessing, onAction,
+    onAssignDispatcher, onClose,
 }) => {
     const { t, i18n } = useTranslation();
     const customerNameId = useId();
+    const [pendingDispatcher, setPendingDispatcher] = useState<string | null>(null);
+    const dispatcherSelectId = useId();
+    const editableDispatcher = canAssign && ASSIGNABLE_STATUSES.includes(order.status);
+    const currentDispatcherId = order.handled_by ?? '';
+    const selectValue = isAssigning && pendingDispatcher !== null ? pendingDispatcher : currentDispatcherId;
+    const dispatcherSelectOptions = [
+        ...(order.status === ORDER_STATUS.APPROVED ? [{ value: '', label: t('dispatch.unassigned') }] : []),
+        ...dispatcherOptions.map(o => ({ value: o.id, label: o.name })),
+        // Despachador actual inactivo (no esta en las opciones): visible pero no elegible.
+        ...(currentDispatcherId && !dispatcherOptions.some(o => o.id === currentDispatcherId)
+            ? [{ value: currentDispatcherId, label: order.dispatcher?.full_name ?? currentDispatcherId, disabled: true }]
+            : []),
+    ];
     const customer = order.customers;
     const folio = shortFolio(order.order_number);
     const actions = getDispatchActions(order, { canDispatch, canCancel });
@@ -168,7 +196,23 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
 
                 <section className={SECTION}>
                     <p className={LABEL}>{t('dispatch.panel.dispatcher')}</p>
-                    {order.dispatcher?.full_name ? (
+                    {editableDispatcher ? (
+                        <SelectField
+                            id={dispatcherSelectId}
+                            className="mt-1"
+                            aria-label={t('dispatch.panel.assignLabel')}
+                            placeholder=""
+                            value={selectValue}
+                            disabled={isAssigning}
+                            aria-busy={isAssigning}
+                            options={dispatcherSelectOptions}
+                            onChange={e => {
+                                const next = e.target.value;
+                                setPendingDispatcher(next);
+                                onAssignDispatcher(order, next === '' ? null : next);
+                            }}
+                        />
+                    ) : order.dispatcher?.full_name ? (
                         <p className="mt-1 text-body font-bold text-heading">{order.dispatcher.full_name}</p>
                     ) : (
                         <p className="mt-1 text-body font-semibold text-status-alert-fg">{t('dispatch.unassigned')}</p>

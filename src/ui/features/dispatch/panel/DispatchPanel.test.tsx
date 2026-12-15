@@ -17,11 +17,19 @@ const props = (over: Partial<DispatchPanelProps> = {}): DispatchPanelProps => ({
     order: make(),
     canDispatch: true,
     canCancel: true,
+    canAssign: false,
+    dispatcherOptions: [],
+    isAssigning: false,
     isProcessing: false,
     onAction: vi.fn(),
+    onAssignDispatcher: vi.fn(),
     onClose: vi.fn(),
     ...over,
 });
+
+const OPTIONS = [{ id: 'u-1', name: 'Claudia Guevara' }, { id: 'u-2', name: 'Diego Despacha' }];
+const dispatcherSelect = () => screen.queryByRole('combobox', { name: 'dispatch.panel.assignLabel' });
+const optionTexts = (select: HTMLElement) => within(select).getAllByRole('option').map(o => o.textContent);
 
 describe('DispatchPanel content', () => {
     it('header: status badge, received date, customer, folio, seller and fixed cash on delivery', () => {
@@ -103,6 +111,73 @@ describe('DispatchPanel content', () => {
         render(<DispatchPanel {...props({ onClose })} />);
         fireEvent.click(screen.getByRole('button', { name: 'dispatch.panel.close' }));
         expect(onClose).toHaveBeenCalled();
+    });
+});
+
+describe('DispatchPanel dispatcher select (R3b)', () => {
+    it('canAssign + Approved: editable select with "sin despachador" first, then the options', () => {
+        render(<DispatchPanel {...props({ canAssign: true, dispatcherOptions: OPTIONS })} />);
+        const select = dispatcherSelect()!;
+        expect(select).toBeInTheDocument();
+        expect(select).not.toBeDisabled();
+        expect(optionTexts(select)).toEqual(['dispatch.unassigned', 'Claudia Guevara', 'Diego Despacha']);
+        expect(select).toHaveValue('');
+    });
+
+    it('shows the current dispatcher as selected', () => {
+        render(<DispatchPanel {...props({ canAssign: true, dispatcherOptions: OPTIONS, order: make({ dispatcherName: 'Claudia Guevara' }) })} />);
+        expect(dispatcherSelect()).toHaveValue('u-1');
+    });
+
+    it('In Preparation: no "sin despachador" option (cannot unassign)', () => {
+        render(<DispatchPanel {...props({
+            canAssign: true, dispatcherOptions: OPTIONS, order: make({ status: 'In Preparation', dispatcherName: 'Claudia Guevara' }),
+        })} />);
+        expect(optionTexts(dispatcherSelect()!)).toEqual(['Claudia Guevara', 'Diego Despacha']);
+    });
+
+    it('choosing a dispatcher calls onAssignDispatcher(order, id); the empty option sends null', () => {
+        const onAssignDispatcher = vi.fn();
+        const order = make({ dispatcherName: 'Claudia Guevara' });
+        render(<DispatchPanel {...props({ canAssign: true, dispatcherOptions: OPTIONS, order, onAssignDispatcher })} />);
+        fireEvent.change(dispatcherSelect()!, { target: { value: 'u-2' } });
+        expect(onAssignDispatcher).toHaveBeenLastCalledWith(order, 'u-2');
+        fireEvent.change(dispatcherSelect()!, { target: { value: '' } });
+        expect(onAssignDispatcher).toHaveBeenLastCalledWith(order, null);
+    });
+
+    it('while the RPC runs: disabled, shows the pending value, and reverts to the order value afterwards (not optimistic)', () => {
+        const order = make({ dispatcherName: 'Claudia Guevara' });
+        const { rerender } = render(<DispatchPanel {...props({ canAssign: true, dispatcherOptions: OPTIONS, order })} />);
+        fireEvent.change(dispatcherSelect()!, { target: { value: 'u-2' } });
+        rerender(<DispatchPanel {...props({ canAssign: true, dispatcherOptions: OPTIONS, order, isAssigning: true })} />);
+        expect(dispatcherSelect()).toBeDisabled();
+        expect(dispatcherSelect()).toHaveValue('u-2');
+        rerender(<DispatchPanel {...props({ canAssign: true, dispatcherOptions: OPTIONS, order, isAssigning: false })} />);
+        expect(dispatcherSelect()).not.toBeDisabled();
+        expect(dispatcherSelect()).toHaveValue('u-1');
+    });
+
+    it('a current dispatcher missing from the options (inactive) appears as a disabled option', () => {
+        render(<DispatchPanel {...props({
+            canAssign: true, dispatcherOptions: [OPTIONS[1]], order: make({ dispatcherName: 'Claudia Guevara' }),
+        })} />);
+        const select = dispatcherSelect()!;
+        expect(select).toHaveValue('u-1');
+        const ghost = within(select).getByRole('option', { name: 'Claudia Guevara' });
+        expect(ghost).toBeDisabled();
+    });
+
+    it.each(['Delivered', 'Cancelled', 'Pending'])('%s: read-only text even with canAssign', status => {
+        render(<DispatchPanel {...props({ canAssign: true, dispatcherOptions: OPTIONS, order: make({ status, dispatcherName: 'Claudia Guevara' }) })} />);
+        expect(dispatcherSelect()).not.toBeInTheDocument();
+        expect(screen.getByText('Claudia Guevara')).toBeInTheDocument();
+    });
+
+    it('without canAssign: read-only text (despachador role)', () => {
+        render(<DispatchPanel {...props({ canAssign: false, dispatcherOptions: OPTIONS, order: make({ dispatcherName: 'Claudia Guevara' }) })} />);
+        expect(dispatcherSelect()).not.toBeInTheDocument();
+        expect(screen.getByText('Claudia Guevara')).toBeInTheDocument();
     });
 });
 

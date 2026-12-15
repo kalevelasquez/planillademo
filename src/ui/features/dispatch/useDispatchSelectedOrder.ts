@@ -57,7 +57,13 @@ export function useDispatchSelectedOrder({
 
     // Se conserva el ultimo pedido traido del MISMO id mientras llega la version fresca (sin parpadeo).
     const fetchedForPedido = fetched && fetched.key.startsWith(`${pedido}|`) ? fetched : null;
-    const order = fromBoard ?? (pedido ? fetchedForPedido?.order ?? null : null);
+    const current = fromBoard ?? (pedido ? fetchedForPedido?.order ?? null : null);
+
+    // S5: el ultimo pedido visto se recuerda (patron "ajustar estado durante el render", como useDispatchBoard)
+    // para no cerrar/reabrir el panel mientras el tablero recarga por un cambio de filtro.
+    const [lastShown, setLastShown] = useState<OrderDTO | null>(null);
+    if (current && lastShown !== current) setLastShown(current);
+    const order = current ?? (pedido && !boardReady && lastShown?.id === pedido ? lastShown : null);
 
     return {
         order,

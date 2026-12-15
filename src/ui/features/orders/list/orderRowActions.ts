@@ -21,7 +21,10 @@ export interface RowActionContext {
     canApprove: boolean;
     /** admin | supervisor (multi-rol). */
     canCancel: boolean;
+    /** `despacho.can_view`: gate de `viewDispatch` (solo lectura). */
     canDispatch: boolean;
+    /** `despacho.can_edit`: gate de `startPreparation` (el servidor tambien lo exige en R3b). */
+    canDispatchEdit: boolean;
 }
 
 export interface RowActionOrder {
@@ -77,7 +80,7 @@ export const getOrderRowActions = (order: RowActionOrder, ctx: RowActionContext)
             destructive.push(make('delete'));
             break;
         case ORDER_STATUS.APPROVED:
-            if (ctx.canDispatch) primary.push(make('startPreparation'));
+            if (ctx.canDispatchEdit) primary.push(make('startPreparation'));
             if (ctx.canApprove) primary.push(make('assignSeller'));
             primary.push(make('sendWhatsApp'), make('viewPdf'), make('duplicate'));
             if (ctx.canCancel) destructive.push(make('cancel'));

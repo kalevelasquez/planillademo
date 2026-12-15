@@ -17,7 +17,9 @@ vi.mock('../../../store/authStore', () => ({
 }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ showToast: mocks.toast }) }));
 vi.mock('../../../hooks/useCanApproveOrders', () => ({
-    useOrderApproval: () => ({ canApprove: false, canDispatch: true, isLoading: false }),
+    useOrderApproval: () => ({
+        canApprove: false, canDispatch: true, canDispatchEdit: true, canDispatchCancel: true, isLoading: false,
+    }),
 }));
 vi.mock('../../../services/authService', () => ({
     supabase: { channel: mocks.channelFn, removeChannel: mocks.removeChannel },
@@ -92,7 +94,7 @@ describe('DispatcherDashboard realtime', () => {
         await screen.findByText('Cli a1');
         const before = spy.mock.calls.length;
 
-        act(() => mocks.handler.current?.({ new: { id: 'zzz', order_number: 'PED-009' } }));
+        act(() => mocks.handler.current?.({ new: { id: 'zzz', order_number: 'PED-009', tenant_id: 't1' } }));
 
         expect(mocks.toast).toHaveBeenCalledTimes(1);
         expect(mocks.toast).toHaveBeenCalledWith('dispatch.realtime.cancelled|folio=PED-009', 'warning');
@@ -100,11 +102,25 @@ describe('DispatcherDashboard realtime', () => {
         expect(navRefetch).toHaveBeenCalledTimes(1);
     });
 
+    it('S3: a payload from ANOTHER tenant is ignored (no toast, no refetch, panel intact)', async () => {
+        mount('/despacho?pedido=a1');
+        await screen.findByRole('dialog');
+        const before = spy.mock.calls.length;
+
+        act(() => mocks.handler.current?.({ new: { id: 'a1', order_number: 'PED-X', tenant_id: 'otro-tenant' } }));
+
+        expect(mocks.toast).not.toHaveBeenCalled();
+        expect(navRefetch).not.toHaveBeenCalled();
+        expect(spy.mock.calls.length).toBe(before);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByTestId('loc').textContent).toBe('?pedido=a1');
+    });
+
     it('cancelling the order that is OPEN closes the panel and removes pedido', async () => {
         mount('/despacho?pedido=a1');
         await screen.findByRole('dialog');
 
-        act(() => mocks.handler.current?.({ new: { id: 'a1', order_number: 'PED-1-a1' } }));
+        act(() => mocks.handler.current?.({ new: { id: 'a1', order_number: 'PED-1-a1', tenant_id: 't1' } }));
 
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         expect(screen.getByTestId('loc').textContent).toBe('');
@@ -115,7 +131,7 @@ describe('DispatcherDashboard realtime', () => {
         mount('/despacho?pedido=a1');
         await screen.findByRole('dialog');
 
-        act(() => mocks.handler.current?.({ new: { id: 'other', order_number: 'PED-1-zz' } }));
+        act(() => mocks.handler.current?.({ new: { id: 'other', order_number: 'PED-1-zz', tenant_id: 't1' } }));
 
         expect(screen.getByRole('dialog')).toBeInTheDocument();
         expect(screen.getByTestId('loc').textContent).toBe('?pedido=a1');

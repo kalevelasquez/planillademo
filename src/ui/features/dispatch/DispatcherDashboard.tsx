@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Package } from 'lucide-react';
-import { ORDER_STATUS, ROLES } from '../../../config/constants';
+import { ORDER_STATUS } from '../../../config/constants';
 import { useToast } from '../../../context/ToastContext';
 import { useMediaQuery } from '../../../hooks/useMediaQuery';
 import { useOrderApproval } from '../../../hooks/useCanApproveOrders';
@@ -10,7 +10,6 @@ import { supabase } from '../../../services/authService';
 import type { OrderDTO } from '../../../services/orderService';
 import { useAuthStore } from '../../../store/authStore';
 import { useNavBadgesStore } from '../../../store/navBadgesStore';
-import { getUserRoles } from '../../../utils/permissionUtils';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { PageHeader } from '../../components/PageHeader';
 import { PDFPreviewModal } from '../../components/orders/PDFPreviewModal';
@@ -94,12 +93,17 @@ export const DispatcherDashboard: React.FC = () => {
         removePedido,
     });
 
-    const { canDispatch } = useOrderApproval();
-    const canCancel = getUserRoles(profile).some(r => r === ROLES.ADMIN || r === ROLES.SUPERVISOR);
+    // Permisos del servidor (matriz): editar = preparar/entregar, borrar = cancelar, approve = asignar despachador.
+    const { canApprove, canDispatchEdit: canDispatch, canDispatchCancel: canCancel } = useOrderApproval();
 
-    const { isProcessingId, handleStartPreparation, handleCompleteDelivery, handleCancelOrder } = useDispatchActions({
-        onStale: () => { void board.refetch(); },
+    // Se awaitean dentro de las acciones: el tablero ya esta fresco cuando se libera el estado "procesando".
+    const {
+        isProcessingId, handleStartPreparation, handleCompleteDelivery, handleCancelOrder, handleAssignDispatcher,
+    } = useDispatchActions({
+        onStale: board.refetch,
+        onAssigned: board.refetch,
     });
+    const [assigningId, setAssigningId] = useState<string | null>(null);
     const { pdfState, pdfBlobUrl, pdfOrderNum, pdfCustomerName, handleViewOrder, handleClosePDF } = useOrderActions();
 
     const isMobile = useMediaQuery('(max-width: 767px)');
@@ -116,13 +120,21 @@ export const DispatcherDashboard: React.FC = () => {
         }
     };
 
+    const handleAssign = async (order: OrderDTO, dispatcherId: string | null) => {
+        setAssigningId(order.id);
+        try {
+            await handleAssignDispatcher(order.id, dispatcherId);
+        } finally {
+            setAssigningId(null);
+        }
+    };
+
     const runConfirmed = async () => {
         if (!confirm) return;
         const { kind, order } = confirm;
         let ok = false;
         if (kind === 'start') {
-            if (!profile?.id) { setConfirm(null); return; }
-            ok = await handleStartPreparation(order.id, profile.id);
+            ok = await handleStartPreparation(order.id);
         } else if (kind === 'deliver') {
             ok = await handleCompleteDelivery(order.id);
         } else {
@@ -154,7 +166,9 @@ export const DispatcherDashboard: React.FC = () => {
                 'postgres_changes',
                 { event: 'UPDATE', schema: 'public', table: 'orders', filter: `status=eq.${ORDER_STATUS.CANCELLED}` },
                 payload => {
-                    const cancelled = payload.new as Pick<OrderDTO, 'id' | 'order_number'>;
+                    const cancelled = payload.new as Pick<OrderDTO, 'id' | 'order_number'> & { tenant_id?: string };
+                    // S3: el filtro de Realtime es solo por estado; un evento de otro tenant no es nuestro.
+                    if (cancelled.tenant_id !== tenantId) return;
                     const { refetch, t: tr, showToast: toast, pedido, removePedido: closePanel } = live.current;
                     toast(tr('dispatch.realtime.cancelled', { folio: cancelled.order_number }), 'warning');
                     void refetch();
@@ -239,8 +253,12 @@ export const DispatcherDashboard: React.FC = () => {
                     order={selected.order}
                     canDispatch={canDispatch}
                     canCancel={canCancel}
+                    canAssign={canApprove}
+                    dispatcherOptions={dispatcherOptions}
+                    isAssigning={assigningId === selected.order.id}
                     isProcessing={isProcessingId === selected.order.id || refreshingId === selected.order.id}
                     onAction={handleAction}
+                    onAssignDispatcher={(order, dispatcherId) => { void handleAssign(order, dispatcherId); }}
                     onClose={() => patch({ pedido: '' })}
                 />
             )}

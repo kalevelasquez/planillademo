@@ -37,6 +37,17 @@ describe('parseDispatchParams', () => {
         expect(parse('desde=2026-13-01&hasta=ayer')).toMatchObject({ desde: '', hasta: '' });
     });
 
+    it('rango invertido (desde > hasta): se intercambian (S4, design gana sobre spec)', () => {
+        expect(parse('desde=2026-12-15&hasta=2026-12-01')).toMatchObject({ desde: '2026-12-01', hasta: '2026-12-15' });
+    });
+
+    it('rango valido, iguales o con un solo extremo: sin cambios', () => {
+        expect(parse('desde=2026-12-01&hasta=2026-12-15')).toMatchObject({ desde: '2026-12-01', hasta: '2026-12-15' });
+        expect(parse('desde=2026-12-05&hasta=2026-12-05')).toMatchObject({ desde: '2026-12-05', hasta: '2026-12-05' });
+        expect(parse('desde=2026-12-15')).toMatchObject({ desde: '2026-12-15', hasta: '' });
+        expect(parse('hasta=2026-12-01')).toMatchObject({ desde: '', hasta: '2026-12-01' });
+    });
+
     it('despachador acepta none o un id; pedido es el id abierto', () => {
         expect(parse('despachador=none').despachador).toBe('none');
         expect(parse('despachador=u-7&pedido=o-9')).toMatchObject({ despachador: 'u-7', pedido: 'o-9' });

@@ -7,7 +7,7 @@ import { fmtDate, fmtMoney, isSelectableOrder, TD_CLASS, TH_CLASS } from './orde
 
 /** Tabla de Todos y de los tabs por estado: Estado, Total y Fecha (mas reciente primero). Sin expansion: los items solo se cargan en Por aprobar. */
 export const AllOrdersTable: React.FC<OrdersTableProps> = ({
-    orders, canApprove, canCancel, canDispatch, selectedIds, onToggleSelect, onToggleAll,
+    orders, canApprove, canCancel, canDispatch, canDispatchEdit, selectedIds, onToggleSelect, onToggleAll,
     onAction,
 }) => {
     const { t } = useTranslation();
@@ -69,7 +69,7 @@ export const AllOrdersTable: React.FC<OrdersTableProps> = ({
                                     <td className={`${TD_CLASS} text-right font-semibold text-heading`}>{fmtMoney(order.total_amount)}</td>
                                     <td className={`${TD_CLASS} text-text-secondary`}>{fmtDate(order.created_at)}</td>
                                     <td className={`${TD_CLASS} text-right`}>
-                                        <OrderRowMenu order={order} canApprove={canApprove} canCancel={canCancel} canDispatch={canDispatch} onAction={onAction} />
+                                        <OrderRowMenu order={order} canApprove={canApprove} canCancel={canCancel} canDispatch={canDispatch} canDispatchEdit={canDispatchEdit} onAction={onAction} />
                                     </td>
                                 </tr>
                             </React.Fragment>

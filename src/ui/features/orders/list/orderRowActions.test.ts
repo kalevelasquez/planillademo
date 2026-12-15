@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { getOrderRowActions, type RowActionContext } from './orderRowActions';
 
-const ALL: RowActionContext = { canApprove: true, canCancel: true, canDispatch: true };
-const NONE: RowActionContext = { canApprove: false, canCancel: false, canDispatch: false };
+const ALL: RowActionContext = { canApprove: true, canCancel: true, canDispatch: true, canDispatchEdit: true };
+const NONE: RowActionContext = { canApprove: false, canCancel: false, canDispatch: false, canDispatchEdit: false };
 
 const ids = (o: Parameters<typeof getOrderRowActions>[0], ctx: RowActionContext) =>
     getOrderRowActions(o, ctx).map((a) => a.id);
@@ -50,8 +50,12 @@ describe('getOrderRowActions', () => {
         expect(actions[5].separatorBefore).toBe(true);
     });
 
-    it('Approved: Enviar a preparacion requiere canDispatch', () => {
-        expect(ids({ status: 'Approved' }, { ...ALL, canDispatch: false })).toEqual(['assignSeller', 'sendWhatsApp', 'viewPdf', 'duplicate', 'cancel']);
+    it('Approved: Enviar a preparacion requiere canDispatchEdit (no canDispatch de solo lectura)', () => {
+        expect(ids({ status: 'Approved' }, { ...ALL, canDispatchEdit: false })).toEqual(['assignSeller', 'sendWhatsApp', 'viewPdf', 'duplicate', 'cancel']);
+        // Usuario solo-lectura de Despacho (can_view sin can_edit): no ve "Empezar a preparar"
+        expect(ids({ status: 'Approved' }, { ...ALL, canDispatch: true, canDispatchEdit: false })).not.toContain('startPreparation');
+        // can_edit sin can_view no abre la puerta de lectura, pero el gate de la accion es canDispatchEdit
+        expect(ids({ status: 'Approved' }, { ...ALL, canDispatch: false, canDispatchEdit: true })).toContain('startPreparation');
     });
 
     it('In Preparation: Ver en Despacho primero, Asignar vendedor, PDF, WhatsApp | Cancelar', () => {
@@ -60,8 +64,9 @@ describe('getOrderRowActions', () => {
         expect(actions.map((a) => a.id)).not.toContain('completeDelivery');
     });
 
-    it('In Preparation sin canDispatch no ofrece Ver en Despacho', () => {
+    it('In Preparation sin canDispatch no ofrece Ver en Despacho; viewDispatch sigue en canDispatch (vista)', () => {
         expect(ids({ status: 'In Preparation' }, { ...ALL, canDispatch: false })).toEqual(['assignSeller', 'viewPdf', 'sendWhatsApp', 'cancel']);
+        expect(ids({ status: 'In Preparation' }, { ...ALL, canDispatchEdit: false })).toContain('viewDispatch');
     });
 
     it('Delivered: PDF, WhatsApp, Duplicar (sin acciones destructivas)', () => {
@@ -86,7 +91,7 @@ describe('getOrderRowActions', () => {
             expect(a?.labelKey).toBe('orders.list.actions.assignSeller');
             expect(a?.tone).toBe('default');
             expect(ids({ status, origin: 'web' }, NONE)).not.toContain('assignSeller');
-            expect(ids({ status, origin: 'web' }, { ...ALL, canCancel: false, canDispatch: false })).toContain('assignSeller');
+            expect(ids({ status, origin: 'web' }, { ...ALL, canCancel: false, canDispatch: false, canDispatchEdit: false })).toContain('assignSeller');
         }
         for (const status of ['Draft', 'Delivered', 'Cancelled']) {
             expect(ids({ status, origin: 'web' }, ALL)).not.toContain('assignSeller');

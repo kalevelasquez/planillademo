@@ -81,6 +81,17 @@ describe('useDispatchSelectedOrder', () => {
         expect(result.current.order).toBeNull();
     });
 
+    it.each(['Draft', 'Pending'])(
+        'deep link a un pedido %s (el servicio lo excluye -> null): sin panel, toast info y pedido quitado',
+        async () => {
+            vi.spyOn(orderService, 'getDispatchOrder').mockResolvedValue(null);
+            const { result, removePedido } = run({ pedido: 'x', boardOrders: [order('a')] });
+            await waitFor(() => expect(removePedido).toHaveBeenCalledTimes(1));
+            expect(result.current.order).toBeNull();
+            expect(toast).toHaveBeenCalledWith('dispatch.panel.notFound', 'info');
+        }
+    );
+
     it('error de red tambien cae en "no encontrado" (toast + quitar pedido)', async () => {
         vi.spyOn(orderService, 'getDispatchOrder').mockRejectedValue(new Error('x'));
         const { removePedido } = run({ pedido: 'nope', boardOrders: [] });
@@ -98,6 +109,29 @@ describe('useDispatchSelectedOrder', () => {
         rerender({ pedido: 'z', boardOrders: [], boardStamp: 2 });
         await waitFor(() => expect(result.current.order?.status).toBe('In Preparation'));
         expect(spy).toHaveBeenCalledTimes(2);
+    });
+
+    it('S5: mientras el tablero recarga (boardReady=false) se conserva el ultimo pedido del MISMO id (sin parpadeo)', () => {
+        const spy = vi.spyOn(orderService, 'getDispatchOrder');
+        const { result, rerender } = run({ pedido: 'b', boardOrders: [order('a'), order('b', 'In Preparation')] });
+        expect(result.current.order).toMatchObject({ id: 'b' });
+
+        rerender({ pedido: 'b', boardOrders: [], boardReady: false });
+        expect(result.current.order).toMatchObject({ id: 'b', status: 'In Preparation' });
+        expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('S5: otro pedido (distinto id) NO hereda el conservado mientras el tablero recarga', () => {
+        const { result, rerender } = run({ pedido: 'b', boardOrders: [order('b')] });
+        expect(result.current.order).toMatchObject({ id: 'b' });
+        rerender({ pedido: 'z', boardOrders: [], boardReady: false });
+        expect(result.current.order).toBeNull();
+    });
+
+    it('S5: cerrar el panel (pedido vacio) no conserva nada', () => {
+        const { result, rerender } = run({ pedido: 'b', boardOrders: [order('b')] });
+        rerender({ pedido: '', boardOrders: [], boardReady: false });
+        expect(result.current.order).toBeNull();
     });
 
     it('cambiar de pedido descarta la respuesta del anterior', async () => {

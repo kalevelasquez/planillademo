@@ -2,7 +2,7 @@ import type { OrderDTO } from '../../../../services/orderService';
 
 export const NOW = new Date('2026-01-01T12:00:00Z');
 
-export const ALL_PERMS = { canApprove: true, canCancel: true, canDispatch: true };
+export const ALL_PERMS = { canApprove: true, canCancel: true, canDispatch: true, canDispatchEdit: true };
 
 export const makeItem = (
     id: string,

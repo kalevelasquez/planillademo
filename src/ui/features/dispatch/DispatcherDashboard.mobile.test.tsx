@@ -11,7 +11,9 @@ vi.mock('../../../store/authStore', () => ({
 }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../hooks/useCanApproveOrders', () => ({
-    useOrderApproval: () => ({ canApprove: false, canDispatch: true, isLoading: false }),
+    useOrderApproval: () => ({
+        canApprove: false, canDispatch: true, canDispatchEdit: true, canDispatchCancel: true, isLoading: false,
+    }),
 }));
 vi.mock('../../../services/authService', () => ({
     supabase: {

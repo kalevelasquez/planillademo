@@ -52,13 +52,6 @@ export const OrderDetailView: React.FC<{
     const navigate = useNavigate();
     const { profile } = useAuthStore();
 
-    // Acciones de Despacho (US-HIS-01 / US-ORD-07)
-    const {
-        handleStartPreparation,
-        handleCompleteDelivery,
-        isProcessingId
-    } = useDispatchActions();
-
     const {
         handleCancelOrder,
         handleDeleteOrder,
@@ -276,6 +269,13 @@ export const OrderDetailView: React.FC<{
         fetchOrderData();
     }, [fetchOrderData]);
 
+    // Acciones de Despacho (US-HIS-01 / US-ORD-07). R3b: si el pedido cambio de estado (WA001) se recargan los datos.
+    const {
+        handleStartPreparation,
+        handleCompleteDelivery,
+        isProcessingId
+    } = useDispatchActions({ onStale: fetchOrderData });
+
     // Con `order` recibido por prop el detalle no se re-consulta: tras decidir se vuelve atras.
     const { requestApprove, requestReject, modal: decisionModal, busy: isDeciding } = useWebOrderDecision(() => {
         if (propOrder) handleBack();
@@ -401,7 +401,7 @@ export const OrderDetailView: React.FC<{
                                         confirmLabel: t('orders.action_prepare'),
                                         variant: 'primary',
                                         onConfirm: () => {
-                                            if (profile?.id) handleStartPreparation(order.id, profile.id).then(() => fetchOrderData());
+                                            handleStartPreparation(order.id).then(() => fetchOrderData());
                                         }
                                     })}
                                     className="flex items-center gap-2 px-6 shadow-sm border-primary/10"

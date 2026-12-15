@@ -12,6 +12,7 @@ import { orderService } from '../../../services/orderService';
 import type { OrderDTO } from '../../../services/orderService';
 import type { Customer } from '../../../services/customerService';
 import { useOrderApproval } from '../../../hooks/useCanApproveOrders';
+import { useDispatchActions } from '../dispatch/useDispatchActions';
 import { exportToExcel, formatOrdersForExcel } from '../../../utils/exportUtils';
 import { buildWhatsAppChatUrl } from '../../../utils/whatsappOrderMessage';
 import { ROLES } from '../../../config/constants';
@@ -58,7 +59,7 @@ export const OrderListView: React.FC<{
     const navigate = useNavigate();
     const { showToast } = useToast();
     const { profile } = useAuthStore();
-    const { canApprove, canDispatch, isLoading: approvalLoading } = useOrderApproval();
+    const { canApprove, canDispatch, canDispatchEdit, isLoading: approvalLoading } = useOrderApproval();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const tenantId = profile?.tenant_id ?? '';
@@ -128,6 +129,9 @@ export const OrderListView: React.FC<{
     const { dispatchers, fetchDispatchers } = useDispatcherStore();
     React.useEffect(() => { if (tenantId) fetchDispatchers(tenantId); }, [tenantId, fetchDispatchers]);
 
+    // R3b: el servidor valida la transicion; stale (WA001) refresca la lista y los errores salen por i18n (no err.message).
+    const { handleStartPreparation } = useDispatchActions({ onStale: refreshAll });
+
     const decision = useWebOrderDecision(() => { void refreshAll(); });
 
     const bulk = useBulkApprove({
@@ -167,9 +171,7 @@ export const OrderListView: React.FC<{
             case 'duplicate': return void handleDuplicateOrder(order, onResumeDraft);
             case 'delete': return void handleDeleteOrder(order.id, done);
             case 'startPreparation':
-                if (!profile?.id) return;
-                return void orderService.startPreparation(order.id, profile.id).then(done).catch((err: unknown) =>
-                    showToast(err instanceof Error ? err.message : t('common.unknown_error'), 'error'));
+                return void handleStartPreparation(order.id).then(ok => { if (ok) done(); });
             case 'assignSeller': return setAssignTarget([order]);
             case 'sendWhatsApp': return setSharingOrder(order);
             case 'viewPdf': return void handleViewOrder(order);
@@ -204,7 +206,7 @@ export const OrderListView: React.FC<{
     const isPendingTab = tab === 'por-aprobar';
 
     const tableProps = {
-        orders: list.data, now, canApprove, canCancel, canDispatch,
+        orders: list.data, now, canApprove, canCancel, canDispatch, canDispatchEdit,
         selectedIds, onToggleSelect, onToggleAll, expandedId, onToggleExpand, onAction,
     };
 
@@ -279,6 +281,7 @@ export const OrderListView: React.FC<{
                                 canApprove={canApprove}
                                 canCancel={canCancel}
                                 canDispatch={canDispatch}
+                                canDispatchEdit={canDispatchEdit}
                                 selected={selectedIds.has(order.id)}
                                 expanded={expandedId === order.id}
                                 onToggleSelect={onToggleSelect}

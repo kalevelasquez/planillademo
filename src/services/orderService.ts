@@ -184,16 +184,39 @@ export interface AssignResultItem {
     orderNumber: string | null;
 }
 
-/**
- * R3a: la transicion de despacho no afecto ninguna fila porque el pedido ya cambio de estado
- * (otro usuario lo movio). Es solo deteccion en el cliente; la guarda real en DB llega en R3b.
- */
-export class DispatchStaleError extends Error {
+export type DispatchErrorKind = 'stale' | 'forbidden' | 'notFound' | 'invalidDispatcher' | 'invalidInput' | 'generic';
+
+/** R3b: error tipado de las RPC de Despacho. `i18nKey` es el texto que el hook muestra en el toast. */
+export class DispatchError extends Error {
+    readonly kind: DispatchErrorKind;
+    readonly i18nKey: string;
+    constructor(kind: DispatchErrorKind, i18nKey: string, message?: string) {
+        super(message ?? kind);
+        this.name = 'DispatchError';
+        this.kind = kind;
+        this.i18nKey = i18nKey;
+    }
+}
+
+/** El pedido ya cambio de estado (otro usuario lo movio): WA001 del servidor. */
+export class DispatchStaleError extends DispatchError {
     constructor() {
-        super('dispatch_stale');
+        super('stale', 'dispatch.errors.stale', 'dispatch_stale');
         this.name = 'DispatchStaleError';
     }
 }
+
+/** Unico mapper SQLSTATE -> DispatchError de las RPC de Despacho (WA001/42501/WA004/WA006/22023). */
+export const toDispatchError = (error: { code?: string | null; message?: string | null }): DispatchError => {
+    switch (error.code) {
+        case 'WA001': return new DispatchStaleError();
+        case '42501': return new DispatchError('forbidden', 'dispatch.errors.forbidden', error.message ?? undefined);
+        case 'WA004': return new DispatchError('notFound', 'dispatch.errors.notFound', error.message ?? undefined);
+        case 'WA006': return new DispatchError('invalidDispatcher', 'dispatch.errors.invalidDispatcher', error.message ?? undefined);
+        case '22023': return new DispatchError('invalidInput', 'dispatch.errors.assign', error.message ?? undefined);
+        default: return new DispatchError('generic', 'dispatch.errors.generic', error.message ?? undefined);
+    }
+};
 
 const BLANK_REASON = /^[\s\u00a0]*$/;
 
@@ -847,42 +870,23 @@ export const orderService = {
             .select(DISPATCH_SELECT)
             .eq('id', orderId)
             .eq('tenant_id', tenantId)
+            // S2: Draft y Pending no pertenecen a Despacho; el deep link se trata como "no encontrado".
+            .in('status', ['Approved', 'In Preparation', 'Delivered', 'Cancelled'])
             .maybeSingle();
         if (error) throw error;
         return (data as unknown as OrderDTO | null) ?? null;
     },
 
-    /** Approved -> In Preparation; `handled_by` = quien empieza. 0 filas (otro usuario lo cambio antes) -> DispatchStaleError. */
-    async startPreparation(orderId: string, userId: string): Promise<void> {
-        const { data, error } = await supabase
-            .from('orders')
-            .update({
-                status: ORDER_STATUS.IN_PREPARATION,
-                handled_by: userId,
-                shipped_at: new Date().toISOString()
-            })
-            .eq('id', orderId)
-            .eq('status', ORDER_STATUS.APPROVED)
-            .select('id');
-
-        if (error) throw error;
-        if (!data || data.length === 0) throw new DispatchStaleError();
+    /** R3b: Approved -> In Preparation en el servidor (`start_order_preparation`). WA001 -> DispatchStaleError. */
+    async startPreparation(orderId: string): Promise<void> {
+        const { error } = await supabase.rpc('start_order_preparation', { p_order_id: orderId });
+        if (error) throw toDispatchError(error);
     },
 
-    /** In Preparation -> Delivered. 0 filas (otro usuario lo cambio antes) -> DispatchStaleError. */
+    /** R3b: In Preparation -> Delivered en el servidor (`confirm_order_delivery`). */
     async completeDelivery(orderId: string): Promise<void> {
-        const { data, error } = await supabase
-            .from('orders')
-            .update({
-                status: ORDER_STATUS.DELIVERED,
-                delivered_at: new Date().toISOString()
-            })
-            .eq('id', orderId)
-            .eq('status', ORDER_STATUS.IN_PREPARATION)
-            .select('id');
-
-        if (error) throw error;
-        if (!data || data.length === 0) throw new DispatchStaleError();
+        const { error } = await supabase.rpc('confirm_order_delivery', { p_order_id: orderId });
+        if (error) throw toDispatchError(error);
     },
 
     async cancelOrder(orderId: string): Promise<void> {
@@ -897,22 +901,12 @@ export const orderService = {
     },
 
     /**
-     * R3a (Despacho): cancela SOLO si el pedido sigue Approved / In Preparation. 0 filas (otro usuario ya lo
-     * entrego o cancelo) -> DispatchStaleError. Es un wrapper aparte para no tocar `cancelOrder`, que otras
-     * pantallas (Pedidos/Detalle) usan legitimamente sobre otros estados.
+     * R3b (Despacho): cancela solo desde Approved / In Preparation en el servidor (`cancel_dispatch_order`,
+     * gate `despacho.delete`). Wrapper aparte para no tocar `cancelOrder` (Pedidos/Detalle).
      */
     async cancelDispatchOrder(orderId: string): Promise<void> {
-        const { data, error } = await supabase
-            .from('orders')
-            .update({
-                status: ORDER_STATUS.CANCELLED,
-            })
-            .eq('id', orderId)
-            .in('status', [ORDER_STATUS.APPROVED, ORDER_STATUS.IN_PREPARATION])
-            .select('id');
-
-        if (error) throw error;
-        if (!data || data.length === 0) throw new DispatchStaleError();
+        const { error } = await supabase.rpc('cancel_dispatch_order', { p_order_id: orderId });
+        if (error) throw toDispatchError(error);
     },
 
     async deleteOrder(orderId: string): Promise<void> {
@@ -947,6 +941,17 @@ export const orderService = {
             p_seller_id: sellerId,
         });
         if (error) throw toWebOrderError(error);
+        const rows = (data ?? []) as Array<{ id: string; ok: boolean; code?: string | null; order_number?: string | null }>;
+        return rows.map(r => ({ id: r.id, ok: r.ok, code: r.code ?? null, orderNumber: r.order_number ?? null }));
+    },
+
+    /** R3b: asigna (o quita con `null`) el despachador de 1..100 pedidos; resultado por pedido. */
+    async assignDispatcher(orderIds: string[], dispatcherId: string | null): Promise<AssignResultItem[]> {
+        const { data, error } = await supabase.rpc('assign_order_dispatcher', {
+            p_order_ids: orderIds,
+            p_dispatcher_id: dispatcherId,
+        });
+        if (error) throw toDispatchError(error);
         const rows = (data ?? []) as Array<{ id: string; ok: boolean; code?: string | null; order_number?: string | null }>;
         return rows.map(r => ({ id: r.id, ok: r.ok, code: r.code ?? null, orderNumber: r.order_number ?? null }));
     },
