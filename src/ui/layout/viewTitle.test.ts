@@ -12,8 +12,8 @@ describe('resolveViewTitle', () => {
         expect(resolveViewTitle('/pedidos', LEAVES)).toBe('Pedidos');
     });
 
-    it('/pedidos/web: "Pedidos web" (no "Detalle de Pedido")', () => {
-        expect(resolveViewTitle('/pedidos/web', LEAVES)).toBe('Pedidos web');
+    it('/pedidos/web (redirige a Por aprobar): titulo "Pedidos", ya no "Pedidos web" ni "Detalle de Pedido"', () => {
+        expect(resolveViewTitle('/pedidos/web', LEAVES)).toBe('Pedidos');
     });
 
     it('/pedidos/:id sigue siendo "Detalle de Pedido"', () => {
@@ -55,7 +55,7 @@ describe('resolveViewTitle: fallback por prefijo sobre el modelo de nav', () => 
 
     it('rutas fijas siguen ganando; desconocida -> vacio', () => {
         expect(resolveViewTitle('/pedidos/abc-123', NAV_LEAVES)).toBe('Detalle de Pedido');
-        expect(resolveViewTitle('/pedidos/web', NAV_LEAVES)).toBe('Pedidos web');
+        expect(resolveViewTitle('/pedidos/web', NAV_LEAVES)).toBe(NAV_LEAVES.find(l => l.path === '/pedidos')!.label);
         expect(resolveViewTitle('/perfil', NAV_LEAVES)).toBe('Mi Perfil');
         expect(resolveViewTitle('/nada', NAV_LEAVES)).toBe('');
     });

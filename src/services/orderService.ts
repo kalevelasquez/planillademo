@@ -2,6 +2,7 @@ import { supabase } from './authService'; // Updated for synchronization check
 import { ORDER_STATUS } from '../config/constants';
 import { Logger } from '../utils/logger';
 import { getFriendlyError } from '../utils/errorMapper';
+import { applyOrderFilters, buildCustomerSearchFilter, buildOrderSearchFilter } from './orderSearch';
 
 interface ProcessedOrderItem {
     product_id: string;
@@ -67,6 +68,8 @@ export interface OrderDTO {
         identification_number?: string | null;
         internal_code?: string | null;
         price_type?: string;
+        /** 'whatsapp' = invitado creado por el flujo "Pedir por WhatsApp" (sin cuenta). */
+        source?: 'whatsapp' | null;
         tenant_id?: string;
     } | null;
     user_profiles: { full_name: string } | null;
@@ -113,6 +116,14 @@ export interface OrderFilters {
     dateFrom?: string;  // ISO date 'YYYY-MM-DD' — filtro gte en created_at
     dateTo?: string;    // ISO date 'YYYY-MM-DD' — filtro lte en created_at (se agrega T23:59:59)
     customerId?: string; // US-CLI-03: Filtrar pedidos de un cliente específico
+    /** R2a: 'web' = origin web + channel tienda; 'whatsapp' = channel whatsapp. */
+    channel?: 'web' | 'whatsapp';
+    /** R2a: id de vendedor, o 'none' = sin asignar (seller_id null). */
+    sellerId?: string;
+    /** R2a: orden por created_at ascendente (Por aprobar = mas antiguo primero). */
+    ascending?: boolean;
+    /** R2a: incluye order_items + products (disponibilidad) en el select. */
+    withItems?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -148,7 +159,7 @@ export class WebOrderError extends Error {
     }
 }
 
-const toWebOrderError = (error: { code?: string | null; message?: string | null }): WebOrderError => {
+export const toWebOrderError = (error: { code?: string | null; message?: string | null }): WebOrderError => {
     const mapped = WEB_ORDER_ERRORS[error.code ?? ''];
     if (!mapped) return new WebOrderError('generic', 'orders.web.errors.generic');
     return new WebOrderError(
@@ -158,83 +169,70 @@ const toWebOrderError = (error: { code?: string | null; message?: string | null 
     );
 };
 
-export interface PendingWebOrderItem {
-    id: string;
-    productId: string;
-    name: string;
-    caliber: string | null;
-    quality: string | null;
-    lot: string | null;
-    quantity: number;
-    unitPrice: number;
-    totalPrice: number;
-    availableQuantity: number;
-}
-
-export interface PendingWebOrder {
-    id: string;
-    orderNumber: string;
-    createdAt: string;
-    channel: 'tienda' | 'whatsapp';
-    notes: string | null;
-    subtotal: number;
-    totalAmount: number;
-    customer: {
-        id: string;
-        name: string;
-        businessName: string;
-        phone: string | null;
-        email: string | null;
-        address: string | null;
-        department: string | null;
-        municipality: string | null;
-        /** 'whatsapp' = invitado creado por "Pedir por WhatsApp" (sin cuenta); null = cliente con cuenta. */
-        source: 'whatsapp' | null;
-    };
-    items: PendingWebOrderItem[];
-}
-
-interface PendingWebOrderRow {
-    id: string;
-    order_number: string;
-    created_at: string;
-    channel?: string | null;
-    notes?: string | null;
-    subtotal?: number | string | null;
-    total_amount?: number | string | null;
-    customer?: {
-        id: string; name?: string | null; business_name?: string | null; phone?: string | null; email?: string | null;
-        address?: string | null; department?: string | null; municipality?: string | null; source?: string | null;
-    } | null;
-    items?: {
-        id: string; product_id: string; name?: string | null; caliber?: string | null; quality?: string | null;
-        lot?: string | null; quantity?: number | string | null; unit_price?: number | string | null;
-        total_price?: number | string | null; available_quantity?: number | string | null;
-    }[] | null;
-}
-
 const BLANK_REASON = /^[\s\u00a0]*$/;
 
 /** Columnas del listado y de la exportacion de pedidos (incluye `origin` y `channel` para los chips). */
 export const ORDER_LIST_SELECT =
     'id, order_number, created_at, status, origin, channel, customer_id, seller_id, notes, tenant_id, ' +
     'subtotal, discount_type, discount_amount, total_amount, ' +
-    'customers(id, business_name, contact_name, phone, price_type, tenant_id), ' +
+    'customers(id, business_name, contact_name, phone, address, department, municipality, price_type, source, tenant_id), ' +
     'creator:user_profiles!orders_seller_id_fkey(full_name)';
+
+/** Por aprobar: agrega items con stock del producto para calcular disponibilidad (RLS aplica a los embeds). */
+export const ORDER_WITH_ITEMS_SELECT =
+    ORDER_LIST_SELECT +
+    ', order_items(id, product_id, quantity, unit_price, total_price, products(id, name, caliber, quality, shipment_number, available_quantity, status))';
+
+const TAB_COUNT_STATUSES = [
+    ['por-aprobar', ORDER_STATUS.PENDING],
+    ['borrador', ORDER_STATUS.DRAFT],
+    ['aprobado', ORDER_STATUS.APPROVED],
+    ['en-preparacion', ORDER_STATUS.IN_PREPARATION],
+    ['entregado', ORDER_STATUS.DELIVERED],
+    ['cancelado', ORDER_STATUS.CANCELLED],
+] as const;
+
+export type OrderTabCounts = Record<(typeof TAB_COUNT_STATUSES)[number][0] | 'todos', number>;
+
+/** Pre-consulta de clientes + filtro `.or()` de busqueda (sanitizado); `null` = sin busqueda. */
+const resolveSearchFilter = async (tenantId: string, searchQuery: string, customerLimit: number): Promise<string | null> => {
+    const customerFilter = buildCustomerSearchFilter(searchQuery);
+    if (!customerFilter) return null;
+    const { data: matchedCustomers } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('tenant_id', tenantId)
+        .or(customerFilter)
+        .limit(customerLimit);
+    return buildOrderSearchFilter(searchQuery, (matchedCustomers ?? []).map(c => c.id));
+};
 
 export const orderService = {
     /**
-     * Conteo head-only de pedidos de un tenant por estado (badges del menu; no trae filas).
+     * Conteo head-only de pedidos de un tenant (badges del menu y tabs; no trae filas).
+     * Sin `status` cuenta todos (tab "Todos").
      */
-    async countByStatus(tenantId: string, status: string): Promise<number> {
-        const { count, error } = await supabase
+    async countByStatus(tenantId: string, status?: string): Promise<number> {
+        let query = supabase
             .from('orders')
             .select('id', { count: 'exact', head: true })
-            .eq('tenant_id', tenantId)
-            .eq('status', status);
+            .eq('tenant_id', tenantId);
+        if (status) query = query.eq('status', status);
 
+        const { count, error } = await query;
         if (error) throw error;
         return count ?? 0;
+    },
+
+    /** Conteos globales de los tabs de Pedidos (independientes de busqueda y filtros). */
+    async countTabCounts(tenantId: string): Promise<OrderTabCounts> {
+        const [perStatus, todos] = await Promise.all([
+            Promise.all(TAB_COUNT_STATUSES.map(([, status]) => this.countByStatus(tenantId, status))),
+            this.countByStatus(tenantId),
+        ]);
+        const result = { todos } as OrderTabCounts;
+        TAB_COUNT_STATUSES.forEach(([tab], i) => { result[tab] = perStatus[i]; });
+        return result;
     },
 
     async getOrderById(orderId: string): Promise<OrderDTO | null> {
@@ -267,44 +265,17 @@ export const orderService = {
         // Revertimos a left join normal (sin !inner) para evitar problemas si un pedido no tiene cliente.
         let query = supabase
             .from('orders')
-            .select(ORDER_LIST_SELECT, { count: 'exact' })
+            .select(filters?.withItems ? ORDER_WITH_ITEMS_SELECT : ORDER_LIST_SELECT, { count: 'exact' })
             .eq('tenant_id', tenantId);
 
-        if (searchQuery) {
-            const { data: matchedCustomers } = await supabase
-                .from('customers')
-                .select('id')
-                .eq('tenant_id', tenantId)
-                .ilike('business_name', `%${searchQuery}%`)
-                .limit(50);
+        const searchFilter = await resolveSearchFilter(tenantId, searchQuery, 50);
+        if (searchFilter) query = query.or(searchFilter);
 
-            const customerIds = matchedCustomers?.map(c => c.id) || [];
-
-            if (customerIds.length > 0) {
-                const idsString = `(${customerIds.join(',')})`;
-                query = query.or(`order_number.ilike.%${searchQuery}%,customer_id.in.${idsString}`);
-            } else {
-                query = query.ilike('order_number', `%${searchQuery}%`);
-            }
-        }
-
-        // Aplicar filtros opcionales (US-HIS-01 CA2)
-        if (filters?.status) {
-            query = query.eq('status', filters.status);
-        }
-        if (filters?.dateFrom) {
-            query = query.gte('created_at', `${filters.dateFrom}T00:00:00`);
-        }
-        if (filters?.dateTo) {
-            // Sufijo Z = UTC explícito — evita ambigüedad con timestamps UTC de Supabase
-            query = query.lte('created_at', `${filters.dateTo}T23:59:59Z`);
-        }
-        if (filters?.customerId) {
-            query = query.eq('customer_id', filters.customerId);
-        }
+        // Aplicar filtros opcionales (US-HIS-01 CA2 + R2a)
+        query = applyOrderFilters(query, filters);
 
         const { data, error, count } = await query
-            .order('created_at', { ascending: false })
+            .order('created_at', { ascending: filters?.ascending ?? false })
             .range(from, to);
 
         if (error) throw error;
@@ -326,29 +297,12 @@ export const orderService = {
             .select(ORDER_LIST_SELECT)
             .eq('tenant_id', tenantId);
 
-        if (searchQuery) {
-            const { data: matchedCustomers } = await supabase
-                .from('customers')
-                .select('id')
-                .eq('tenant_id', tenantId)
-                .ilike('business_name', `%${searchQuery}%`)
-                .limit(100);
+        const searchFilter = await resolveSearchFilter(tenantId, searchQuery, 100);
+        if (searchFilter) query = query.or(searchFilter);
 
-            const customerIds = matchedCustomers?.map(c => c.id) || [];
-            if (customerIds.length > 0) {
-                const idsString = `(${customerIds.join(',')})`;
-                query = query.or(`order_number.ilike.%${searchQuery}%,customer_id.in.${idsString}`);
-            } else {
-                query = query.ilike('order_number', `%${searchQuery}%`);
-            }
-        }
+        query = applyOrderFilters(query, filters);
 
-        if (filters?.status) query = query.eq('status', filters.status);
-        if (filters?.dateFrom) query = query.gte('created_at', `${filters.dateFrom}T00:00:00`);
-        if (filters?.dateTo) query = query.lte('created_at', `${filters.dateTo}T23:59:59Z`);
-        if (filters?.customerId) query = query.eq('customer_id', filters.customerId);
-
-        const { data, error } = await query.order('created_at', { ascending: false });
+        const { data, error } = await query.order('created_at', { ascending: filters?.ascending ?? false });
 
         if (error) throw error;
         return (data as unknown as OrderDTO[]) || [];
@@ -866,43 +820,4 @@ export const orderService = {
         const { error } = await supabase.rpc('reject_web_order', { p_order_id: orderId, p_reason: reason.trim() });
         if (error) throw toWebOrderError(error);
     },
-
-    /** Bandeja de pedidos web Pending (requiere `pedidos.can_approve`). */
-    async listPendingWebOrders(): Promise<PendingWebOrder[]> {
-        const { data, error } = await supabase.rpc('list_pending_web_orders');
-        if (error) throw toWebOrderError(error);
-        const rows = (Array.isArray(data) ? data : []) as PendingWebOrderRow[];
-        return rows.map(r => ({
-            id: r.id,
-            orderNumber: r.order_number,
-            createdAt: r.created_at,
-            channel: r.channel === 'whatsapp' ? 'whatsapp' : 'tienda',
-            notes: r.notes ?? null,
-            subtotal: Number(r.subtotal ?? 0),
-            totalAmount: Number(r.total_amount ?? 0),
-            customer: {
-                id: r.customer?.id ?? '',
-                name: r.customer?.name ?? r.customer?.business_name ?? '',
-                businessName: r.customer?.business_name ?? '',
-                phone: r.customer?.phone ?? null,
-                email: r.customer?.email ?? null,
-                address: r.customer?.address ?? null,
-                department: r.customer?.department ?? null,
-                municipality: r.customer?.municipality ?? null,
-                source: r.customer?.source === 'whatsapp' ? 'whatsapp' : null,
-            },
-            items: (r.items ?? []).map(i => ({
-                id: i.id,
-                productId: i.product_id,
-                name: i.name ?? '',
-                caliber: i.caliber ?? null,
-                quality: i.quality ?? null,
-                lot: i.lot ?? null,
-                quantity: Number(i.quantity ?? 0),
-                unitPrice: Number(i.unit_price ?? 0),
-                totalPrice: Number(i.total_price ?? 0),
-                availableQuantity: Number(i.available_quantity ?? 0),
-            })),
-        }));
-    }
 };

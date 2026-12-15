@@ -182,7 +182,7 @@ export const NotificationBell: React.FC = () => {
             // Notificacion persistida en BD (D1): se marca leida y se lleva a la bandeja de aprobacion
             notificacionesService.marcarLeida(notif.id)
                 .catch((err: unknown) => Logger.error('Error al marcar notificación como leída', { id: notif.id }, err));
-            navigate('/pedidos/web');
+            navigate('/pedidos?tab=por-aprobar');
             return;
         }
 

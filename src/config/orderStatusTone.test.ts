@@ -53,7 +53,7 @@ describe('ORDER_STATUS_CONFIG derivado', () => {
     });
 
     it('conserva las etiquetas', () => {
-        expect(ORDER_STATUS_CONFIG[ORDER_STATUS.PENDING].label).toBe('Pendiente');
+        expect(ORDER_STATUS_CONFIG[ORDER_STATUS.PENDING].label).toBe('Por aprobar');
         expect(ORDER_STATUS_CONFIG[ORDER_STATUS.IN_PREPARATION].label).toBe('En Preparación');
     });
 

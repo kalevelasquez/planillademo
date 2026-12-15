@@ -1919,6 +1919,127 @@
         "action_delivered": "Entregado",
         "back_to_orders": "Volver a Pedidos",
         "back_to_dispatch": "Volver a Despacho",
+        "list": {
+            "eyebrow": "OPERACIÓN",
+            "title": "Pedidos",
+            "export": "Exportar",
+            "newOrder": "Nuevo pedido",
+            "legacyPendingReason": "Pedido interno pendiente (anterior al flujo web): no se aprueba desde aquí. Cancelalo o revisá el detalle.",
+            "tabs": {
+                "por-aprobar": "Por aprobar",
+                "borrador": "Borrador",
+                "aprobado": "Aprobado",
+                "en-preparacion": "En preparación",
+                "entregado": "Entregado",
+                "cancelado": "Cancelado",
+                "todos": "Todos"
+            },
+            "columns": {
+                "order": "Pedido",
+                "customer": "Cliente",
+                "channel": "Canal",
+                "seller": "Vendedor",
+                "waiting": "Esperando",
+                "availability": "Disponibilidad",
+                "payment": "Pago",
+                "delivery": "Entrega",
+                "status": "Estado",
+                "total": "Total",
+                "date": "Fecha",
+                "actions": "Acciones"
+            },
+            "channel": {
+                "web": "Web",
+                "whatsapp": "WhatsApp",
+                "internal": "Interno"
+            },
+            "unassigned": "Sin asignar",
+            "availability": {
+                "ok": "Todo disponible",
+                "short_one": "Falta {{count}} producto",
+                "short_other": "Faltan {{count}} productos"
+            },
+            "waiting": {
+                "min": "{{count}} min",
+                "h": "{{count}} h",
+                "d_one": "{{count}} día",
+                "d_other": "{{count}} días",
+                "overdue": "Lleva más de un día esperando"
+            },
+            "payment": {
+                "cod": "Contra entrega",
+                "none": "—"
+            },
+            "filters": {
+                "search": "Buscar por folio, cliente o teléfono...",
+                "channelAll": "Todos los canales",
+                "sellerAll": "Todos los vendedores",
+                "clear": "Limpiar filtros",
+                "channel": "Canal",
+                "seller": "Vendedor",
+                "dateFrom": "Desde",
+                "dateTo": "Hasta"
+            },
+            "bulk": {
+                "selected_one": "{{count}} pedido seleccionado",
+                "selected_other": "{{count}} pedidos seleccionados",
+                "approve": "Aprobar seleccionados",
+                "progress": "Aprobando {{done}} de {{total}}...",
+                "cancel": "Detener",
+                "resultTitle": "Resultado de la aprobación",
+                "summary": "{{approved}} aprobados, {{failed}} fallidos",
+                "notApprovable": "No se puede aprobar desde aquí",
+                "close": "Cerrar",
+                "aborted": "El proceso se detuvo antes de terminar.",
+                "clear": "Limpiar selección",
+                "selectAll": "Seleccionar todos los pedidos",
+                "selectRow": "Seleccionar pedido {{number}}",
+                "reason": "Motivo"
+            },
+            "footer": {
+                "prev": "Anterior",
+                "next": "Siguiente",
+                "page": "Página {{page}} de {{total}}"
+            },
+            "row": {
+                "expand": "Ver productos del pedido {{number}}",
+                "collapse": "Ocultar productos del pedido {{number}}"
+            },
+            "range": "Mostrando {{from}}–{{to}} de {{total}}",
+            "empty": {
+                "title": "No hay pedidos",
+                "porAprobar": "No hay pedidos por aprobar.",
+                "filters": "Ningún pedido coincide con la búsqueda o los filtros.",
+                "default": "Aún no hay pedidos en esta vista."
+            },
+            "items": {
+                "product": "Producto",
+                "lot": "Lote",
+                "quantity": "Cantidad",
+                "short": "Sin stock suficiente",
+                "notes": "Notas",
+                "address": "Dirección de entrega",
+                "title": "Productos del pedido"
+            },
+            "actions": {
+                "approve": "Aprobar",
+                "reject": "Rechazar",
+                "viewDetail": "Ver detalle",
+                "contactWhatsApp": "Escribir por WhatsApp",
+                "finalize": "Finalizar",
+                "duplicate": "Duplicar",
+                "delete": "Eliminar",
+                "startPreparation": "Enviar a preparación",
+                "sendWhatsApp": "Enviar por WhatsApp",
+                "viewPdf": "Ver PDF",
+                "viewDispatch": "Ver en Despacho",
+                "cancel": "Cancelar",
+                "menu": "Acciones del pedido"
+            },
+            "error": {
+                "title": "No se pudieron cargar los pedidos."
+            }
+        },
         "web": {
             "inbox": "Pedidos web",
             "inboxDesc": "Pedidos de clientes de la tienda pendientes de aprobación.",
@@ -2294,7 +2415,7 @@
     },
     "status": {
         "draft": "Borrador",
-        "pending": "Pendiente",
+        "pending": "Por aprobar",
         "approved": "Aprobado",
         "in_preparation": "En Preparación",
         "delivered": "Entregado",

@@ -33,6 +33,7 @@ vi.mock('./ui/components/NetworkStatusBanner', () => ({ NetworkStatusBanner: () 
 vi.mock('./ui/features/auth/LoginView', () => ({ LoginView: () => <div data-testid="login-view" /> }));
 vi.mock('./ui/layout/MainLayout', () => ({ MainLayout: () => <div data-testid="main-layout"><Outlet /></div> }));
 vi.mock('./ui/features/reports/DashboardView', () => ({ DashboardView: () => <div data-testid="dashboard" /> }));
+vi.mock('./ui/features/orders/OrderListView', () => ({ OrderListView: () => <div data-testid="order-list" /> }));
 vi.mock('./ui/features/products/ProductManagementView', () => ({ ProductManagementView: () => <div data-testid="inventory" /> }));
 
 import AdminApp from './AdminApp';
@@ -122,6 +123,15 @@ describe('AdminApp', () => {
             renderAt('/inventario');
             expect(await screen.findByTestId('inventory')).toBeInTheDocument();
             expect(screen.getByTestId('loc')).toHaveTextContent('/inventario');
+        });
+    });
+
+    describe('Bandeja web absorbida por Pedidos', () => {
+        it('/pedidos/web redirige a /pedidos?tab=por-aprobar', async () => {
+            loggedIn();
+            renderAt('/pedidos/web');
+            await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/pedidos?tab=por-aprobar'));
+            expect(screen.getByTestId('loc')).not.toHaveTextContent('/pedidos/web');
         });
     });
 

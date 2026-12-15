@@ -1,0 +1,132 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import { RowActionsMenu, type MenuItem } from './RowActionsMenu';
+
+const items = (over: Partial<MenuItem>[] = []): MenuItem[] => [
+    { id: 'approve', label: 'Aprobar', tone: 'primary' },
+    { id: 'view', label: 'Ver detalle' },
+    { id: 'reject', label: 'Rechazar', tone: 'destructive', separatorBefore: true },
+    ...over.map((o, i) => ({ id: `extra${i}`, label: `Extra ${i}`, ...o })),
+];
+
+const open = () => fireEvent.click(screen.getByRole('button', { name: 'Acciones' }));
+
+describe('RowActionsMenu', () => {
+    it('is closed by default and opens a menu portaled to document.body', () => {
+        const { container } = render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        open();
+        const menu = screen.getByRole('menu');
+        expect(container.contains(menu)).toBe(false);
+        expect(document.body.contains(menu)).toBe(true);
+        expect(screen.getByRole('button', { name: 'Acciones' })).toHaveAttribute('aria-expanded', 'true');
+        expect(within(menu).getAllByRole('menuitem')).toHaveLength(3);
+    });
+
+    it('uses a fixed 14rem width popover by default', () => {
+        render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
+        open();
+        expect(screen.getByRole('menu').className).toContain('w-[14rem]');
+    });
+
+    it('renders a divider before separatorBefore items', () => {
+        render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
+        open();
+        const seps = screen.getAllByRole('separator');
+        expect(seps).toHaveLength(1);
+        const menuitems = screen.getAllByRole('menuitem');
+        expect(seps[0].nextElementSibling).toBe(menuitems[2]);
+    });
+
+    it('selects an item, calls onSelect and closes', () => {
+        const onSelect = vi.fn();
+        render(<RowActionsMenu items={items()} onSelect={onSelect} triggerLabel="Acciones" />);
+        open();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Ver detalle' }));
+        expect(onSelect).toHaveBeenCalledWith('view');
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    it('disabled item shows its reason, does not fire and keeps the menu open', () => {
+        const onSelect = vi.fn();
+        render(
+            <RowActionsMenu
+                items={items([{ id: 'legacy', label: 'Aprobar legacy', disabled: true, disabledReason: 'Pedido interno' }])}
+                onSelect={onSelect}
+                triggerLabel="Acciones"
+            />
+        );
+        open();
+        const item = screen.getByRole('menuitem', { name: /Aprobar legacy/ });
+        expect(item).toHaveAttribute('aria-disabled', 'true');
+        expect(item).toHaveAttribute('title', 'Pedido interno');
+        const describedBy = item.getAttribute('aria-describedby');
+        expect(describedBy).toBeTruthy();
+        expect(document.getElementById(describedBy!)).toHaveTextContent('Pedido interno');
+        fireEvent.click(item);
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('closes on Escape, restoring focus to the trigger', () => {
+        render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
+        open();
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Acciones' })).toHaveFocus();
+    });
+
+    it('closes on outside mousedown', () => {
+        render(<div><span data-testid="out">fuera</span><RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" /></div>);
+        open();
+        fireEvent.mouseDown(screen.getByTestId('out'));
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    it('navigates with ArrowDown/ArrowUp (skipping disabled) and activates with Enter', () => {
+        const onSelect = vi.fn();
+        render(
+            <RowActionsMenu
+                items={[
+                    { id: 'a', label: 'A' },
+                    { id: 'b', label: 'B', disabled: true, disabledReason: 'no' },
+                    { id: 'c', label: 'C' },
+                ]}
+                onSelect={onSelect}
+                triggerLabel="Acciones"
+            />
+        );
+        open();
+        const menu = screen.getByRole('menu');
+        const [a, , c] = screen.getAllByRole('menuitem');
+        expect(a).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        expect(c).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        expect(a).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'ArrowUp' });
+        expect(c).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'Enter' });
+        expect(onSelect).toHaveBeenCalledWith('c');
+    });
+
+    it('flips up when there is no room below the trigger', () => {
+        render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
+        const trigger = screen.getByRole('button', { name: 'Acciones' });
+        trigger.getBoundingClientRect = () => ({ top: 740, bottom: 770, left: 900, right: 930, width: 30, height: 30, x: 900, y: 740, toJSON: () => ({}) });
+        Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+        open();
+        expect(screen.getByRole('menu').getAttribute('data-placement')).toBe('top');
+    });
+
+    it('sheet presentation renders a bottom sheet with a backdrop', () => {
+        render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" presentation="sheet" />);
+        open();
+        const menu = screen.getByRole('menu');
+        expect(menu.className).toContain('fixed');
+        expect(menu.className).toContain('bottom-0');
+        expect(menu.getAttribute('data-presentation')).toBe('sheet');
+        fireEvent.click(screen.getByTestId('row-actions-backdrop'));
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+});

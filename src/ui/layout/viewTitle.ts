@@ -11,7 +11,8 @@ export function resolveViewTitle(pathname: string, leaves: TitleLeaf[]): string 
     if (activeLeaf) return activeLeaf.label;
     if (pathname === '/perfil') return 'Mi Perfil';
     if (pathname === '/catalogo') return 'Catálogo Rápido';
-    if (pathname === '/pedidos/web') return 'Pedidos web';
+    // /pedidos/web redirige a Pedidos (tab Por aprobar): mismo titulo, nunca "Detalle de Pedido".
+    if (pathname === '/pedidos/web') return leaves.find((leaf) => leaf.path === '/pedidos')?.label ?? '';
     if (pathname.startsWith('/pedidos/')) return 'Detalle de Pedido';
 
     // Fallback: hoja con el prefijo de path mas largo (rutas anidadas / de detalle).

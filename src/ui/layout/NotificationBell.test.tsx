@@ -25,7 +25,10 @@ vi.mock('../../services/notificacionesService', () => ({
 import { NotificationBell } from './NotificationBell';
 import { useNotificationStore } from '../../store/notificationStore';
 
-const Where = () => <div data-testid="where">{useLocation().pathname}</div>;
+const Where = () => {
+    const loc = useLocation();
+    return <div data-testid="where">{`${loc.pathname}${loc.search}`}</div>;
+};
 
 const renderBell = () =>
     render(
@@ -46,21 +49,21 @@ beforeEach(() => {
 });
 
 describe('NotificationBell - pedido_web (D2.4)', () => {
-    it('click en una notificacion pedido_web navega a /pedidos/web y la marca leida en BD', async () => {
+    it('click en una notificacion pedido_web navega a /pedidos?tab=por-aprobar y la marca leida en BD', async () => {
         mocks.getTodas.mockResolvedValue([seed('pedido_web', 'order-1')]);
         renderBell();
         await userEvent.click(screen.getByRole('button'));
         await userEvent.click(await screen.findByText('mensaje'));
-        expect(screen.getByTestId('where')).toHaveTextContent('/pedidos/web');
+        expect(screen.getByTestId('where')).toHaveTextContent('/pedidos?tab=por-aprobar');
         expect(mocks.marcarLeida).toHaveBeenCalledWith('n-pedido_web');
     });
 
-    it('pedido_web navega a la bandeja aunque no tenga referencia', async () => {
+    it('pedido_web navega a Por aprobar aunque no tenga referencia', async () => {
         mocks.getTodas.mockResolvedValue([seed('pedido_web', null)]);
         renderBell();
         await userEvent.click(screen.getByRole('button'));
         await userEvent.click(await screen.findByText('mensaje'));
-        expect(screen.getByTestId('where')).toHaveTextContent('/pedidos/web');
+        expect(screen.getByTestId('where')).toHaveTextContent('/pedidos?tab=por-aprobar');
     });
 
     it('muestra el titulo traducido notifications.pedido_web.title', async () => {

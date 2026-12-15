@@ -122,60 +122,6 @@ describe('orderService.rejectWebOrder', () => {
     });
 });
 
-describe('orderService.listPendingWebOrders', () => {
-    it('mapea el jsonb a pedidos con cliente e items', async () => {
-        mocks.rpc.mockResolvedValue({
-            data: [
-                {
-                    id: 'o1',
-                    order_number: 'PED-1',
-                    created_at: '2026-12-02T10:00:00Z',
-                    notes: 'rapido',
-                    subtotal: 10,
-                    total_amount: 10,
-                    customer: { id: 'c1', name: 'Ana', business_name: 'Tienda Ana', phone: '7000', email: 'a@a.com', address: 'X', department: 'SS', municipality: 'SS' },
-                    items: [{ id: 'i1', product_id: 'p1', name: 'Pera', caliber: '1', quality: 'A', lot: 'L1', quantity: 2, unit_price: 5, total_price: 10, available_quantity: 7 }],
-                },
-            ],
-            error: null,
-        });
-        const res = await orderService.listPendingWebOrders();
-        expect(mocks.rpc).toHaveBeenCalledWith('list_pending_web_orders');
-        expect(res).toHaveLength(1);
-        expect(res[0].orderNumber).toBe('PED-1');
-        expect(res[0].customer.businessName).toBe('Tienda Ana');
-        expect(res[0].items[0]).toMatchObject({ name: 'Pera', lot: 'L1', quantity: 2, availableQuantity: 7 });
-        expect(res[0].totalAmount).toBe(10);
-    });
-
-    it('mapea channel y customer.source (E4.2); ausentes => tienda / null', async () => {
-        mocks.rpc.mockResolvedValue({
-            data: [
-                { id: 'o1', order_number: 'PED-1', created_at: 'x', channel: 'whatsapp', customer: { id: 'c1', source: 'whatsapp' }, items: [] },
-                { id: 'o2', order_number: 'PED-2', created_at: 'x', channel: 'tienda', customer: { id: 'c2', source: null }, items: [] },
-                { id: 'o3', order_number: 'PED-3', created_at: 'x', customer: { id: 'c3' }, items: [] },
-                { id: 'o4', order_number: 'PED-4', created_at: 'x', channel: 'otro', customer: { id: 'c4', source: 'otro' }, items: [] },
-            ],
-            error: null,
-        });
-        const res = await orderService.listPendingWebOrders();
-        expect(res.map((o) => o.channel)).toEqual(['whatsapp', 'tienda', 'tienda', 'tienda']);
-        expect(res.map((o) => o.customer.source)).toEqual(['whatsapp', null, null, null]);
-    });
-
-    it('null del RPC => lista vacia', async () => {
-        mocks.rpc.mockResolvedValue({ data: null, error: null });
-        expect(await orderService.listPendingWebOrders()).toEqual([]);
-    });
-
-    it('error 42501 => WebOrderError forbidden', async () => {
-        mocks.rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'forbidden' } });
-        const err = await orderService.listPendingWebOrders().catch((e) => e);
-        expect(err).toBeInstanceOf(WebOrderError);
-        expect(err.kind).toBe('forbidden');
-    });
-});
-
 describe('orderService - columna channel en los SELECT de pedidos (E4.2)', () => {
     it('el SELECT del listado/exportacion incluye channel', () => {
         expect(ORDER_LIST_SELECT).toMatch(/\bchannel\b/);

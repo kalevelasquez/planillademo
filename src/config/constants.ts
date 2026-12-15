@@ -24,7 +24,7 @@ export type OrderStatusValue = typeof ORDER_STATUS[keyof typeof ORDER_STATUS];
 // Misma forma que antes (DispatcherDashboard lee label/chipBg/chipText/activeBorder).
 const STATUS_LABELS: Record<OrderStatusValue, string> = {
     [ORDER_STATUS.DRAFT]: 'Borrador',
-    [ORDER_STATUS.PENDING]: 'Pendiente',
+    [ORDER_STATUS.PENDING]: 'Por aprobar',
     [ORDER_STATUS.APPROVED]: 'Aprobado',
     [ORDER_STATUS.IN_PREPARATION]: 'En Preparación',
     [ORDER_STATUS.DELIVERED]: 'Entregado',
