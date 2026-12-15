@@ -1,5 +1,6 @@
 import { supabase } from './authService';
 import { Logger } from '../utils/logger';
+import { svDayBounds } from '../utils/svTime';
 
 export interface DashboardKPIs {
     today: {
@@ -91,8 +92,44 @@ export const reportService = {
     },
 
     /**
+     * Inicio, "Hoy": total y pedidos del dia SV en curso. Usa `get_dashboard_metrics` con limites de dia SV
+     * (UTC-6, ver `svDayBounds`) y solo lee `today`; el resto de la respuesta (Top 5) se descarta.
+     */
+    async getTodaySales(
+        tenantId: string,
+        userId: string,
+        roles: string[],
+        now: Date
+    ): Promise<{ total: number; orders: number }> {
+        const today = svDayBounds(now, 0);
+        const yesterday = svDayBounds(now, 1);
+        const { data, error } = await supabase.rpc('get_dashboard_metrics', {
+            p_tenant_id: tenantId,
+            p_user_id: userId,
+            p_roles: roles,
+            p_start_today: today.start,
+            p_end_today: today.end,
+            p_start_yesterday: yesterday.start,
+            p_end_yesterday: yesterday.end
+        });
+
+        if (error) {
+            Logger.error('Error en RPC get_dashboard_metrics (hoy)', { tenantId, userId, roles }, error);
+            throw error;
+        }
+
+        const kpis = data as DashboardKPIs;
+        return { total: kpis.today.total_sales, orders: kpis.today.orders_count };
+    },
+
+    /**
      * Obtiene la tendencia de ventas comparativa por período (US-REP-02).
      * CA1, CA2 implementados con alineación temporal.
+     *
+     * LIMITACION CONOCIDA (se corrige en R6b): la RPC `get_sales_trend` ancla la ventana en `CURRENT_DATE` de la base
+     * (UTC). Entre las 18:00 y las 24:00 hora SV (UTC-6) esa fecha ya es la del dia siguiente, asi que la serie se
+     * corre un dia respecto a los conteos y a "Hoy" del Inicio, que usan limites de dia SV (`svDayBounds`). No se
+     * compensa en el cliente.
      */
     async getSalesTrend(
         tenantId: string,

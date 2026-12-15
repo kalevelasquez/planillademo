@@ -1,6 +1,7 @@
 // [AI: DEDUPLICATION_FIX_APPLIED_V2]
 import { supabase } from './authService';
 import { Logger } from '../utils/logger';
+import { LOW_STOCK_THRESHOLD } from '../config/constants';
 import { storageService, validateProductImage, ProductImageError } from './storageService';
 
 /** Datos mínimos de un lote para operar su imagen (grupo = tenant + nombre + calibre + calidad). */
@@ -94,6 +95,17 @@ export interface InventorySummaryRow {
     price: number;
     entry_date: string | null;
     category_id: string | null;
+}
+
+/** Fila de "Vender primero" del Inicio. */
+export interface OldestLotRow {
+    id: string;
+    name: string;
+    caliber: string | null;
+    quality: string | null;
+    image_url: string | null;
+    available_quantity: number;
+    entry_date: string | null;
 }
 
 const SUMMARY_CHUNK = 1000; // PostgREST max-rows
@@ -262,6 +274,39 @@ export const productService = {
             if (chunk.length < SUMMARY_CHUNK) break;
         }
         return rows;
+    },
+
+    /**
+     * Inicio, "Stock bajo": lotes en vigor con 0 < disponible < umbral (los de stock 0 se EXCLUYEN, a diferencia
+     * del KPI de Productos). Una consulta devuelve el total (`count:'exact'`) y los `nameLimit` nombres de menor stock.
+     */
+    async getLowStockSummary(nameLimit: number): Promise<{ count: number; names: string[] }> {
+        const { data, count, error } = await supabase
+            .from('products')
+            .select('id,name', { count: 'exact' })
+            .in('status', ['active', 'incomplete'])
+            .gt('available_quantity', 0)
+            .lt('available_quantity', LOW_STOCK_THRESHOLD)
+            .order('available_quantity', { ascending: true })
+            .order('id', { ascending: true })
+            .limit(nameLimit);
+        if (error) throw error;
+        return { count: count ?? 0, names: ((data ?? []) as Array<{ name: string }>).map(p => p.name) };
+    },
+
+    /** Inicio, "Vender primero": los `limit` lotes en vigor con stock y `entry_date` mas antigua (NULL al final). */
+    async getOldestLots(limit: number): Promise<OldestLotRow[]> {
+        const { data, error } = await supabase
+            .from('products')
+            .select('id,name,caliber,quality,image_url,available_quantity,entry_date')
+            .in('status', ['active', 'incomplete'])
+            .gt('available_quantity', 0)
+            .order('entry_date', { ascending: true, nullsFirst: false })
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true })
+            .limit(limit);
+        if (error) throw error;
+        return (data ?? []) as OldestLotRow[];
     },
 
     /** Trae todas las categorías de la tabla maestra product_categories.

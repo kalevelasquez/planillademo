@@ -1,5 +1,5 @@
 import { supabase } from './authService'; // Updated for synchronization check
-import { ORDER_STATUS } from '../config/constants';
+import { ORDER_STATUS, ORDER_SALE_STATUSES } from '../config/constants';
 import { Logger } from '../utils/logger';
 import { getFriendlyError } from '../utils/errorMapper';
 import { applyOrderFilters, buildCustomerSearchFilter, buildOrderSearchFilter } from './orderSearch';
@@ -263,6 +263,29 @@ const resolveSearchFilter = async (tenantId: string, searchQuery: string, custom
     return buildOrderSearchFilter(searchQuery, (matchedCustomers ?? []).map(c => c.id));
 };
 
+/** Pedido Pending mas antiguo (para la tarjeta "Por aprobar" del Inicio). */
+export interface PendingOldest {
+    id: string;
+    created_at: string;
+    origin: string | null;
+    channel: string | null;
+}
+
+export interface PendingSummary {
+    count: number;
+    oldest: PendingOldest | null;
+}
+
+/** Fila liviana de "Ultimos pedidos" del Inicio. */
+export interface RecentOrderRow {
+    id: string;
+    order_number: string;
+    created_at: string;
+    status: string;
+    total_amount: number;
+    customer_name: string | null;
+}
+
 export const orderService = {
     /**
      * Conteo head-only de pedidos de un tenant (badges del menu y tabs; no trae filas).
@@ -278,6 +301,53 @@ export const orderService = {
         const { count, error } = await query;
         if (error) throw error;
         return count ?? 0;
+    },
+
+    /**
+     * Inicio: Pending del tenant + el mas antiguo en UNA consulta (`count:'exact'` con `limit 1`: devuelve el
+     * total y la fila). RLS acota lo que ve cada rol.
+     */
+    async getPendingSummary(tenantId: string): Promise<PendingSummary> {
+        const { data, count, error } = await supabase
+            .from('orders')
+            .select('id,created_at,origin,channel', { count: 'exact' })
+            .eq('tenant_id', tenantId)
+            .eq('status', ORDER_STATUS.PENDING)
+            .order('created_at', { ascending: true })
+            .limit(1);
+        if (error) throw error;
+        const first = (data as PendingOldest[] | null)?.[0];
+        return { count: count ?? 0, oldest: first ?? null };
+    },
+
+    /** Inicio: pedidos que cuentan como venta (D2) con `created_at` dentro de [fromISO, toISO]. Head-only. */
+    async countSalesOrders(tenantId: string, fromISO: string, toISO: string): Promise<number> {
+        const { count, error } = await supabase
+            .from('orders')
+            .select('id', { count: 'exact', head: true })
+            .eq('tenant_id', tenantId)
+            .in('status', [...ORDER_SALE_STATUSES])
+            .gte('created_at', fromISO)
+            .lte('created_at', toISO);
+        if (error) throw error;
+        return count ?? 0;
+    },
+
+    /** Inicio: ultimos `limit` pedidos (sin Draft; incluye Cancelled), mas reciente primero. */
+    async getRecentOrders(tenantId: string, limit = 5): Promise<RecentOrderRow[]> {
+        const { data, error } = await supabase
+            .from('orders')
+            .select('id,order_number,created_at,status,total_amount,customers(business_name)')
+            .eq('tenant_id', tenantId)
+            .neq('status', ORDER_STATUS.DRAFT)
+            .order('created_at', { ascending: false })
+            .limit(limit);
+        if (error) throw error;
+        type Raw = Omit<RecentOrderRow, 'customer_name'> & { customers: { business_name: string } | { business_name: string }[] | null };
+        return ((data ?? []) as unknown as Raw[]).map(({ customers, ...row }) => {
+            const customer = Array.isArray(customers) ? customers[0] : customers;
+            return { ...row, customer_name: customer?.business_name ?? null };
+        });
     },
 
     /** Conteos globales de los tabs de Pedidos (independientes de busqueda y filtros). */

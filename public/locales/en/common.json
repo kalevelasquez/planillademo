@@ -3159,5 +3159,106 @@
             "monitoreo": "System status",
             "design-system": "UI Kit (Dev)"
         }
+    },
+    "home": {
+        "greeting": {
+            "morning": "Good morning, {{name}}",
+            "afternoon": "Good afternoon, {{name}}",
+            "night": "Good evening, {{name}}",
+            "morningNoName": "Good morning",
+            "afternoonNoName": "Good afternoon",
+            "nightNoName": "Good evening"
+        },
+        "updated_one": "Updated at {{time}}",
+        "updated_other": "Updated at {{time}}",
+        "autoRefresh": "auto-refreshes",
+        "error": {
+            "title": "We couldn't load this section",
+            "stale": "We couldn't refresh; showing the latest data",
+            "retry": "Retry"
+        },
+        "attention": {
+            "title": "Needs attention",
+            "pending": {
+                "label": "To approve"
+            },
+            "approved": {
+                "label": "To prepare",
+                "subtitle": "Approved, waiting for the warehouse"
+            },
+            "lowStock": {
+                "label": "Low stock"
+            },
+            "pendingStoreAge_one": "Arrived from the store {{count}} day ago",
+            "pendingStoreAge_other": "Arrived from the store {{count}} days ago",
+            "pendingStoreToday": "Arrived from the store today",
+            "pendingAge_one": "Arrived {{count}} day ago",
+            "pendingAge_other": "Arrived {{count}} days ago",
+            "pendingToday": "Arrived today",
+            "pendingWhatsappAge_one": "Arrived via WhatsApp {{count}} day ago",
+            "pendingWhatsappAge_other": "Arrived via WhatsApp {{count}} days ago",
+            "pendingWhatsappToday": "Arrived via WhatsApp today",
+            "sourceError": "We couldn't load {{label}}",
+            "allClear": {
+                "title": "All caught up",
+                "description": "Nothing needs your attention right now."
+            }
+        },
+        "sales": {
+            "title": "Sales",
+            "today": "Today",
+            "ordersCount_one": "{{count}} order",
+            "ordersCount_other": "{{count}} orders",
+            "ordersPrevious": "{{n}} in the previous period",
+            "noSales": "No sales",
+            "period": {
+                "7": {
+                    "tab": "Week",
+                    "current": "This week",
+                    "previous": "Previous week",
+                    "orders": "Orders this week",
+                    "delta": "{{pct}} vs. previous week",
+                    "noPrevious": "No sales the previous week"
+                },
+                "30": {
+                    "tab": "Month",
+                    "current": "Last 30 days",
+                    "previous": "Previous 30 days",
+                    "orders": "Orders last 30 days",
+                    "delta": "{{pct}} vs. previous 30 days",
+                    "noPrevious": "No sales in the previous 30 days"
+                },
+                "90": {
+                    "tab": "90 days",
+                    "current": "Last 90 days",
+                    "previous": "Previous 90 days",
+                    "orders": "Orders last 90 days",
+                    "delta": "{{pct}} vs. previous 90 days",
+                    "noPrevious": "No sales in the previous 90 days"
+                }
+            },
+            "chart": {
+                "usd": "Values in USD",
+                "empty": "No sales in this period",
+                "today": "Today",
+                "aria": "Sales chart: current vs previous period"
+            }
+        },
+        "sellFirst": {
+            "title": "Sell first",
+            "boxes_one": "{{count}} box in stock",
+            "boxes_other": "{{count}} boxes in stock",
+            "viewAll": "View full inventory",
+            "empty": "No lots in the warehouse"
+        },
+        "recent": {
+            "title": "Latest orders",
+            "viewAll": "View all",
+            "empty": "No orders yet"
+        },
+        "empty": {
+            "title": "Welcome",
+            "description": "You don't have any Home sections available yet. Ask an administrator to review your permissions."
+        }
     }
 }

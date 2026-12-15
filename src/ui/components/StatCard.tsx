@@ -1,6 +1,7 @@
 import React from 'react';
 
 export type StatCardTone = 'neutral' | 'alert';
+export type StatCardHintTone = 'neutral' | 'negative' | 'positive';
 
 export interface StatCardProps {
     label: string;
@@ -9,6 +10,8 @@ export interface StatCardProps {
     /** Linea secundaria opcional (unidad, contexto). */
     hint?: string;
     tone?: StatCardTone;
+    /** Color solo de la linea `hint` (delta): neutral (default) | negative | positive. No toca el valor. */
+    hintTone?: StatCardHintTone;
     className?: string;
 }
 
@@ -18,8 +21,14 @@ const VALUE_TONE: Record<StatCardTone, string> = {
     alert: 'text-status-alert-fg',
 };
 
+const HINT_TONE: Record<StatCardHintTone, string> = {
+    neutral: 'text-text-secondary',
+    negative: 'text-status-alert-fg',
+    positive: 'text-success',
+};
+
 /** Tile de KPI. Sin i18n: todo el texto llega por props. */
-export const StatCard: React.FC<StatCardProps> = ({ label, value, hint, tone = 'neutral', className = '' }) => (
+export const StatCard: React.FC<StatCardProps> = ({ label, value, hint, tone = 'neutral', hintTone = 'neutral', className = '' }) => (
     <div
         role="group"
         aria-label={label}
@@ -27,6 +36,6 @@ export const StatCard: React.FC<StatCardProps> = ({ label, value, hint, tone = '
     >
         <span className="text-[11px] font-semibold uppercase tracking-widest text-text-tertiary">{label}</span>
         <span className={`font-display text-2xl font-bold leading-tight ${VALUE_TONE[tone]}`}>{value}</span>
-        {hint && <span data-testid="stat-hint" className="text-xs text-text-secondary">{hint}</span>}
+        {hint && <span data-testid="stat-hint" className={`text-xs ${HINT_TONE[hintTone]}`}>{hint}</span>}
     </div>
 );

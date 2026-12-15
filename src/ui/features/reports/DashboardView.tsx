@@ -1,273 +1,100 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import {
-    TrendingUp, ShoppingCart, DollarSign,
-    Clock, Package, Users, RefreshCw, Loader2,
-    ArrowUpRight, ArrowDownRight, Minus
-} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../store/authStore';
-import { reportService, type DashboardKPIs } from '../../../services/reportService';
+import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
-import { SalesTrendChart } from './components/SalesTrendChart';
+import { Skeleton } from '../../components/Skeleton';
+import { AttentionCards } from './home/AttentionCards';
+import { HomeEmpty } from './home/HomeEmpty';
+import { HomeGreeting } from './home/HomeGreeting';
+import { RecentOrders } from './home/RecentOrders';
+import { SalesPanel } from './home/SalesPanel';
+import { SellFirstList } from './home/SellFirstList';
+import { useAttention } from './home/useAttention';
+import { useHomeAccess } from './home/useHomeAccess';
+import { useHomeClock } from './home/useHomeClock';
+import { useRecentOrders } from './home/useRecentOrders';
+import { useSalesPanel, type SalesPeriod } from './home/useSalesPanel';
+import { useSellFirst } from './home/useSellFirst';
 
-// ── Componente de Tendencia (CA4) ──────────────────────────────────
-const TrendIndicator: React.FC<{ value: number; hasPrevious: boolean; currentVal?: number }> = ({ value, hasPrevious, currentVal = 0 }) => {
-    // Si no hay datos previos pero hoy SÍ hay ventas (1er día de uso), mostramos +100% como tendencia positiva
-    const isInitialDay = !hasPrevious && currentVal > 0;
-
-    if (!hasPrevious && !isInitialDay) {
-        return (
-            <div className="flex items-center gap-1 text-text-secondary bg-surface px-2 py-0.5 rounded-full text-[10px] font-bold opacity-60" title="Información insuficiente para comparar vs ayer">
-                <Minus size={10} />
-                <span>N/D</span>
-            </div>
-        );
-    }
-
-    const effectiveValue = isInitialDay ? 100 : value;
-    const isPositive = effectiveValue > 0;
-    const isNegative = effectiveValue < 0;
-    const absValue = Math.abs(effectiveValue).toFixed(1);
-
-    if (isPositive) {
-        return (
-            <div className="flex items-center gap-1 text-success bg-success/10 px-2 py-0.5 rounded-full text-[11px] font-bold shadow-sm shadow-success/5 border border-success/10">
-                <ArrowUpRight size={12} />
-                <span>{absValue}%</span>
-            </div>
-        );
-    }
-    if (isNegative) {
-        return (
-            <div className="flex items-center gap-1 text-error bg-error/10 px-2 py-0.5 rounded-full text-[11px] font-bold shadow-sm shadow-error/5 border border-error/10">
-                <ArrowDownRight size={12} />
-                <span>{absValue}%</span>
-            </div>
-        );
-    }
-    return (
-        <div className="flex items-center gap-1 text-text-secondary bg-surface px-2 py-0.5 rounded-full text-[11px] font-bold border border-border/50">
-            <Minus size={12} />
-            <span>0%</span>
-        </div>
-    );
+const normalizeRoles = (profile: { roles?: unknown; role?: unknown } | null): string[] => {
+    const raw = Array.isArray(profile?.roles) ? profile.roles : (profile?.role ? [profile.role] : []);
+    return Array.from(new Set(raw.map(r => String(r).toLowerCase().trim())));
 };
 
-// ── Card de KPI Individual ─────────────────────────────────────────
-const KPICard: React.FC<{
-    title: string;
-    value: string | number;
-    icon: React.ReactNode;
-    trend?: number;
-    hasPrevious?: boolean;
-    currentRawValue?: number;
-    color: 'primary' | 'success' | 'warning' | 'info';
-    isLoading?: boolean;
-}> = ({ title, value, icon, trend, hasPrevious, currentRawValue, color, isLoading }) => {
-    const colorClasses = {
-        primary: 'text-primary bg-primary/10',
-        success: 'text-success bg-success/10',
-        warning: 'text-warning bg-warning/10',
-        info: 'text-info bg-info/10',
-    };
+const latest = (dates: Array<Date | null>): Date | null =>
+    dates.reduce<Date | null>((acc, d) => (d && (!acc || d > acc) ? d : acc), null);
 
-    return (
-        <div className="bg-white p-md rounded-xl border border-border shadow-sm flex flex-col gap-sm relative overflow-hidden group hover:shadow-md transition-all duration-300">
-            <div className="flex justify-between items-start relative z-10">
-                <div className={`p-sm rounded-lg ${colorClasses[color]} transition-transform group-hover:scale-110 duration-300 shadow-inner`}>
-                    {React.cloneElement(icon as React.ReactElement<any>, { size: 20 })}
-                </div>
-                {trend !== undefined && !isLoading && (
-                    <TrendIndicator
-                        value={trend}
-                        hasPrevious={!!hasPrevious}
-                        currentVal={currentRawValue}
-                    />
-                )}
-            </div>
-
-            <div className="flex flex-col gap-0.5 relative z-10">
-                <span className="text-[10px] text-text-secondary font-bold uppercase tracking-wider opacity-70">{title}</span>
-                {isLoading ? (
-                    <div className="h-8 w-24 bg-surface animate-pulse rounded-md" />
-                ) : (
-                    <h2 className="text-2xl font-display font-bold text-heading">{value}</h2>
-                )}
-            </div>
-
-            {/* Subtle background decoration */}
-            <div className={`absolute -right-3 -bottom-3 opacity-[0.03] ${colorClasses[color].split(' ')[0]} group-hover:scale-125 transition-transform duration-500 pointer-events-none`}>
-                {React.cloneElement(icon as any, { size: 80 })}
-            </div>
-        </div>
-    );
-};
-
+/**
+ * Inicio. Contenedor delgado: acceso por permisos, un reloj de polling y el periodo de Ventas. Cada bloque carga
+ * y falla por su cuenta (ver `home/`). "Actualizado a la ..." = ultimo refresh EXITOSO entre los bloques.
+ *
+ * Layout (PDF p. 2): fila "Requiere atencion" a todo el ancho; debajo una grilla de 3 columnas en desktop (Ventas
+ * 2/3 + Vender primero 1/3, y Ultimos pedidos a todo el ancho). En movil es UNA columna en el orden del DOM:
+ * atencion, Ventas, Vender primero, Ultimos pedidos. El hueco de "Ventas por vendedor" es de R6b y NO se renderiza;
+ * cuando llegue, Ultimos pedidos pasara a `lg:col-span-2` y ese bloque ocupara la columna restante.
+ *
+ * NOTA R6b: `get_sales_trend` usa `CURRENT_DATE` en UTC, asi que entre las 18:00 y las 24:00 hora SV su "hoy" ya es el
+ * dia siguiente y el grafico/serie se desfasa un dia respecto a los conteos (que usan limites de dia SV). Limitacion
+ * conocida hasta que R6b corrija la RPC; NO se compensa en el cliente.
+ */
 export const DashboardView: React.FC = () => {
+    const { t } = useTranslation();
     const { profile } = useAuthStore();
-    const [stats, setStats] = useState<DashboardKPIs | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+    const tenantId = profile?.tenant_id ?? '';
+    const userId = profile?.id ?? '';
+    const rolesKey = normalizeRoles(profile).join('|');
+    const roles = useMemo(() => (rolesKey ? rolesKey.split('|') : []), [rolesKey]);
 
-    const loadData = useCallback(async () => {
-        if (!profile?.tenant_id || !profile?.id) return;
-        setIsLoading(true);
-        try {
-            const roles = Array.from(new Set([
-                ...(Array.isArray(profile?.roles) ? profile.roles : (profile?.role ? [profile.role] : []))
-            ].map(r => String(r).toLowerCase().trim())));
+    const { access, isReady, error: accessError, retry: retryAccess } = useHomeAccess({ tenantId, roles });
+    const { tick, updatedAt: now } = useHomeClock();
+    const [days, setDays] = useState<SalesPeriod>(7);
 
-            const data = await reportService.getDashboardStats(
-                profile.tenant_id,
-                profile.id,
-                roles
-            );
-            setStats(data);
-            setLastUpdated(new Date());
-        } catch (error) {
-            console.error('Error loading dashboard stats:', error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [profile]);
+    const attention = useAttention({ tenantId, access, now, tick });
+    const sales = useSalesPanel({ tenantId, userId, roles, days, now, enabled: access.orders, tick });
+    const sellFirst = useSellFirst({ enabled: access.inventory, tick });
+    const recent = useRecentOrders({ tenantId, enabled: access.orders, tick });
 
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
-
-    const formatCurrency = (val: number) =>
-        `$${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const showAttention = access.approveOrders || access.dispatch || access.inventory;
+    const showGrid = access.orders || access.inventory;
+    const lastRefresh = latest([
+        showAttention ? attention.updatedAt : null,
+        access.orders ? sales.updatedAt : null,
+        access.inventory ? sellFirst.updatedAt : null,
+        access.orders ? recent.updatedAt : null,
+    ]);
 
     return (
-        <div className="flex flex-col gap-lg p-md md:p-lg animate-in fade-in duration-500">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-md border-b border-border pb-lg">
-                <div className="flex items-center gap-md">
-                    <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary shadow-sm border border-primary/20">
-                        <TrendingUp size={28} />
-                    </div>
-                    <div>
-                        <h1 className="text-h2 md:text-h1 text-heading">Panel de Rendimiento</h1>
-                        <p className="text-caption text-text-secondary flex items-center gap-1.5 mt-1">
-                            <Clock size={12} />
-                            Actualizado: {lastUpdated.toLocaleTimeString()}
-                        </p>
-                    </div>
+        <div className="flex flex-col gap-6 p-md md:p-lg animate-in fade-in duration-500">
+            <HomeGreeting now={now} updatedAt={lastRefresh} fullName={profile?.full_name} />
+            {!isReady ? (
+                <div data-testid="home-access-skeleton" className="flex flex-col gap-6">
+                    <Skeleton className="h-28 w-full" />
+                    <Skeleton className="h-96 w-full" />
                 </div>
-                <Button
-                    variant="outline-secondary"
-                    onClick={loadData}
-                    disabled={isLoading}
-                    className="flex items-center gap-2 h-11"
-                >
-                    <RefreshCw size={18} className={isLoading ? 'animate-spin' : ''} />
-                    Refrescar
-                </Button>
-            </div>
-
-            {/* KPIs Grid (CA1, CA4) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-md">
-                <KPICard
-                    title="Ventas del Día"
-                    value={formatCurrency(stats?.today.total_sales || 0)}
-                    icon={<DollarSign size={24} />}
-                    trend={stats?.comparison.sales_trend}
-                    hasPrevious={(stats?.comparison.previous_sales || 0) > 0}
-                    currentRawValue={stats?.today.total_sales}
-                    color="success"
-                    isLoading={isLoading}
+            ) : accessError ? (
+                <Banner
+                    variant="error"
+                    title={t('home.error.title')}
+                    action={<Button variant="outline-secondary" size="sm" onClick={retryAccess}>{t('home.error.retry')}</Button>}
                 />
-                <KPICard
-                    title="Pedidos del Día"
-                    value={stats?.today.orders_count || 0}
-                    icon={<ShoppingCart size={24} />}
-                    trend={stats?.comparison.orders_trend}
-                    hasPrevious={(stats?.comparison.previous_orders || 0) > 0}
-                    currentRawValue={stats?.today.orders_count}
-                    color="primary"
-                    isLoading={isLoading}
-                />
-                <KPICard
-                    title="Pedidos Pendientes"
-                    value={stats?.today.pending_orders || 0}
-                    icon={<Clock size={24} />}
-                    color="warning"
-                    isLoading={isLoading}
-                />
-            </div>
-
-            {/* Gráfico de Tendencia Comercial (US-REP-02) */}
-            <div className="w-full min-h-[440px]">
-                <SalesTrendChart />
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-lg mt-md">
-                {/* Top 5 Productos (CA1) */}
-                <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden flex flex-col">
-                    <div className="p-lg border-b border-border bg-surface/50 flex justify-between items-center">
-                        <h3 className="text-h3 text-heading flex items-center gap-2">
-                            <Package size={20} className="text-primary" />
-                            Top 5 Productos (Hoy)
-                        </h3>
-                    </div>
-                    <div className="p-0">
-                        {isLoading ? (
-                            <div className="p-xl flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
-                        ) : stats?.top_products.length === 0 ? (
-                            <div className="p-xl text-center text-text-secondary italic">No hay ventas registradas hoy.</div>
-                        ) : (
-                            <div className="divide-y divide-border">
-                                {stats?.top_products.map((prod, i) => (
-                                    <div key={i} className="flex items-center justify-between p-md hover:bg-surface/30 transition-colors">
-                                        <div className="flex items-center gap-md">
-                                            <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-caption">
-                                                {i + 1}
-                                            </div>
-                                            <div className="flex flex-col">
-                                                <span className="text-body font-bold text-heading">{prod.name}</span>
-                                                <span className="text-caption text-text-secondary">{prod.quantity} unidades vendidas</span>
-                                            </div>
-                                        </div>
-                                        <span className="font-display font-bold text-primary">{formatCurrency(prod.total)}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Top 5 Clientes (CA1) */}
-                <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden flex flex-col">
-                    <div className="p-lg border-b border-border bg-surface/50 flex justify-between items-center">
-                        <h3 className="text-h3 text-heading flex items-center gap-2">
-                            <Users size={20} className="text-success" />
-                            Top 5 Clientes (Hoy)
-                        </h3>
-                    </div>
-                    <div className="p-0">
-                        {isLoading ? (
-                            <div className="p-xl flex justify-center"><Loader2 className="animate-spin text-primary" /></div>
-                        ) : stats?.top_customers.length === 0 ? (
-                            <div className="p-xl text-center text-text-secondary italic">No hay actividad de clientes hoy.</div>
-                        ) : (
-                            <div className="divide-y divide-border">
-                                {stats?.top_customers.map((cust, i) => (
-                                    <div key={i} className="flex items-center justify-between p-md hover:bg-surface/30 transition-colors">
-                                        <div className="flex items-center gap-md">
-                                            <div className="w-8 h-8 rounded-full bg-success/10 text-success flex items-center justify-center font-bold text-caption">
-                                                {i + 1}
-                                            </div>
-                                            <div className="flex flex-col">
-                                                <span className="text-body font-bold text-heading">{cust.name}</span>
-                                                <span className="text-caption text-text-secondary">{cust.orders_count} pedidos</span>
-                                            </div>
-                                        </div>
-                                        <span className="font-display font-bold text-success">{formatCurrency(cust.total)}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
+            ) : (
+                <>
+                    {showAttention && <AttentionCards state={attention} />}
+                    {showGrid && (
+                        <div data-testid="home-grid" className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                            {access.orders && (
+                                <SalesPanel days={days} onDaysChange={setDays} state={sales} className={access.inventory ? 'lg:col-span-2' : 'lg:col-span-3'} />
+                            )}
+                            {access.inventory && (
+                                <SellFirstList state={sellFirst} now={now} className={access.orders ? 'lg:col-span-1' : 'lg:col-span-3'} />
+                            )}
+                            {access.orders && <RecentOrders state={recent} className="lg:col-span-3" />}
+                        </div>
+                    )}
+                    {!showAttention && !showGrid && <HomeEmpty />}
+                </>
+            )}
         </div>
     );
 };

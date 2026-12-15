@@ -18,6 +18,9 @@ export const ORDER_STATUS = {
     CANCELLED: 'Cancelled',
 } as const;
 
+/** D2: estados que cuentan como venta (Aprobado | En preparacion | Entregado). */
+export const ORDER_SALE_STATUSES = [ORDER_STATUS.APPROVED, ORDER_STATUS.IN_PREPARATION, ORDER_STATUS.DELIVERED] as const;
+
 export type OrderStatusValue = typeof ORDER_STATUS[keyof typeof ORDER_STATUS];
 
 // Fuente de verdad visual de estados: etiqueta aqui, color derivado de orderStatusTone (D11).

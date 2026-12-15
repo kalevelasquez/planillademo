@@ -3165,5 +3165,106 @@
             "monitoreo": "Estado del sistema",
             "design-system": "UI Kit (Dev)"
         }
+    },
+    "home": {
+        "greeting": {
+            "morning": "Buenos días, {{name}}",
+            "afternoon": "Buenas tardes, {{name}}",
+            "night": "Buenas noches, {{name}}",
+            "morningNoName": "Buenos días",
+            "afternoonNoName": "Buenas tardes",
+            "nightNoName": "Buenas noches"
+        },
+        "updated_one": "Actualizado a la {{time}}",
+        "updated_other": "Actualizado a las {{time}}",
+        "autoRefresh": "se actualiza solo",
+        "error": {
+            "title": "No pudimos cargar esta sección",
+            "stale": "No pudimos actualizar; mostrando los últimos datos",
+            "retry": "Reintentar"
+        },
+        "attention": {
+            "title": "Requiere atención",
+            "pending": {
+                "label": "Por aprobar"
+            },
+            "approved": {
+                "label": "Por preparar",
+                "subtitle": "Aprobados, esperando bodega"
+            },
+            "lowStock": {
+                "label": "Stock bajo"
+            },
+            "pendingStoreAge_one": "Llegó de la tienda hace {{count}} día",
+            "pendingStoreAge_other": "Llegó de la tienda hace {{count}} días",
+            "pendingStoreToday": "Llegó de la tienda hoy",
+            "pendingAge_one": "Llegó hace {{count}} día",
+            "pendingAge_other": "Llegó hace {{count}} días",
+            "pendingToday": "Llegó hoy",
+            "pendingWhatsappAge_one": "Llegó por WhatsApp hace {{count}} día",
+            "pendingWhatsappAge_other": "Llegó por WhatsApp hace {{count}} días",
+            "pendingWhatsappToday": "Llegó por WhatsApp hoy",
+            "sourceError": "No pudimos cargar {{label}}",
+            "allClear": {
+                "title": "Todo al día",
+                "description": "Nada requiere tu atención por ahora."
+            }
+        },
+        "sales": {
+            "title": "Ventas",
+            "today": "Hoy",
+            "ordersCount_one": "{{count}} pedido",
+            "ordersCount_other": "{{count}} pedidos",
+            "ordersPrevious": "{{n}} el periodo anterior",
+            "noSales": "Sin ventas",
+            "period": {
+                "7": {
+                    "tab": "Semana",
+                    "current": "Esta semana",
+                    "previous": "Semana anterior",
+                    "orders": "Pedidos esta semana",
+                    "delta": "{{pct}} vs. semana anterior",
+                    "noPrevious": "Sin ventas la semana anterior"
+                },
+                "30": {
+                    "tab": "Mes",
+                    "current": "Últimos 30 días",
+                    "previous": "30 días anteriores",
+                    "orders": "Pedidos últimos 30 días",
+                    "delta": "{{pct}} vs. 30 días anteriores",
+                    "noPrevious": "Sin ventas en los 30 días anteriores"
+                },
+                "90": {
+                    "tab": "90 días",
+                    "current": "Últimos 90 días",
+                    "previous": "90 días anteriores",
+                    "orders": "Pedidos últimos 90 días",
+                    "delta": "{{pct}} vs. 90 días anteriores",
+                    "noPrevious": "Sin ventas en los 90 días anteriores"
+                }
+            },
+            "chart": {
+                "usd": "Valores en USD",
+                "empty": "Sin ventas en este periodo",
+                "today": "Hoy",
+                "aria": "Gráfico de ventas: periodo actual vs anterior"
+            }
+        },
+        "sellFirst": {
+            "title": "Vender primero",
+            "boxes_one": "{{count}} caja en stock",
+            "boxes_other": "{{count}} cajas en stock",
+            "viewAll": "Ver inventario completo",
+            "empty": "Sin lotes en bodega"
+        },
+        "recent": {
+            "title": "Últimos pedidos",
+            "viewAll": "Ver todos",
+            "empty": "Aún no hay pedidos"
+        },
+        "empty": {
+            "title": "Te damos la bienvenida",
+            "description": "Todavía no tienes secciones disponibles en Inicio. Pide a un administrador que revise tus permisos."
+        }
     }
 }
