@@ -151,3 +151,14 @@ Exit code 1 solely due to the accepted failure; zero regressions.
 PASS WITH WARNINGS
 
 All 32 non-manual tasks complete; 2113/2114 tests pass (only the accepted excelUtils 'Manzana' failure), tsc clean, no migrations, all key invariants verified; one scenario (single expansion) lacks a dedicated test and manual QA 5.8 remains for the user.
+
+---
+
+### Post-verify
+
+Both WARNINGS closed with tests only (no production code changes; no bug found).
+
+1. **Single expansion: RESOLVED.** `src/ui/features/orders/OrderListView.web.test.tsx > OrderListView - expansion solo donde hay datos > Por aprobar: expandir la fila B colapsa la fila A (una sola expandida)`. Two Pending rows; expands A, then B (queries scoped to the desktop `table`); asserts A's items disappear, B's appear, A `aria-expanded=false` and exactly one expanded button. Proven able to fail: flipping the "A collapsed" expectation made it fail.
+2. **Count refresh: RESOLVED.** `src/ui/features/orders/list/OrderListView.porAprobar.test.tsx > OrderListView - Por aprobar: aprobar (migrado de WebOrdersInbox) > tras aprobar, los conteos de los tabs se renderizan actualizados (Por aprobar baja, Aprobado sube)`. `countTabCounts` returns Por aprobar 7 / Aprobado 3 first, then 6 / 4; after approve+Confirmar the tab pills render 6 and 4 (and no longer 7 / 3). Proven able to fail: making the refreshed mock return aprobado 3 made it fail.
+
+Result: `npx vitest run src/ui/features/orders` 23 files, 278 tests passed; `npx tsc --noEmit -p tsconfig.app.json` exit 0.
