@@ -8,9 +8,14 @@ export const fmtDate = (iso: string) => {
     return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-SV', { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
-/** Solo pedidos web en Pending, y solo con permiso de aprobar (decision de producto R2a). */
+const ASSIGNABLE_STATUSES: readonly string[] = [ORDER_STATUS.PENDING, ORDER_STATUS.APPROVED, ORDER_STATUS.IN_PREPARATION];
+
+/** Pedidos a los que se les puede asignar vendedor (R2b): Pending (web o legacy), Approved, In Preparation. */
+export const isAssignableOrder = (order: OrderDTO): boolean => ASSIGNABLE_STATUSES.includes(order.status);
+
+/** Seleccionable solo con permiso de aprobar y en estado asignable (R2b; antes solo web Pending). */
 export const isSelectableOrder = (order: OrderDTO, canApprove: boolean): boolean =>
-    canApprove && order.status === ORDER_STATUS.PENDING && order.origin === 'web';
+    canApprove && isAssignableOrder(order);
 
 export const getDeliveryAddress = (order: OrderDTO): string => {
     const c = order.customers;

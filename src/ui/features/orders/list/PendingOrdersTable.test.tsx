@@ -55,10 +55,10 @@ describe('PendingOrdersTable', () => {
         expect(screen.getByText('Faltan 2 productos')).toBeInTheDocument();
     });
 
-    it('selection checkboxes only on web Pending rows and only with canApprove', () => {
+    it('selection checkboxes on every Pending row (web and legacy) and only with canApprove', () => {
         const { unmount } = setup();
         expect(within(rowOf('PED-W1')).getByRole('checkbox')).toBeInTheDocument();
-        expect(within(rowOf('PED-L1')).queryByRole('checkbox')).not.toBeInTheDocument();
+        expect(within(rowOf('PED-L1')).getByRole('checkbox')).toBeInTheDocument();
         unmount();
         setup({ canApprove: false });
         expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
@@ -100,7 +100,7 @@ describe('PendingOrdersTable', () => {
         const { onAction } = setup();
         fireEvent.click(within(rowOf('PED-W1')).getByRole('button', { name: 'Acciones del pedido' }));
         const items = screen.getAllByRole('menuitem').map(i => i.textContent);
-        expect(items).toEqual(['Aprobar', 'Ver detalle', 'Escribir por WhatsApp', 'Rechazar']);
+        expect(items).toEqual(['Aprobar', 'Asignar vendedor', 'Ver detalle', 'Escribir por WhatsApp', 'Rechazar']);
         fireEvent.click(screen.getByRole('menuitem', { name: 'Ver detalle' }));
         expect(onAction).toHaveBeenCalledWith('viewDetail', web);
     });

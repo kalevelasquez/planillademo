@@ -1989,6 +1989,20 @@
                 "selectRow": "Select order {{number}}",
                 "reason": "Reason"
             },
+            "assign": {
+                "title": "Assign seller",
+                "target_one": "Order {{number}}",
+                "target_other": "{{count}} orders selected",
+                "seller": "Seller",
+                "placeholder": "Select seller...",
+                "noSellers": "There are no sellers available to assign.",
+                "confirm": "Assign",
+                "assigning": "Assigning...",
+                "cancel": "Cancel",
+                "close": "Close",
+                "summary": "{{succeeded}} assigned, {{failed}} failed",
+                "invalidStatus": "This order status does not allow assigning a seller (only To approve, Approved or In preparation)."
+            },
             "footer": {
                 "prev": "Previous",
                 "next": "Next",
@@ -2026,6 +2040,7 @@
                 "sendWhatsApp": "Send via WhatsApp",
                 "viewPdf": "View PDF",
                 "viewDispatch": "View in Dispatch",
+                "assignSeller": "Assign seller",
                 "cancel": "Cancel",
                 "menu": "Order actions"
             },
@@ -2070,6 +2085,7 @@
                 "invalid_status": "The order was already approved or rejected.",
                 "invalid_reason": "Enter a valid reason (max 500 characters).",
                 "not_found": "The order does not exist or belongs to another company.",
+                "invalid_seller": "The selected seller is not valid (inactive or without a sales role).",
                 "locked": "A pending web order cannot be modified: it can only be approved or rejected.",
                 "generic": "An unexpected error occurred. Please try again."
             }

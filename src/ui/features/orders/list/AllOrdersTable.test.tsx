@@ -36,10 +36,17 @@ describe('AllOrdersTable', () => {
         expect(within(rowOf('PED-W1')).getByText(i18n.t('status.pending'))).toBeInTheDocument();
     });
 
-    it('only web Pending rows are selectable', () => {
+    it('assignable rows (Pending web, Approved) are selectable with canApprove', () => {
         setup();
         expect(within(rowOf('PED-W1')).getByRole('checkbox')).toBeInTheDocument();
-        expect(within(rowOf('PED-A1')).queryByRole('checkbox')).not.toBeInTheDocument();
+        expect(within(rowOf('PED-A1')).getByRole('checkbox')).toBeInTheDocument();
+    });
+
+    it('non-assignable rows (Delivered) and any row without canApprove have no checkbox', () => {
+        const delivered = makeOrder({ id: 'd1', order_number: 'PED-D1', status: 'Delivered', origin: 'interno', channel: null });
+        setup({ orders: [approved, delivered] });
+        expect(within(rowOf('PED-A1')).getByRole('checkbox')).toBeInTheDocument();
+        expect(within(rowOf('PED-D1')).queryByRole('checkbox')).not.toBeInTheDocument();
     });
 
     it('row menu for Approved starts with the next step and dispatches onAction', () => {

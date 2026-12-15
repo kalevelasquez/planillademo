@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { Button } from '../../../components/Button';
 import type { BulkApproveFailure, BulkApproveResult } from './bulkApprove';
+import { OrderFailureList } from './OrderFailureList';
 
 export interface BulkApproveResultModalProps {
     result: BulkApproveResult | null;
@@ -12,12 +13,12 @@ export interface BulkApproveResultModalProps {
 
 const FailureReason: React.FC<{ failure: BulkApproveFailure }> = ({ failure }) => {
     const { t } = useTranslation();
-    if (failure.notApprovable) return <span>{t('orders.list.bulk.notApprovable')}</span>;
+    if (failure.notApprovable) return <>{t('orders.list.bulk.notApprovable')}</>;
     return (
-        <span>
+        <>
             {t(failure.error.i18nKey as ParseKeys)}
             {failure.error.serverMessage && <span className="block text-xs text-text-secondary">{failure.error.serverMessage}</span>}
-        </span>
+        </>
     );
 };
 
@@ -39,17 +40,7 @@ export const BulkApproveResultModal: React.FC<BulkApproveResultModalProps> = ({ 
                     {t('orders.list.bulk.summary', { approved: result.approved.length, failed: result.failed.length })}
                 </p>
                 {result.aborted && <p className="text-sm text-text-secondary">{t('orders.list.bulk.aborted')}</p>}
-                {result.failed.length > 0 && (
-                    <ul className="flex flex-col gap-2">
-                        {result.failed.map(f => (
-                            <li key={f.ref.id} className="rounded-md border border-error/20 bg-error/10 p-2.5 text-sm text-heading">
-                                <span className="font-semibold">{f.ref.orderNumber}</span>
-                                <span className="mx-1 text-text-secondary">—</span>
-                                <FailureReason failure={f} />
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <OrderFailureList items={result.failed.map(f => ({ id: f.ref.id, orderNumber: f.ref.orderNumber, reason: <FailureReason failure={f} /> }))} />
                 <div className="flex justify-end">
                     <Button variant="primary" onClick={onClose}>{t('orders.list.bulk.close')}</Button>
                 </div>

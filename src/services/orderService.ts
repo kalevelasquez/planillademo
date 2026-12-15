@@ -132,7 +132,7 @@ export interface OrderFilters {
 
 export type WebOrderErrorKind =
     | 'forbidden' | 'invalid_status' | 'insufficient_stock'
-    | 'invalid_reason' | 'not_found' | 'locked' | 'generic';
+    | 'invalid_reason' | 'not_found' | 'locked' | 'invalid_seller' | 'generic';
 
 const WEB_ORDER_ERRORS: Record<string, { kind: WebOrderErrorKind; i18nKey: string }> = {
     '42501': { kind: 'forbidden', i18nKey: 'orders.web.errors.forbidden' },
@@ -141,6 +141,7 @@ const WEB_ORDER_ERRORS: Record<string, { kind: WebOrderErrorKind; i18nKey: strin
     WA003: { kind: 'invalid_reason', i18nKey: 'orders.web.errors.invalid_reason' },
     WA004: { kind: 'not_found', i18nKey: 'orders.web.errors.not_found' },
     WA005: { kind: 'locked', i18nKey: 'orders.web.errors.locked' },
+    WA006: { kind: 'invalid_seller', i18nKey: 'orders.web.errors.invalid_seller' },
 };
 
 /** Error tipado de la aprobacion/rechazo/listado de pedidos web: `i18nKey` es lo que se muestra. */
@@ -168,6 +169,14 @@ export const toWebOrderError = (error: { code?: string | null; message?: string 
         mapped.kind === 'insufficient_stock' ? (error.message ?? undefined) : undefined
     );
 };
+
+/** Resultado por pedido de `assign_order_seller` (R2b). `code`: WA001/WA004/... si fallo. */
+export interface AssignResultItem {
+    id: string;
+    ok: boolean;
+    code: string | null;
+    orderNumber: string | null;
+}
 
 const BLANK_REASON = /^[\s\u00a0]*$/;
 
@@ -819,5 +828,16 @@ export const orderService = {
         }
         const { error } = await supabase.rpc('reject_web_order', { p_order_id: orderId, p_reason: reason.trim() });
         if (error) throw toWebOrderError(error);
+    },
+
+    /** R2b: asigna un vendedor a varios pedidos (1..100) en una sola llamada; resultado por pedido. */
+    async assignSeller(orderIds: string[], sellerId: string): Promise<AssignResultItem[]> {
+        const { data, error } = await supabase.rpc('assign_order_seller', {
+            p_order_ids: orderIds,
+            p_seller_id: sellerId,
+        });
+        if (error) throw toWebOrderError(error);
+        const rows = (data ?? []) as Array<{ id: string; ok: boolean; code?: string | null; order_number?: string | null }>;
+        return rows.map(r => ({ id: r.id, ok: r.ok, code: r.code ?? null, orderNumber: r.order_number ?? null }));
     },
 };

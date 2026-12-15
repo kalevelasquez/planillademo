@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
     getOrders: vi.fn(),
     countTabCounts: vi.fn(),
     approve: vi.fn(),
+    assign: vi.fn(),
     getUsers: vi.fn(),
     navRefresh: vi.fn(),
     toast: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('../../../services/orderService', async (importOriginal) => ({
         getAllOrders: vi.fn(),
         countTabCounts: mocks.countTabCounts,
         approveWebOrder: mocks.approve,
+        assignSeller: mocks.assign,
         rejectWebOrder: vi.fn(),
     },
 }));
@@ -37,7 +39,7 @@ vi.mock('../../../hooks/useCanApproveOrders', () => ({ useOrderApproval: () => m
 
 import { OrderListView } from './OrderListView';
 import { WebOrderError } from '../../../services/orderService';
-import { makeOrder } from './list/orderListFixtures';
+import { makeOrder, makeItem } from './list/orderListFixtures';
 
 const COUNTS = { 'por-aprobar': 2, borrador: 0, aprobado: 1, 'en-preparacion': 1, entregado: 0, cancelado: 0, todos: 4 };
 
@@ -125,11 +127,11 @@ describe('OrderListView - Por aprobar: canal y acciones', () => {
         expect(within(legacyRow).queryByText('Web')).not.toBeInTheDocument();
     });
 
-    it('web Pending: Aprobar, Ver detalle, Escribir por WhatsApp y Rechazar al final; sin Duplicar/Eliminar/Cancelar', async () => {
+    it('web Pending: Aprobar, Asignar vendedor, Ver detalle, Escribir por WhatsApp y Rechazar al final; sin Duplicar/Eliminar/Cancelar', async () => {
         await renderView([makeOrder()]);
         const menu = await openMenu();
         const labels = within(menu).getAllByRole('menuitem').map(i => i.textContent);
-        expect(labels).toEqual(['Aprobar', 'Ver detalle', 'Escribir por WhatsApp', 'Rechazar']);
+        expect(labels).toEqual(['Aprobar', 'Asignar vendedor', 'Ver detalle', 'Escribir por WhatsApp', 'Rechazar']);
         for (const bad of ['Duplicar', 'Eliminar', 'Cancelar']) {
             expect(within(menu).queryByRole('menuitem', { name: bad })).not.toBeInTheDocument();
         }
@@ -154,6 +156,24 @@ describe('OrderListView - expansion solo donde hay datos', () => {
         await renderView([makeOrder()]);
         await userEvent.click(screen.getAllByRole('button', { name: 'Ver productos del pedido PED-001' })[0]);
         expect((await screen.findAllByText('Mango p1')).length).toBeGreaterThan(0);
+    });
+
+    it('Por aprobar: expandir la fila B colapsa la fila A (una sola expandida)', async () => {
+        const rowA = makeOrder({ id: 'oA', order_number: 'PED-A', order_items: [makeItem('iA', 'pA', 2, 10, { name: 'Producto Alfa' })] });
+        const rowB = makeOrder({ id: 'oB', order_number: 'PED-B', order_items: [makeItem('iB', 'pB', 2, 10, { name: 'Producto Beta' })] });
+        await renderView([rowA, rowB], '/pedidos', 'PED-A');
+        // tabla desktop y tarjetas movil conviven en el DOM: se acota a la tabla
+        const table = within(screen.getByRole('table'));
+
+        await userEvent.click(table.getByRole('button', { name: 'Ver productos del pedido PED-A' }));
+        expect(await table.findByText('Producto Alfa')).toBeInTheDocument();
+        expect(table.queryByText('Producto Beta')).not.toBeInTheDocument();
+
+        await userEvent.click(table.getByRole('button', { name: 'Ver productos del pedido PED-B' }));
+        expect(await table.findByText('Producto Beta')).toBeInTheDocument();
+        expect(table.queryByText('Producto Alfa')).not.toBeInTheDocument();
+        expect(table.getByRole('button', { name: 'Ver productos del pedido PED-A' })).toHaveAttribute('aria-expanded', 'false');
+        expect(table.getAllByRole('button', { expanded: true })).toHaveLength(1);
     });
 
     it('Todos: no hay control de expandir (los items no se cargan)', async () => {
@@ -217,6 +237,92 @@ describe('OrderListView - aprobacion masiva', () => {
         expect(mocks.approve).toHaveBeenNthCalledWith(2, 'o2');
         await waitFor(() => expect(mocks.getOrders.mock.calls.length).toBeGreaterThan(listCalls));
         expect(mocks.navRefresh).toHaveBeenCalled();
+    });
+
+    it('R2b: seleccion mixta (web Pending + Approved) solo aprueba el web Pending', async () => {
+        mocks.approve.mockResolvedValue('PED-001');
+        const approvedOrder = makeOrder({ id: 'a1', order_number: 'PED-APR', status: 'Approved' });
+        await renderView([...TWO, approvedOrder], '/pedidos?tab=todos');
+        await userEvent.click(screen.getAllByRole('checkbox', { name: 'Seleccionar pedido PED-001' })[0]);
+        await userEvent.click(screen.getAllByRole('checkbox', { name: 'Seleccionar pedido PED-APR' })[0]);
+        expect(await screen.findByTestId('bulk-action-bar')).toHaveTextContent('2 pedidos seleccionados');
+        await userEvent.click(screen.getByRole('button', { name: 'Aprobar seleccionados' }));
+        await screen.findByRole('dialog');
+        expect(mocks.approve).toHaveBeenCalledTimes(1);
+        expect(mocks.approve).toHaveBeenCalledWith('o1');
+    });
+
+    it('R2b: con solo pedidos Approved seleccionados la barra aparece y Aprobar seleccionados queda deshabilitado', async () => {
+        const approvedOrder = makeOrder({ id: 'a1', order_number: 'PED-APR', status: 'Approved' });
+        await renderView([approvedOrder], '/pedidos?tab=aprobado', 'PED-APR');
+        await userEvent.click(screen.getAllByRole('checkbox', { name: 'Seleccionar pedido PED-APR' })[0]);
+        expect(await screen.findByTestId('bulk-action-bar')).toHaveTextContent('1 pedido seleccionado');
+        const approveBtn = screen.getByRole('button', { name: 'Aprobar seleccionados' });
+        expect(approveBtn).toBeDisabled();
+        await userEvent.click(approveBtn);
+        expect(mocks.approve).not.toHaveBeenCalled();
+    });
+});
+
+describe('OrderListView - asignar vendedor (R2b)', () => {
+    const TWO = [
+        makeOrder({ id: 'o1', order_number: 'PED-001', created_at: '2026-01-01T09:00:00Z' }),
+        makeOrder({ id: 'o2', order_number: 'PED-002', created_at: '2026-01-01T10:00:00Z' }),
+    ];
+    const USERS = [
+        { id: 's1', full_name: 'Ana Vendedora', is_active: true, role: ['vendedor'] },
+        { id: 'd1', full_name: 'Diego Despachador', is_active: true, role: ['despachador'] },
+    ];
+    const item = (id: string, ok: boolean, code: string | null = null) => ({ id, ok, code, orderNumber: id === 'o1' ? 'PED-001' : 'PED-002' });
+
+    beforeEach(() => { mocks.getUsers.mockResolvedValue({ data: USERS }); });
+
+    const pickSeller = async (dialog: HTMLElement) => {
+        await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Ana Vendedora' })).toBeInTheDocument());
+        await userEvent.selectOptions(within(dialog).getByLabelText('Vendedor'), 's1');
+    };
+
+    it('la accion de fila abre el modal para ese pedido y asigna solo vendedores asignables', async () => {
+        mocks.assign.mockResolvedValue([item('o1', true)]);
+        await renderView(TWO);
+        await openMenu(0);
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Asignar vendedor' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog).toHaveTextContent('Pedido PED-001');
+        await pickSeller(dialog);
+        expect(within(dialog).queryByRole('option', { name: 'Diego Despachador' })).not.toBeInTheDocument();
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Asignar' }));
+        await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith(['o1'], 's1'));
+    });
+
+    it('barra masiva: "Asignar vendedor" aplica a toda la seleccion; resultado parcial, refresca lista/conteos/badges y limpia seleccion', async () => {
+        mocks.assign.mockResolvedValue([item('o1', true), item('o2', false, 'WA001')]);
+        await renderView(TWO);
+        await userEvent.click(screen.getAllByRole('checkbox', { name: 'Seleccionar todos los pedidos' })[0]);
+        const bar = await screen.findByTestId('bulk-action-bar');
+        expect(bar).toHaveTextContent('2 pedidos seleccionados');
+        const listCalls = mocks.getOrders.mock.calls.length;
+        await userEvent.click(within(bar).getByRole('button', { name: 'Asignar vendedor' }));
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog).toHaveTextContent('2 pedidos seleccionados');
+        await pickSeller(dialog);
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Asignar' }));
+        await waitFor(() => expect(dialog).toHaveTextContent('1 asignados, 1 fallidos'));
+        expect(mocks.assign).toHaveBeenCalledWith(['o1', 'o2'], 's1');
+        expect(dialog).toHaveTextContent('PED-002');
+        await waitFor(() => expect(mocks.getOrders.mock.calls.length).toBeGreaterThan(listCalls));
+        expect(mocks.navRefresh).toHaveBeenCalled();
+        await waitFor(() => expect(screen.queryByTestId('bulk-action-bar')).not.toBeInTheDocument());
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('sin can_approve no hay barra masiva ni accion "Asignar vendedor"', async () => {
+        setAccess('vendedor', false);
+        await renderView([makeOrder()]);
+        expect(screen.queryByTestId('bulk-action-bar')).not.toBeInTheDocument();
+        await openMenu();
+        expect(screen.queryByRole('menuitem', { name: 'Asignar vendedor' })).not.toBeInTheDocument();
     });
 });
 

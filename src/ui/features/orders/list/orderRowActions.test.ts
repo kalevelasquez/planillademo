@@ -8,11 +8,11 @@ const ids = (o: Parameters<typeof getOrderRowActions>[0], ctx: RowActionContext)
     getOrderRowActions(o, ctx).map((a) => a.id);
 
 describe('getOrderRowActions', () => {
-    it('Pending web: Aprobar, Ver detalle, Escribir por WhatsApp | Rechazar', () => {
+    it('Pending web: Aprobar, Asignar vendedor, Ver detalle, Escribir por WhatsApp | Rechazar', () => {
         const actions = getOrderRowActions({ status: 'Pending', origin: 'web' }, ALL);
-        expect(actions.map((a) => a.id)).toEqual(['approve', 'viewDetail', 'contactWhatsApp', 'reject']);
-        expect(actions[3].separatorBefore).toBe(true);
-        expect(actions[3].tone).toBe('destructive');
+        expect(actions.map((a) => a.id)).toEqual(['approve', 'assignSeller', 'viewDetail', 'contactWhatsApp', 'reject']);
+        expect(actions[4].separatorBefore).toBe(true);
+        expect(actions[4].tone).toBe('destructive');
         expect(actions[0].disabledReasonKey).toBeUndefined();
     });
 
@@ -20,11 +20,12 @@ describe('getOrderRowActions', () => {
         expect(ids({ status: 'Pending', origin: 'web' }, NONE)).toEqual(['viewDetail', 'contactWhatsApp']);
     });
 
-    it('Pending legacy interno: Aprobar deshabilitado con motivo, Ver detalle | Cancelar', () => {
+    it('Pending legacy interno: Aprobar deshabilitado con motivo, Asignar habilitado, Ver detalle | Cancelar', () => {
         const actions = getOrderRowActions({ status: 'Pending', origin: 'interno' }, ALL);
-        expect(actions.map((a) => a.id)).toEqual(['approve', 'viewDetail', 'cancel']);
+        expect(actions.map((a) => a.id)).toEqual(['approve', 'assignSeller', 'viewDetail', 'cancel']);
         expect(actions[0].disabledReasonKey).toBe('orders.list.legacyPendingReason');
-        expect(actions[2].separatorBefore).toBe(true);
+        expect(actions[1].disabledReasonKey).toBeUndefined();
+        expect(actions[3].separatorBefore).toBe(true);
     });
 
     it('Pending sin origin se trata como interno (legacy)', () => {
@@ -33,7 +34,7 @@ describe('getOrderRowActions', () => {
     });
 
     it('Cancelar gateado por canCancel', () => {
-        expect(ids({ status: 'Pending', origin: 'interno' }, { ...ALL, canCancel: false })).toEqual(['approve', 'viewDetail']);
+        expect(ids({ status: 'Pending', origin: 'interno' }, { ...ALL, canCancel: false })).toEqual(['approve', 'assignSeller', 'viewDetail']);
         expect(ids({ status: 'Approved' }, { ...ALL, canCancel: false })).not.toContain('cancel');
     });
 
@@ -43,24 +44,24 @@ describe('getOrderRowActions', () => {
         expect(actions[3].separatorBefore).toBe(true);
     });
 
-    it('Approved: Enviar a preparacion, WhatsApp, PDF, Duplicar | Cancelar', () => {
+    it('Approved: Enviar a preparacion, Asignar vendedor, WhatsApp, PDF, Duplicar | Cancelar', () => {
         const actions = getOrderRowActions({ status: 'Approved', origin: 'web' }, ALL);
-        expect(actions.map((a) => a.id)).toEqual(['startPreparation', 'sendWhatsApp', 'viewPdf', 'duplicate', 'cancel']);
-        expect(actions[4].separatorBefore).toBe(true);
+        expect(actions.map((a) => a.id)).toEqual(['startPreparation', 'assignSeller', 'sendWhatsApp', 'viewPdf', 'duplicate', 'cancel']);
+        expect(actions[5].separatorBefore).toBe(true);
     });
 
     it('Approved: Enviar a preparacion requiere canDispatch', () => {
-        expect(ids({ status: 'Approved' }, { ...ALL, canDispatch: false })).toEqual(['sendWhatsApp', 'viewPdf', 'duplicate', 'cancel']);
+        expect(ids({ status: 'Approved' }, { ...ALL, canDispatch: false })).toEqual(['assignSeller', 'sendWhatsApp', 'viewPdf', 'duplicate', 'cancel']);
     });
 
-    it('In Preparation: Ver en Despacho primero, PDF, WhatsApp | Cancelar', () => {
+    it('In Preparation: Ver en Despacho primero, Asignar vendedor, PDF, WhatsApp | Cancelar', () => {
         const actions = getOrderRowActions({ status: 'In Preparation' }, ALL);
-        expect(actions.map((a) => a.id)).toEqual(['viewDispatch', 'viewPdf', 'sendWhatsApp', 'cancel']);
+        expect(actions.map((a) => a.id)).toEqual(['viewDispatch', 'assignSeller', 'viewPdf', 'sendWhatsApp', 'cancel']);
         expect(actions.map((a) => a.id)).not.toContain('completeDelivery');
     });
 
     it('In Preparation sin canDispatch no ofrece Ver en Despacho', () => {
-        expect(ids({ status: 'In Preparation' }, { ...ALL, canDispatch: false })).toEqual(['viewPdf', 'sendWhatsApp', 'cancel']);
+        expect(ids({ status: 'In Preparation' }, { ...ALL, canDispatch: false })).toEqual(['assignSeller', 'viewPdf', 'sendWhatsApp', 'cancel']);
     });
 
     it('Delivered: PDF, WhatsApp, Duplicar (sin acciones destructivas)', () => {
@@ -71,11 +72,25 @@ describe('getOrderRowActions', () => {
         expect(ids({ status: 'Cancelled' }, ALL)).toEqual(['viewPdf', 'duplicate']);
     });
 
-    it('nunca ofrece editar cantidades ni asignar vendedor (R2b)', () => {
+    it('nunca ofrece editar cantidades', () => {
         const statuses = ['Draft', 'Pending', 'Approved', 'In Preparation', 'Delivered', 'Cancelled'];
         const all = statuses.flatMap((status) => ids({ status, origin: 'web' }, ALL));
         expect(all.length).toBeGreaterThan(10);
-        expect(all.some((id) => /edit|assign/i.test(id))).toBe(false);
+        expect(all.some((id) => /edit/i.test(id))).toBe(false);
+    });
+
+    it('Asignar vendedor (icono user): solo Pending/Approved/In Preparation y solo con canApprove', () => {
+        for (const status of ['Pending', 'Approved', 'In Preparation']) {
+            const a = getOrderRowActions({ status, origin: 'web' }, ALL).find((x) => x.id === 'assignSeller');
+            expect(a?.icon).toBe('user');
+            expect(a?.labelKey).toBe('orders.list.actions.assignSeller');
+            expect(a?.tone).toBe('default');
+            expect(ids({ status, origin: 'web' }, NONE)).not.toContain('assignSeller');
+            expect(ids({ status, origin: 'web' }, { ...ALL, canCancel: false, canDispatch: false })).toContain('assignSeller');
+        }
+        for (const status of ['Draft', 'Delivered', 'Cancelled']) {
+            expect(ids({ status, origin: 'web' }, ALL)).not.toContain('assignSeller');
+        }
     });
 
     it('la unica accion con separador es la destructiva y va al final', () => {
@@ -89,7 +104,7 @@ describe('getOrderRowActions', () => {
 
     it('toda accion trae labelKey y icon', () => {
         const actions = getOrderRowActions({ status: 'Approved' }, ALL);
-        expect(actions.length).toBe(5);
+        expect(actions.length).toBe(6);
         for (const a of actions) {
             expect(a.labelKey).toMatch(/^orders\.list\.actions\./);
             expect(a.icon).toBeTruthy();

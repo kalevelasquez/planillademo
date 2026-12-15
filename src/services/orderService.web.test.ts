@@ -122,6 +122,45 @@ describe('orderService.rejectWebOrder', () => {
     });
 });
 
+describe('orderService.assignSeller (R2b)', () => {
+    it('llama assign_order_seller con ids y vendedor y mapea el resultado por pedido', async () => {
+        mocks.rpc.mockResolvedValue({
+            data: [
+                { id: 'o1', ok: true, code: null, order_number: 'PED-1' },
+                { id: 'o2', ok: false, code: 'WA001', order_number: 'PED-2' },
+                { id: 'o3', ok: false, code: 'WA004' },
+            ],
+            error: null,
+        });
+        const res = await orderService.assignSeller(['o1', 'o2', 'o3'], 's1');
+        expect(mocks.rpc).toHaveBeenCalledWith('assign_order_seller', { p_order_ids: ['o1', 'o2', 'o3'], p_seller_id: 's1' });
+        expect(res).toEqual([
+            { id: 'o1', ok: true, code: null, orderNumber: 'PED-1' },
+            { id: 'o2', ok: false, code: 'WA001', orderNumber: 'PED-2' },
+            { id: 'o3', ok: false, code: 'WA004', orderNumber: null },
+        ]);
+    });
+
+    it('un resultado nulo se trata como lista vacia', async () => {
+        mocks.rpc.mockResolvedValue({ data: null, error: null });
+        expect(await orderService.assignSeller(['o1'], 's1')).toEqual([]);
+    });
+
+    it.each([
+        ['WA006', 'invalid_seller', 'orders.web.errors.invalid_seller'],
+        ['42501', 'forbidden', 'orders.web.errors.forbidden'],
+        ['WA004', 'not_found', 'orders.web.errors.not_found'],
+        ['WA001', 'invalid_status', 'orders.web.errors.invalid_status'],
+        ['22023', 'generic', 'orders.web.errors.generic'],
+    ])('error de la llamada completa %s se mapea a %s', async (code, kind, key) => {
+        mocks.rpc.mockResolvedValue({ data: null, error: { code, message: 'x' } });
+        const err = await orderService.assignSeller(['o1'], 's1').catch((e) => e);
+        expect(err).toBeInstanceOf(WebOrderError);
+        expect(err.kind).toBe(kind);
+        expect(err.i18nKey).toBe(key);
+    });
+});
+
 describe('orderService - columna channel en los SELECT de pedidos (E4.2)', () => {
     it('el SELECT del listado/exportacion incluye channel', () => {
         expect(ORDER_LIST_SELECT).toMatch(/\bchannel\b/);

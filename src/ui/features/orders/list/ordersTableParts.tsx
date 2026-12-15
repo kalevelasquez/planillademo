@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import {
-    AlertTriangle, Ban, Check, Copy, Eye, FileText, MessageCircle, Pencil, Send, Trash2, Truck, X,
+    AlertTriangle, Ban, Check, Copy, Eye, FileText, MessageCircle, Pencil, Send, Trash2, Truck, User, X,
 } from 'lucide-react';
 import type { OrderDTO } from '../../../../services/orderService';
 import { Badge } from '../../../components/Badge';
@@ -78,7 +78,7 @@ export const PaymentText: React.FC<{ order: OrderDTO }> = ({ order }) => {
 
 const ICONS: Record<RowActionIcon, React.ComponentType<{ size?: number }>> = {
     check: Check, x: X, eye: Eye, message: MessageCircle, edit: Pencil, copy: Copy,
-    trash: Trash2, truck: Truck, file: FileText, send: Send, ban: Ban,
+    trash: Trash2, truck: Truck, file: FileText, send: Send, ban: Ban, user: User,
 };
 
 interface OrderRowMenuProps {

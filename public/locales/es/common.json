@@ -1996,6 +1996,20 @@
                 "selectRow": "Seleccionar pedido {{number}}",
                 "reason": "Motivo"
             },
+            "assign": {
+                "title": "Asignar vendedor",
+                "target_one": "Pedido {{number}}",
+                "target_other": "{{count}} pedidos seleccionados",
+                "seller": "Vendedor",
+                "placeholder": "Seleccionar vendedor...",
+                "noSellers": "No hay vendedores disponibles para asignar.",
+                "confirm": "Asignar",
+                "assigning": "Asignando...",
+                "cancel": "Cancelar",
+                "close": "Cerrar",
+                "summary": "{{succeeded}} asignados, {{failed}} fallidos",
+                "invalidStatus": "El estado del pedido no permite asignar vendedor (solo Por aprobar, Aprobado o En preparación)."
+            },
             "footer": {
                 "prev": "Anterior",
                 "next": "Siguiente",
@@ -2033,6 +2047,7 @@
                 "sendWhatsApp": "Enviar por WhatsApp",
                 "viewPdf": "Ver PDF",
                 "viewDispatch": "Ver en Despacho",
+                "assignSeller": "Asignar vendedor",
                 "cancel": "Cancelar",
                 "menu": "Acciones del pedido"
             },
@@ -2077,6 +2092,7 @@
                 "invalid_status": "El pedido ya fue aprobado o rechazado.",
                 "invalid_reason": "Indicá un motivo válido (máximo 500 caracteres).",
                 "not_found": "El pedido no existe o no pertenece a tu empresa.",
+                "invalid_seller": "El vendedor elegido no es válido (inactivo o sin rol de ventas).",
                 "locked": "Un pedido web pendiente no se puede modificar: solo se aprueba o se rechaza.",
                 "generic": "Ocurrió un error inesperado. Intentá de nuevo."
             }

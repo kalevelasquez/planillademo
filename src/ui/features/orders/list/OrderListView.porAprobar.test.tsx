@@ -105,6 +105,25 @@ describe('OrderListView - Por aprobar: aprobar (migrado de WebOrdersInbox)', () 
         expect(mocks.toast).toHaveBeenCalledWith('Pedido PED-001 aprobado.', 'success');
     });
 
+    it('tras aprobar, los conteos de los tabs se renderizan actualizados (Por aprobar baja, Aprobado sube)', async () => {
+        mocks.approve.mockResolvedValue('PED-001');
+        const base = { ...COUNTS, 'por-aprobar': 7, aprobado: 3, todos: 10 };
+        mocks.countTabCounts
+            .mockResolvedValueOnce(base)
+            .mockResolvedValue({ ...base, 'por-aprobar': 6, aprobado: 4 });
+        await renderView();
+        await waitFor(() => expect(screen.getByRole('tab', { name: /Por aprobar/ })).toHaveTextContent('7'));
+        expect(screen.getByRole('tab', { name: /Aprobado/ })).toHaveTextContent('3');
+
+        await openMenuAndPick('Aprobar');
+        await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+        await waitFor(() => expect(screen.getByRole('tab', { name: /Por aprobar/ })).toHaveTextContent('6'));
+        expect(screen.getByRole('tab', { name: /Por aprobar/ })).not.toHaveTextContent('7');
+        expect(screen.getByRole('tab', { name: /Aprobado/ })).toHaveTextContent('4');
+        expect(screen.getByRole('tab', { name: /Aprobado/ })).not.toHaveTextContent('3');
+    });
+
     it('stock insuficiente (WA002): el detalle del servidor queda en el modal y NO refresca', async () => {
         mocks.approve.mockRejectedValue(new WebOrderError('insufficient_stock', 'orders.web.insufficientStock', 'Pera lote L1: pedido 9, disponible 2'));
         await renderView();

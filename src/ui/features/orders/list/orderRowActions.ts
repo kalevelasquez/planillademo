@@ -2,10 +2,10 @@ import { ORDER_STATUS } from '../../../../config/constants';
 
 export type RowActionId =
     | 'approve' | 'reject' | 'viewDetail' | 'contactWhatsApp' | 'finalize' | 'duplicate' | 'delete'
-    | 'startPreparation' | 'sendWhatsApp' | 'viewPdf' | 'viewDispatch' | 'cancel';
+    | 'startPreparation' | 'sendWhatsApp' | 'viewPdf' | 'viewDispatch' | 'cancel' | 'assignSeller';
 
 export type RowActionIcon =
-    | 'check' | 'x' | 'eye' | 'message' | 'edit' | 'copy' | 'trash' | 'truck' | 'file' | 'send' | 'ban';
+    | 'check' | 'x' | 'eye' | 'message' | 'edit' | 'copy' | 'trash' | 'truck' | 'file' | 'send' | 'ban' | 'user';
 
 export interface RowAction {
     id: RowActionId;
@@ -44,13 +44,14 @@ const ACTIONS: Record<RowActionId, Omit<RowAction, 'id'>> = {
     viewPdf: { labelKey: 'orders.list.actions.viewPdf', icon: 'file', tone: 'default' },
     viewDispatch: { labelKey: 'orders.list.actions.viewDispatch', icon: 'truck', tone: 'primary' },
     cancel: { labelKey: 'orders.list.actions.cancel', icon: 'ban', tone: 'destructive' },
+    assignSeller: { labelKey: 'orders.list.actions.assignSeller', icon: 'user', tone: 'default' },
 };
 
 const make = (id: RowActionId, extra?: Partial<RowAction>): RowAction => ({ id, ...ACTIONS[id], ...extra });
 
 /**
  * Unica fuente de reglas del menu por fila (tabla, tarjeta y sheet): siguiente paso primero,
- * destructiva al final tras un separador. R2b agrega `assignSeller` empujando una entrada mas.
+ * destructiva al final tras un separador. `assignSeller` (R2b): Pending/Approved/In Preparation, solo con canApprove.
  */
 export const getOrderRowActions = (order: RowActionOrder, ctx: RowActionContext): RowAction[] => {
     const primary: RowAction[] = [];
@@ -59,11 +60,13 @@ export const getOrderRowActions = (order: RowActionOrder, ctx: RowActionContext)
     switch (order.status) {
         case ORDER_STATUS.PENDING: {
             if (order.origin === 'web') {
-                if (ctx.canApprove) primary.push(make('approve'));
+                if (ctx.canApprove) primary.push(make('approve'), make('assignSeller'));
                 primary.push(make('viewDetail'), make('contactWhatsApp'));
                 if (ctx.canApprove) destructive.push(make('reject'));
             } else {
-                if (ctx.canApprove) primary.push(make('approve', { disabledReasonKey: LEGACY_PENDING_REASON }));
+                if (ctx.canApprove) {
+                    primary.push(make('approve', { disabledReasonKey: LEGACY_PENDING_REASON }), make('assignSeller'));
+                }
                 primary.push(make('viewDetail'));
                 if (ctx.canCancel) destructive.push(make('cancel'));
             }
@@ -75,11 +78,13 @@ export const getOrderRowActions = (order: RowActionOrder, ctx: RowActionContext)
             break;
         case ORDER_STATUS.APPROVED:
             if (ctx.canDispatch) primary.push(make('startPreparation'));
+            if (ctx.canApprove) primary.push(make('assignSeller'));
             primary.push(make('sendWhatsApp'), make('viewPdf'), make('duplicate'));
             if (ctx.canCancel) destructive.push(make('cancel'));
             break;
         case ORDER_STATUS.IN_PREPARATION:
             if (ctx.canDispatch) primary.push(make('viewDispatch'));
+            if (ctx.canApprove) primary.push(make('assignSeller'));
             primary.push(make('viewPdf'), make('sendWhatsApp'));
             if (ctx.canCancel) destructive.push(make('cancel'));
             break;

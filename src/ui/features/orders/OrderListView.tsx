@@ -24,6 +24,7 @@ import { WhatsAppShareModal } from './components/WhatsAppShareModal';
 import { useWebOrderDecision } from './components/useWebOrderDecision';
 import { useOrderActions } from './hooks/useOrderActions';
 import { AllOrdersTable } from './list/AllOrdersTable';
+import { AssignSellerModal } from './list/AssignSellerModal';
 import { BulkActionBar } from './list/BulkActionBar';
 import { BulkApproveResultModal } from './list/BulkApproveResultModal';
 import { OrderCard } from './list/OrderCard';
@@ -31,6 +32,7 @@ import { OrdersFooter } from './list/OrdersFooter';
 import { OrdersToolbar } from './list/OrdersToolbar';
 import { PendingOrdersTable } from './list/PendingOrdersTable';
 import { isSelectableOrder } from './list/ordersTableHelpers';
+import { isWebPending } from './webOrderRules';
 import {
     ORDER_PAGE_SIZE, parseOrderListParams, serializeOrderListParams,
     type OrderListParams, type OrderTab,
@@ -76,7 +78,7 @@ export const OrderListView: React.FC<{
     // ── Datos ───────────────────────────────────────────────────────
     const list = useOrderListQuery({ tenantId, tab, params, enabled: !approvalLoading });
     const { counts, refresh: refreshCounts } = useOrderTabCounts(tenantId);
-    const { sellers } = useSellerOptions(tenantId);
+    const { sellers, assignableSellers } = useSellerOptions(tenantId);
     const refreshBadges = useNavBadgesStore(s => s.refresh);
 
     const { refetch } = list;
@@ -93,6 +95,8 @@ export const OrderListView: React.FC<{
     const [expansion, setExpansion] = useState<Keyed<string | null>>({ key: '', value: null });
     const [sharingOrder, setSharingOrder] = useState<OrderDTO | null>(null);
     const [isExporting, setIsExporting] = useState(false);
+    /** Pedidos del modal "Asignar vendedor" (fila o seleccion masiva); vacio = cerrado. Independiente de la seleccion. */
+    const [assignTarget, setAssignTarget] = useState<OrderDTO[]>([]);
 
     const selectableIds = useMemo(
         () => list.data.filter(o => isSelectableOrder(o, canApprove)).map(o => o.id),
@@ -100,6 +104,8 @@ export const OrderListView: React.FC<{
     );
     const rawSelected = selection.key === list.queryKey ? selection.value : EMPTY_IDS;
     const selectedOrders = list.data.filter(o => rawSelected.has(o.id) && isSelectableOrder(o, canApprove));
+    /** Aprobar solo aplica a web Pending: el resto de lo seleccionado (R2b) se usa para asignar vendedor. */
+    const approvableOrders = selectedOrders.filter(isWebPending);
     const selectedIds: ReadonlySet<string> = useMemo(() => new Set(selectedOrders.map(o => o.id)), [selectedOrders]);
     const expandedId = expansion.key === list.queryKey ? expansion.value : null;
 
@@ -164,6 +170,7 @@ export const OrderListView: React.FC<{
                 if (!profile?.id) return;
                 return void orderService.startPreparation(order.id, profile.id).then(done).catch((err: unknown) =>
                     showToast(err instanceof Error ? err.message : t('common.unknown_error'), 'error'));
+            case 'assignSeller': return setAssignTarget([order]);
             case 'sendWhatsApp': return setSharingOrder(order);
             case 'viewPdf': return void handleViewOrder(order);
             case 'viewDispatch': return navigate('/despacho');
@@ -292,15 +299,30 @@ export const OrderListView: React.FC<{
                     onAbort={bulk.abort}
                     onClear={() => setSelection({ key: list.queryKey, value: EMPTY_IDS })}
                     actions={[{
+                        id: 'assignSeller',
+                        label: t('orders.list.actions.assignSeller'),
+                        variant: 'secondary',
+                        onClick: () => setAssignTarget(selectedOrders),
+                    }, {
                         id: 'approve',
                         label: t('orders.list.bulk.approve'),
-                        onClick: () => { void bulk.run(selectedOrders.map(o => ({
+                        disabled: approvableOrders.length === 0,
+                        onClick: () => { void bulk.run(approvableOrders.map(o => ({
                             id: o.id, order_number: o.order_number, created_at: o.created_at, origin: o.origin,
                         }))); },
                     }]}
                 />
             )}
             <BulkApproveResultModal result={bulk.result} onClose={bulk.dismissResult} />
+            <AssignSellerModal
+                orders={assignTarget}
+                sellers={assignableSellers}
+                onClose={() => setAssignTarget([])}
+                onFinished={async () => {
+                    setSelection({ key: list.queryKey, value: EMPTY_IDS });
+                    await refreshAll();
+                }}
+            />
 
             {decision.modal}
 
