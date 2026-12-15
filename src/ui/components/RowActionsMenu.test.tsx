@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { RowActionsMenu, type MenuItem } from './RowActionsMenu';
+import { SidePanel } from './SidePanel';
 
 const items = (over: Partial<MenuItem>[] = []): MenuItem[] => [
     { id: 'approve', label: 'Aprobar', tone: 'primary' },
@@ -128,5 +129,51 @@ describe('RowActionsMenu', () => {
         expect(menu.getAttribute('data-presentation')).toBe('sheet');
         fireEvent.click(screen.getByTestId('row-actions-backdrop'));
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+    describe('elevated (inside SidePanel)', () => {
+        it('uses z-[70] for the popover and z-[65] for the sheet backdrop when elevated', () => {
+            render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" elevated />);
+            open();
+            expect(screen.getByRole('menu').className).toContain('z-[70]');
+            expect(screen.getByRole('menu').className).not.toContain('z-50');
+        });
+
+        it('elevated sheet puts the backdrop at z-[65]', () => {
+            render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" presentation="sheet" elevated />);
+            open();
+            expect(screen.getByTestId('row-actions-backdrop').className).toContain('z-[65]');
+            expect(screen.getByRole('menu').className).toContain('z-[70]');
+        });
+
+        it('keeps the default z-50 when not elevated', () => {
+            render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
+            open();
+            expect(screen.getByRole('menu').className).toContain('z-50');
+        });
+
+        it('Escape inside the menu prevents default so a SidePanel behind it stays open', () => {
+            render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
+            open();
+            const notPrevented = fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+            expect(notPrevented).toBe(false);
+        });
+
+        it('Escape closes only the menu when rendered inside an open SidePanel', () => {
+            const onClose = vi.fn();
+            render(
+                <SidePanel isOpen onClose={onClose} title="Panel" closeLabel="Cerrar">
+                    <RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" elevated />
+                </SidePanel>
+            );
+            open();
+            expect(screen.getByRole('menu')).toBeInTheDocument();
+            fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+            expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+            expect(onClose).not.toHaveBeenCalled();
+            expect(screen.getByRole('dialog')).toBeInTheDocument();
+            // Sin menu abierto, Esc si cierra el panel.
+            fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+            expect(onClose).toHaveBeenCalledTimes(1);
+        });
     });
 });

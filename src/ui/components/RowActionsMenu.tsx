@@ -21,6 +21,8 @@ export interface RowActionsMenuProps {
     /** 'popover' (tabla) o 'sheet' (bottom sheet en tarjetas moviles). */
     presentation?: 'popover' | 'sheet';
     className?: string;
+    /** Dentro de un SidePanel (z-[60]): menu z-[70] y backdrop z-[65] para quedar por encima. */
+    elevated?: boolean;
 }
 
 const MENU_WIDTH_PX = 224; // w-[14rem]
@@ -46,6 +48,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
     triggerLabel,
     presentation = 'popover',
     className = '',
+    elevated = false,
 }) => {
     const [position, setPosition] = useState<Position | null>(null);
     const [open, setOpen] = useState(false);
@@ -81,7 +84,8 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
         if (!open) return;
         enabledItems()[0]?.focus();
 
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(true); };
+        // preventDefault: un SidePanel contenedor ignora Esc ya manejado (cierra solo el menu).
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(true); } };
         const onDown = (e: MouseEvent) => {
             const target = e.target as Node;
             if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
@@ -109,6 +113,12 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
     };
 
     const onMenuKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === 'Escape') {
+            // Burbujea por el arbol de React hasta el SidePanel (aunque el menu este en un portal).
+            e.preventDefault();
+            close(true);
+            return;
+        }
         const list = enabledItems();
         if (list.length === 0) return;
         const index = list.findIndex(el => el === document.activeElement);
@@ -125,9 +135,10 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
         }
     };
 
+    // Clases LITERALES (Tailwind v4): la variante elevada no se compone por interpolacion.
     const menuClass = isSheet
-        ? 'fixed inset-x-0 bottom-0 z-50 rounded-t-xl border border-border bg-surface-paper p-2 pb-6 shadow-xl'
-        : 'fixed z-50 w-[14rem] rounded-lg border border-border bg-surface-paper py-1 shadow-lg';
+        ? `fixed inset-x-0 bottom-0 ${elevated ? 'z-[70]' : 'z-50'} rounded-t-xl border border-border bg-surface-paper p-2 pb-6 shadow-xl`
+        : `fixed ${elevated ? 'z-[70]' : 'z-50'} w-[14rem] rounded-lg border border-border bg-surface-paper py-1 shadow-lg`;
     const menuStyle: React.CSSProperties | undefined = !isSheet && position
         ? { left: position.left, top: position.top, bottom: position.bottom }
         : undefined;
@@ -137,7 +148,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
             {isSheet && (
                 <div
                     data-testid="row-actions-backdrop"
-                    className="fixed inset-0 z-40 bg-black/40"
+                    className={`fixed inset-0 ${elevated ? 'z-[65]' : 'z-40'} bg-black/40`}
                     onClick={() => close()}
                 />
             )}

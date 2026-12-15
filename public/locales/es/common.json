@@ -2631,27 +2631,92 @@
         "days_label_other": "{{count}} días"
     },
     "dispatch": {
-        "header_title": "Centro de Despacho",
-        "header_desc": "Gestión y preparación de pedidos aprobados.",
-        "search_placeholder": "Buscar por #{{prefix}} o Cliente...",
-        "tab_pending": "Pendientes",
-        "tab_in_preparation": "En Preparación",
-        "tab_delivered": "Entregados",
-        "btn_refresh": "Actualizar",
-        "no_orders": "No hay pedidos en esta sección",
-        "no_orders_desc": "Los pedidos aparecerán aquí una vez sean aprobados por administración.",
-        "card_folio": "Folio",
-        "card_customer": "Cliente",
-        "card_items": "Items",
-        "btn_start_prep": "Preparar",
-        "btn_confirm_delivery": "Confirmar Entrega",
-        "filter_status": "Filtrar por Estado",
         "modal_start_prep_title": "¿Iniciar preparación de {{folio}}?",
         "modal_deliver_title": "¿Confirmar entrega de {{folio}}?",
         "success_prep_started": "Preparación iniciada.",
         "success_delivered": "Pedido marcado como entregado.",
         "filter_all_dispatchers": "Todos los despachadores",
-        "unassigned": "Sin despachador"
+        "unassigned": "Sin despachador",
+        "success_cancelled": "Pedido cancelado.",
+        "board": {
+            "eyebrow": "OPERACIÓN",
+            "title": "Despacho",
+            "subtitle": "Qué hay que preparar, qué va en camino y qué ya se entregó.",
+            "tabsLabel": "Columnas del tablero de despacho",
+            "porPreparar": { "title": "Por preparar", "subtitle": "Aprobados, esperando bodega" },
+            "enPreparacion": { "title": "En preparación", "subtitle": "Con despachador asignado" },
+            "entregados": { "title": "Entregados", "subtitle": "Últimas entregas (7 días)", "subtitleRange": "En el rango de fechas" },
+            "countLabel": "{{count}} pedidos",
+            "more": "+{{count}} más",
+            "loadingMore": "Cargando...",
+            "empty": "No hay pedidos en esta columna",
+            "emptyFiltered": "Ningún pedido coincide con los filtros",
+            "columnError": "No pudimos cargar esta columna",
+            "retry": "Reintentar"
+        },
+        "filters": {
+            "search": "Buscar por cliente o número de pedido (ej. 0025)",
+            "dispatcher": "Despachador",
+            "from": "Desde",
+            "to": "Hasta",
+            "order": "Orden",
+            "oldestFirst": "Más antiguos primero",
+            "newestFirst": "Más recientes primero"
+        },
+        "card": {
+            "dispatches": "Despacha:",
+            "boxes_one": "{{count}} caja · {{name}}",
+            "boxes_other": "{{count}} cajas · {{name}}",
+            "products": "{{count}} productos · {{names}}",
+            "noGoods": "Sin productos",
+            "menu": "Acciones del pedido"
+        },
+        "actions": {
+            "startPreparation": "Empezar a preparar",
+            "confirmDelivery": "Confirmar entrega",
+            "viewDetail": "Ver detalle",
+            "viewPdf": "Ver PDF",
+            "cancel": "Cancelar pedido"
+        },
+        "panel": {
+            "notFound": "No encontramos ese pedido en Despacho.",
+            "close": "Cerrar panel",
+            "menu": "Más acciones",
+            "receivedOn": "Recibido el {{date}}",
+            "seller": "Vendedor:",
+            "total": "Total:",
+            "cod": "contra entrega",
+            "address": "Dirección exacta",
+            "openMap": "Abrir en mapa",
+            "noAddress": "Sin dirección registrada",
+            "contact": "Contacto",
+            "noContact": "Sin nombre de contacto",
+            "noPhone": "Sin teléfono",
+            "whatsapp": "WhatsApp",
+            "call": "Llamar",
+            "notes": "Notas del pedido",
+            "goods": "Mercadería a despachar",
+            "loaded": "{{loaded}} de {{total}} cargado",
+            "colProduct": "Producto",
+            "colLot": "Lote y calidad",
+            "colBoxes": "Cajas",
+            "markLoaded": "Marcar {{name}} como cargado",
+            "dispatcher": "Despachador"
+        },
+        "confirm": {
+            "startMessage": "El pedido pasará a En preparación y quedarás como despachador.",
+            "deliverMessage": "El pedido se marcará como entregado.",
+            "cancelMessage": "¿Cancelar el pedido {{folio}}? El inventario será restaurado."
+        },
+        "realtime": {
+            "cancelled": "¡ATENCIÓN! El pedido {{folio}} ha sido CANCELADO por administración."
+        },
+        "errors": {
+            "stale": "El pedido cambió de estado. Actualizamos el tablero.",
+            "start": "No se pudo iniciar la preparación.",
+            "deliver": "No se pudo marcar como entregado.",
+            "cancel": "No se pudo cancelar el pedido."
+        }
     },
     "pwa": {
         "install_title": "Instala Teknergy",

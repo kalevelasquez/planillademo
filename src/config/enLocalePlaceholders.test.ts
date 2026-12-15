@@ -11,7 +11,7 @@ const PENDING_TRANSLATION_NAMESPACES = new Set([
     'goLive', 'horasExtras', 'viaticos', 'incapacidades', 'permisos', 'anticipos', 'descuentos',
     'vacaciones', 'reportes', 'exportaciones', 'calculoPlanilla', 'bonificaciones', 'otrosIngresos',
     'descuentoCategorias', 'catalog', 'users', 'auth', 'team', 'audit', 'roles', 'matrix', 'reports',
-    'monitoring', 'messages', 'products', 'dispatch',
+    'monitoring', 'messages', 'products',
 ]);
 
 const placeholders = (obj: unknown, path: string[] = []): string[] =>

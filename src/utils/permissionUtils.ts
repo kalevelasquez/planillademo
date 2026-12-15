@@ -25,6 +25,23 @@ export const checkPermissions = (role?: string) => {
     };
 };
 
+const toRoleList = (value: unknown): unknown[] => {
+    if (Array.isArray(value)) return value;
+    return value ? [value] : [];
+};
+
+/**
+ * R3a: todos los roles del perfil (rol primario `role` + `roles`), normalizados
+ * (minusculas, sin espacios), sin duplicados. Tolera perfil nulo o campos ausentes.
+ * `user_profiles.role` es text[] y `role` puede llegar como string o array.
+ */
+export const getUserRoles = (profile?: { role?: unknown; roles?: unknown } | null): string[] =>
+    Array.from(new Set(
+        [...toRoleList(profile?.roles), ...toRoleList(profile?.role)]
+            .map(r => String(r).toLowerCase().trim())
+            .filter(Boolean)
+    ));
+
 /**
  * CA4 / CA5 (US-ROL-03): Jerarquía de roles para anti-escalación.
  * ADMIN (100) > SUPERVISOR (50) > OTROS (10)

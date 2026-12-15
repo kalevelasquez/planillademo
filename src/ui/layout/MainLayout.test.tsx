@@ -35,7 +35,7 @@ const openDrawer = () => fireEvent.click(screen.getByRole('button', { name: 'Má
 
 beforeEach(() => {
     mocks.getMyPermissions.mockReset().mockResolvedValue(ALL);
-    mocks.countByStatus.mockReset().mockImplementation(async (_t: string, s: string) => (s === 'Pending' ? 4 : 2));
+    mocks.countByStatus.mockReset().mockImplementation(async (_t: string, s: string) => (s === 'Pending' ? 4 : s === 'Approved' ? 7 : 2));
 });
 
 describe('MainLayout', () => {
@@ -56,7 +56,7 @@ describe('MainLayout', () => {
         expect(await within(aside).findByRole('link', { name: /Auditoría/ })).toBeInTheDocument();
         expect(within(aside).getByRole('link', { name: /Tienda en línea/ })).toBeInTheDocument();
         await waitFor(() => expect(within(within(aside).getByRole('link', { name: /Pedidos/ })).getByText('4')).toBeInTheDocument());
-        expect(within(within(aside).getByRole('link', { name: /Despacho/ })).getByText('2')).toBeInTheDocument();
+        expect(within(within(aside).getByRole('link', { name: /Despacho/ })).getByText('9')).toBeInTheDocument();
         // breadcrumb: Teknergy / Pedidos
         expect(screen.getByRole('navigation', { name: 'Teknergy' })).toHaveTextContent('Pedidos');
         expect(screen.getByTestId('content')).toBeInTheDocument();

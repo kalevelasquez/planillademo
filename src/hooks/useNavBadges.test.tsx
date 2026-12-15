@@ -33,15 +33,17 @@ describe('useNavBadges', () => {
     it('al montar refresca y devuelve {pendingOrders,toDispatch}', async () => {
         const { result } = renderHook(() => useNavBadges([perm('pedidos'), perm('despacho')]), { wrapper });
         await waitFor(() => expect(result.current.pendingOrders).toBe(5));
-        expect(result.current.toDispatch).toBe(3);
+        await waitFor(() => expect(result.current.toDispatch).toBe(6));
         expect(countByStatus).toHaveBeenCalledWith('t1', 'Pending');
         expect(countByStatus).toHaveBeenCalledWith('t1', 'Approved');
+        expect(countByStatus).toHaveBeenCalledWith('t1', 'In Preparation');
     });
 
     it('gating por canView: sin despacho no consulta Approved', async () => {
         const { result } = renderHook(() => useNavBadges([perm('pedidos')]), { wrapper });
         await waitFor(() => expect(result.current.pendingOrders).toBe(5));
         expect(countByStatus).not.toHaveBeenCalledWith('t1', 'Approved');
+        expect(countByStatus).not.toHaveBeenCalledWith('t1', 'In Preparation');
         expect(result.current.toDispatch).toBeUndefined();
     });
 

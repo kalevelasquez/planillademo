@@ -2624,27 +2624,92 @@
         "days_label_other": "[EN] {{count}} días"
     },
     "dispatch": {
-        "header_title": "[EN] Centro de Despacho",
-        "header_desc": "[EN] Gestión y preparación de pedidos aprobados.",
-        "search_placeholder": "[EN] Buscar por #{{prefix}} o Cliente...",
-        "tab_pending": "[EN] Pendientes",
-        "tab_in_preparation": "[EN] En Preparación",
-        "tab_delivered": "[EN] Entregados",
-        "btn_refresh": "[EN] Actualizar",
-        "no_orders": "[EN] No hay pedidos en esta sección",
-        "no_orders_desc": "[EN] Los pedidos aparecerán aquí una vez sean aprobados por administración.",
-        "card_folio": "[EN] Folio",
-        "card_customer": "[EN] Cliente",
-        "card_items": "[EN] Items",
-        "btn_start_prep": "[EN] Iniciar Preparación",
-        "btn_confirm_delivery": "[EN] Confirmar Entrega",
-        "filter_status": "[EN] Filtrar por Estado",
-        "modal_start_prep_title": "[EN] ¿Iniciar preparación de {{folio}}?",
-        "modal_deliver_title": "[EN] ¿Confirmar entrega de {{folio}}?",
-        "success_prep_started": "[EN] Preparación iniciada.",
-        "success_delivered": "[EN] Pedido marcado como entregado.",
-        "filter_all_dispatchers": "[EN] Todos los despachadores",
-        "unassigned": "[EN] Sin despachador"
+        "modal_start_prep_title": "Start preparing {{folio}}?",
+        "modal_deliver_title": "Confirm delivery of {{folio}}?",
+        "success_prep_started": "Preparation started.",
+        "success_delivered": "Order marked as delivered.",
+        "filter_all_dispatchers": "All dispatchers",
+        "unassigned": "No dispatcher",
+        "success_cancelled": "Order cancelled.",
+        "board": {
+            "eyebrow": "OPERATIONS",
+            "title": "Dispatch",
+            "subtitle": "What needs preparing, what is on its way and what was already delivered.",
+            "tabsLabel": "Dispatch board columns",
+            "porPreparar": { "title": "To prepare", "subtitle": "Approved, waiting for the warehouse" },
+            "enPreparacion": { "title": "In preparation", "subtitle": "With an assigned dispatcher" },
+            "entregados": { "title": "Delivered", "subtitle": "Latest deliveries (7 days)", "subtitleRange": "Within the date range" },
+            "countLabel": "{{count}} orders",
+            "more": "+{{count}} more",
+            "loadingMore": "Loading...",
+            "empty": "There are no orders in this column",
+            "emptyFiltered": "No orders match the filters",
+            "columnError": "We could not load this column",
+            "retry": "Retry"
+        },
+        "filters": {
+            "search": "Search by customer or order number (e.g. 0025)",
+            "dispatcher": "Dispatcher",
+            "from": "From",
+            "to": "To",
+            "order": "Sort order",
+            "oldestFirst": "Oldest first",
+            "newestFirst": "Newest first"
+        },
+        "card": {
+            "dispatches": "Dispatching:",
+            "boxes_one": "{{count}} box · {{name}}",
+            "boxes_other": "{{count}} boxes · {{name}}",
+            "products": "{{count}} products · {{names}}",
+            "noGoods": "No products",
+            "menu": "Order actions"
+        },
+        "actions": {
+            "startPreparation": "Start preparing",
+            "confirmDelivery": "Confirm delivery",
+            "viewDetail": "View details",
+            "viewPdf": "View PDF",
+            "cancel": "Cancel order"
+        },
+        "panel": {
+            "notFound": "We could not find that order in Dispatch.",
+            "close": "Close panel",
+            "menu": "More actions",
+            "receivedOn": "Received on {{date}}",
+            "seller": "Salesperson:",
+            "total": "Total:",
+            "cod": "cash on delivery",
+            "address": "Exact address",
+            "openMap": "Open in map",
+            "noAddress": "No address on file",
+            "contact": "Contact",
+            "noContact": "No contact name",
+            "noPhone": "No phone number",
+            "whatsapp": "WhatsApp",
+            "call": "Call",
+            "notes": "Order notes",
+            "goods": "Goods to dispatch",
+            "loaded": "{{loaded}} of {{total}} loaded",
+            "colProduct": "Product",
+            "colLot": "Lot and quality",
+            "colBoxes": "Boxes",
+            "markLoaded": "Mark {{name}} as loaded",
+            "dispatcher": "Dispatcher"
+        },
+        "confirm": {
+            "startMessage": "The order will move to In preparation and you will be set as its dispatcher.",
+            "deliverMessage": "The order will be marked as delivered.",
+            "cancelMessage": "Cancel order {{folio}}? Inventory will be restored."
+        },
+        "realtime": {
+            "cancelled": "ATTENTION! Order {{folio}} was CANCELLED by administration."
+        },
+        "errors": {
+            "stale": "The order changed status. We refreshed the board.",
+            "start": "Could not start preparation.",
+            "deliver": "Could not mark the order as delivered.",
+            "cancel": "Could not cancel the order."
+        }
     },
     "pwa": {
         "install_title": "Install Teknergy",

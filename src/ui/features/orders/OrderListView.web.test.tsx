@@ -59,7 +59,7 @@ const renderView = async (orders: unknown[], url = '/pedidos', waitFor1 = 'PED-0
         <MemoryRouter initialEntries={[url]}>
             <Routes>
                 <Route path="/pedidos" element={<><OrderListView /><Where /></>} />
-                <Route path="/despacho" element={<div>PANTALLA DESPACHO</div>} />
+                <Route path="/despacho" element={<><div>PANTALLA DESPACHO</div><Where /></>} />
             </Routes>
         </MemoryRouter>
     );
@@ -197,11 +197,12 @@ describe('OrderListView - acciones por estado', () => {
         expect(within(menu).queryByRole('menuitem', { name: /Cancelar/ })).not.toBeInTheDocument();
     });
 
-    it('"Ver en Despacho" navega a /despacho', async () => {
-        await renderView([makeOrder({ status: 'In Preparation', origin: 'interno' })], '/pedidos?tab=en-preparacion');
+    it('"Ver en Despacho" abre el panel del pedido: /despacho?pedido=<id>', async () => {
+        await renderView([makeOrder({ id: 'ord-77', status: 'In Preparation', origin: 'interno' })], '/pedidos?tab=en-preparacion');
         await openMenu();
         await userEvent.click(screen.getByRole('menuitem', { name: 'Ver en Despacho' }));
         expect(await screen.findByText('PANTALLA DESPACHO')).toBeInTheDocument();
+        expect(screen.getByTestId('where')).toHaveTextContent('/despacho?pedido=ord-77');
     });
 });
 

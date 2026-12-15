@@ -4,7 +4,46 @@ import {
     toPhoneDigits,
     buildCustomerSearchFilter,
     buildOrderSearchFilter,
+    applyOrderFilters,
 } from './orderSearch';
+
+/** Query falso que registra las llamadas de filtro (cada metodo devuelve el mismo objeto). */
+const recorder = () => {
+    const calls: Array<[string, ...unknown[]]> = [];
+    const q = {
+        eq: (...a: unknown[]) => { calls.push(['eq', ...a]); return q; },
+        is: (...a: unknown[]) => { calls.push(['is', ...a]); return q; },
+        gte: (...a: unknown[]) => { calls.push(['gte', ...a]); return q; },
+        lte: (...a: unknown[]) => { calls.push(['lte', ...a]); return q; },
+    };
+    return { q, calls };
+};
+
+describe('applyOrderFilters - handledBy (R3a)', () => {
+    it("'none' -> is(handled_by, null)", () => {
+        const { q, calls } = recorder();
+        applyOrderFilters(q, { handledBy: 'none' });
+        expect(calls).toEqual([['is', 'handled_by', null]]);
+    });
+
+    it('id -> eq(handled_by, id)', () => {
+        const { q, calls } = recorder();
+        applyOrderFilters(q, { handledBy: 'u7' });
+        expect(calls).toEqual([['eq', 'handled_by', 'u7']]);
+    });
+
+    it('sin handledBy no agrega filtro de despachador', () => {
+        const { q, calls } = recorder();
+        applyOrderFilters(q, { status: 'Approved' });
+        expect(calls).toEqual([['eq', 'status', 'Approved']]);
+    });
+
+    it('convive con vendedor (seller_id) sin pisarlo', () => {
+        const { q, calls } = recorder();
+        applyOrderFilters(q, { sellerId: 's1', handledBy: 'none' });
+        expect(calls).toEqual([['eq', 'seller_id', 's1'], ['is', 'handled_by', null]]);
+    });
+});
 
 describe('sanitizeSearchTerm', () => {
     it('quita caracteres especiales de PostgREST: , ( ) * % \\ : y comillas', () => {

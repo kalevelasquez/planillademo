@@ -1,6 +1,30 @@
 import { describe, it, expect } from 'vitest';
-import { checkPermissions, canAssignRole } from './permissionUtils';
+import { checkPermissions, canAssignRole, getUserRoles } from './permissionUtils';
 import { ROLES } from '../config/constants';
+
+describe('getUserRoles (R3a)', () => {
+    it('incluye el rol primario (role string) y los roles (array), sin duplicados', () => {
+        expect(getUserRoles({ role: 'admin', roles: ['admin', 'supervisor'] }).sort()).toEqual(['admin', 'supervisor']);
+    });
+
+    it('role como array (user_profiles.role es text[])', () => {
+        expect(getUserRoles({ role: ['despachador', 'supervisor'] }).sort()).toEqual(['despachador', 'supervisor']);
+    });
+
+    it('normaliza mayusculas y espacios y descarta vacios', () => {
+        expect(getUserRoles({ role: ' Admin ', roles: ['', 'VENDEDOR'] }).sort()).toEqual(['admin', 'vendedor']);
+    });
+
+    it('roles como string unico', () => {
+        expect(getUserRoles({ roles: 'despachador' })).toEqual(['despachador']);
+    });
+
+    it('perfil nulo, indefinido o sin roles -> []', () => {
+        expect(getUserRoles(null)).toEqual([]);
+        expect(getUserRoles(undefined)).toEqual([]);
+        expect(getUserRoles({})).toEqual([]);
+    });
+});
 
 describe('permissionUtils - Role Based Access Control (CA1)', () => {
     it('should grant full access to ADMIN', () => {

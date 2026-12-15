@@ -38,6 +38,8 @@ export const applyOrderFilters = <Q extends FilterableQuery>(query: Q, filters?:
     if (filters.channel === 'whatsapp') q = q.eq('channel', 'whatsapp');
     if (filters.sellerId === 'none') q = q.is('seller_id', null);
     else if (filters.sellerId) q = q.eq('seller_id', filters.sellerId);
+    if (filters.handledBy === 'none') q = q.is('handled_by', null);
+    else if (filters.handledBy) q = q.eq('handled_by', filters.handledBy);
     return q as Q;
 };
 

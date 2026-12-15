@@ -5,7 +5,7 @@ import { useNavBadgesStore } from '../store/navBadgesStore';
 import type { Permission } from '../services/permissionService';
 
 /**
- * Badges del menu (Pedidos = Pending, Despacho = Approved). Los permisos los aporta el
+ * Badges del menu (Pedidos = Pending, Despacho = Approved + In Preparation). Los permisos los aporta el
  * llamador (MainLayout ya los carga) para no duplicar el fetch. Refresca al montar y en
  * cada cambio de ruta; los errores se degradan en el store (sin badge, sin throw).
  */

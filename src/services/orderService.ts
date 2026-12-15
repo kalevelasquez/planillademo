@@ -56,6 +56,8 @@ export interface OrderDTO {
     customer_id: string | null;
     seller_id: string | null;
     handled_by: string | null;
+    /** R3a: momento de la entrega (ventana de 7 dias de Entregados). */
+    delivered_at?: string | null;
     tenant_id?: string;
     customers: {
         id: string;
@@ -95,6 +97,8 @@ export interface OrderItemDetail {
         caliber: string | null;
         quality: string | null;
         shipment_number?: string | null;
+        /** R3a: foto del producto en el panel de despacho. */
+        image_url?: string | null;
     } | null;
 }
 
@@ -120,6 +124,8 @@ export interface OrderFilters {
     channel?: 'web' | 'whatsapp';
     /** R2a: id de vendedor, o 'none' = sin asignar (seller_id null). */
     sellerId?: string;
+    /** R3a: despachador (`handled_by`, user_profiles): id, o 'none' = sin despachador (handled_by null). */
+    handledBy?: string;
     /** R2a: orden por created_at ascendente (Por aprobar = mas antiguo primero). */
     ascending?: boolean;
     /** R2a: incluye order_items + products (disponibilidad) en el select. */
@@ -178,6 +184,17 @@ export interface AssignResultItem {
     orderNumber: string | null;
 }
 
+/**
+ * R3a: la transicion de despacho no afecto ninguna fila porque el pedido ya cambio de estado
+ * (otro usuario lo movio). Es solo deteccion en el cliente; la guarda real en DB llega en R3b.
+ */
+export class DispatchStaleError extends Error {
+    constructor() {
+        super('dispatch_stale');
+        this.name = 'DispatchStaleError';
+    }
+}
+
 const BLANK_REASON = /^[\s\u00a0]*$/;
 
 /** Columnas del listado y de la exportacion de pedidos (incluye `origin` y `channel` para los chips). */
@@ -191,6 +208,36 @@ export const ORDER_LIST_SELECT =
 export const ORDER_WITH_ITEMS_SELECT =
     ORDER_LIST_SELECT +
     ', order_items(id, product_id, quantity, unit_price, total_price, products(id, name, caliber, quality, shipment_number, available_quantity, status))';
+
+/**
+ * R3a Despacho: tarjeta + panel lateral con UNA consulta (el panel no vuelve a la red al abrirse):
+ * cliente con direccion/contacto, vendedor, despachador y items con producto e imagen.
+ */
+export const DISPATCH_SELECT =
+    'id, order_number, created_at, status, origin, channel, customer_id, seller_id, handled_by, ' +
+    'notes, total_amount, delivered_at, tenant_id, ' +
+    'customers(id, business_name, contact_name, phone, address, department, municipality), ' +
+    'creator:user_profiles!orders_seller_id_fkey(full_name), ' +
+    'dispatcher:user_profiles!orders_handled_by_fkey(full_name), ' +
+    'order_items(id, quantity, products(id, name, caliber, quality, shipment_number, image_url))';
+
+/** Una consulta de columna del tablero de Despacho (las reglas las construye `buildColumnQueries`). */
+export interface DispatchColumnQueryInput<C extends string = string> {
+    column: C;
+    filters: OrderFilters;
+    orderBy: 'created_at' | 'delivered_at';
+    ascending: boolean;
+    /** ISO: solo Entregados sin rango de fechas (delivered_at >= since). */
+    deliveredSince?: string;
+    limit: number;
+}
+
+/** Resultado de una columna: las filas cargadas, el total filtrado y su error aislado (si fallo). */
+export interface DispatchColumnResult {
+    data: OrderDTO[];
+    count: number;
+    error: unknown;
+}
 
 const TAB_COUNT_STATUSES = [
     ['por-aprobar', ORDER_STATUS.PENDING],
@@ -687,88 +734,57 @@ export const orderService = {
 
     /**
      * DISPATCHER METHODS
+     *
+     * R3a: las 3 columnas del tablero en 1+3 consultas. La busqueda se resuelve UNA vez (pre-consulta de
+     * clientes, sanitizada) y se reutiliza; cada columna trae filas `range(0, limit-1)` + `count` exacto del
+     * MISMO filtro. Un error en una columna NO tumba a las demas (queda en su `error`).
      */
-    async fetchOrdersForDispatch(
+    async getDispatchColumns<C extends string>(
         tenantId: string,
-        page: number = 1,
-        searchQuery: string = '',
-        limit: number = 20,
-        filters?: OrderFilters,
-        sortBy: string = 'created_at',
-        ascending: boolean = false
-    ): Promise<{ data: OrderDTO[], count: number }> {
-        const from = (page - 1) * limit;
-        const to = from + limit - 1;
+        searchQuery: string,
+        queries: DispatchColumnQueryInput<C>[]
+    ): Promise<Record<C, DispatchColumnResult>> {
+        const searchFilter = await resolveSearchFilter(tenantId, searchQuery, 50);
 
-        // Ayer para incluir cancelaciones recientes si se desea
-        const yesterday = new Date();
-        yesterday.setHours(yesterday.getHours() - 24);
+        const entries = await Promise.all(queries.map(async (cq): Promise<[C, DispatchColumnResult]> => {
+            try {
+                let query = supabase
+                    .from('orders')
+                    .select(DISPATCH_SELECT, { count: 'exact' })
+                    .eq('tenant_id', tenantId);
+                if (searchFilter) query = query.or(searchFilter);
+                query = applyOrderFilters(query, cq.filters);
+                if (cq.deliveredSince) query = query.gte('delivered_at', cq.deliveredSince);
 
-        // Base query con joins necesarios para despacho
-        let query = supabase
-            .from('orders')
-            .select(
-                'id, order_number, created_at, status, customer_id, notes, ' +
-                'subtotal, discount_type, discount_amount, total_amount, ' +
-                'customers(id, business_name, contact_name, phone, address, department, municipality, identification_number, internal_code), ' +
-                'creator:user_profiles!orders_seller_id_fkey(full_name), ' +
-                'dispatcher:user_profiles!orders_handled_by_fkey(full_name), ' +
-                'order_items(id, quantity, notes, ' +
-                'products(id, name, brand, caliber, quality, shipment_number))',
-                { count: 'exact' }
-            )
-            .eq('tenant_id', tenantId);
-
-        // Filtro de búsqueda extensible: por número de pedido o nombre de cliente
-        if (searchQuery) {
-            // Buscamos clientes que coincidan con el nombre
-            const { data: matchedCustomers } = await supabase
-                .from('customers')
-                .select('id')
-                .eq('tenant_id', tenantId)
-                .ilike('business_name', `%${searchQuery}%`);
-
-            const customerIds = (matchedCustomers ?? []).map(c => c.id);
-
-            if (customerIds.length > 0) {
-                // Buscamos por folio O por IDs de clientes encontrados
-                query = query.or(`order_number.ilike.%${searchQuery}%,customer_id.in.(${customerIds.map(id => `"${id}"`).join(',')})`);
-            } else {
-                // Solo por folio
-                query = query.ilike('order_number', `%${searchQuery}%`);
+                const { data, error, count } = await query
+                    .order(cq.orderBy, { ascending: cq.ascending })
+                    .range(0, cq.limit - 1);
+                if (error) throw error;
+                return [cq.column, { data: (data ?? []) as unknown as OrderDTO[], count: count ?? 0, error: null }];
+            } catch (error) {
+                Logger.error('Error al cargar columna de despacho', { tenantId, column: cq.column }, error);
+                return [cq.column, { data: [], count: 0, error }];
             }
-        }
+        }));
 
-        // Filtros de Estado (Si no hay filtro específico, usamos el set de despacho: Approved + In Preparation + Delivered)
-        if (filters?.status) {
-            query = query.eq('status', filters.status);
-        } else {
-            // Default Dispatch View: Pendientes de entrega, en proceso o entregados recientemente
-            query = query.or(`status.in.("${ORDER_STATUS.APPROVED}","${ORDER_STATUS.IN_PREPARATION}","${ORDER_STATUS.DELIVERED}"),and(status.eq.${ORDER_STATUS.CANCELLED},created_at.gte.${yesterday.toISOString()})`);
-        }
-
-        // Filtros de Fecha (US-HIS-01 / US-ORD-07)
-        if (filters?.dateFrom) {
-            query = query.gte('created_at', `${filters.dateFrom}T00:00:00`);
-        }
-        if (filters?.dateTo) {
-            query = query.lte('created_at', `${filters.dateTo}T23:59:59`);
-        }
-
-        const { data, error, count } = await query
-            .order(sortBy, { ascending })
-            .range(from, to);
-
-        if (error) throw error;
-
-        return {
-            data: data as unknown as OrderDTO[],
-            count: count || 0
-        };
+        return Object.fromEntries(entries) as Record<C, DispatchColumnResult>;
     },
 
+    /** R3a: un pedido para el panel (deep link / realtime fuera de las columnas cargadas); null si no existe o no hay acceso. */
+    async getDispatchOrder(orderId: string, tenantId: string): Promise<OrderDTO | null> {
+        const { data, error } = await supabase
+            .from('orders')
+            .select(DISPATCH_SELECT)
+            .eq('id', orderId)
+            .eq('tenant_id', tenantId)
+            .maybeSingle();
+        if (error) throw error;
+        return (data as unknown as OrderDTO | null) ?? null;
+    },
+
+    /** Approved -> In Preparation; `handled_by` = quien empieza. 0 filas (otro usuario lo cambio antes) -> DispatchStaleError. */
     async startPreparation(orderId: string, userId: string): Promise<void> {
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('orders')
             .update({
                 status: ORDER_STATUS.IN_PREPARATION,
@@ -776,22 +792,27 @@ export const orderService = {
                 shipped_at: new Date().toISOString()
             })
             .eq('id', orderId)
-            .eq('status', ORDER_STATUS.APPROVED);
+            .eq('status', ORDER_STATUS.APPROVED)
+            .select('id');
 
         if (error) throw error;
+        if (!data || data.length === 0) throw new DispatchStaleError();
     },
 
+    /** In Preparation -> Delivered. 0 filas (otro usuario lo cambio antes) -> DispatchStaleError. */
     async completeDelivery(orderId: string): Promise<void> {
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('orders')
             .update({
                 status: ORDER_STATUS.DELIVERED,
                 delivered_at: new Date().toISOString()
             })
             .eq('id', orderId)
-            .eq('status', ORDER_STATUS.IN_PREPARATION);
+            .eq('status', ORDER_STATUS.IN_PREPARATION)
+            .select('id');
 
         if (error) throw error;
+        if (!data || data.length === 0) throw new DispatchStaleError();
     },
 
     async cancelOrder(orderId: string): Promise<void> {
@@ -803,6 +824,25 @@ export const orderService = {
             .eq('id', orderId);
 
         if (error) throw error;
+    },
+
+    /**
+     * R3a (Despacho): cancela SOLO si el pedido sigue Approved / In Preparation. 0 filas (otro usuario ya lo
+     * entrego o cancelo) -> DispatchStaleError. Es un wrapper aparte para no tocar `cancelOrder`, que otras
+     * pantallas (Pedidos/Detalle) usan legitimamente sobre otros estados.
+     */
+    async cancelDispatchOrder(orderId: string): Promise<void> {
+        const { data, error } = await supabase
+            .from('orders')
+            .update({
+                status: ORDER_STATUS.CANCELLED,
+            })
+            .eq('id', orderId)
+            .in('status', [ORDER_STATUS.APPROVED, ORDER_STATUS.IN_PREPARATION])
+            .select('id');
+
+        if (error) throw error;
+        if (!data || data.length === 0) throw new DispatchStaleError();
     },
 
     async deleteOrder(orderId: string): Promise<void> {

@@ -173,7 +173,7 @@ export const OrderListView: React.FC<{
             case 'assignSeller': return setAssignTarget([order]);
             case 'sendWhatsApp': return setSharingOrder(order);
             case 'viewPdf': return void handleViewOrder(order);
-            case 'viewDispatch': return navigate('/despacho');
+            case 'viewDispatch': return navigate(`/despacho?pedido=${encodeURIComponent(order.id)}`);
             case 'cancel': return void handleCancelOrder(order.id, done);
         }
     };
