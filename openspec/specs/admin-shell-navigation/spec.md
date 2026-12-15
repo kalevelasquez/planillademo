@@ -52,7 +52,7 @@ Structure (validated against AdminApp):
 
 ### Requirement: Nav coverage (no route lost)
 
-Every route reachable from the navigation before this change MUST remain reachable from the nav model for the same users (same gating). Flow routes not in the nav today (`/pedidos/web`, `/pedidos/:id`, `/catalogo`, `/resumen-pedido`, `/perfil`) MUST remain reachable exactly as today.
+Every route reachable from the navigation before this change MUST remain reachable from the nav model for the same users (same gating). Flow routes not in the nav today (`/pedidos/:id`, `/catalogo`, `/resumen-pedido`, `/perfil`) MUST remain reachable exactly as today. `/pedidos/web` is no longer a screen: it MUST redirect to `/pedidos`.
 
 #### Scenario: Previously reachable routes still reachable
 
@@ -227,3 +227,19 @@ The mobile bottom nav and drawer MUST be restyled and built from `buildNavSectio
 - GIVEN `countByStatus` rejects or returns `{ error }`
 - WHEN `useNavBadges` runs
 - THEN no badge is shown, no error propagates, and the sidebar renders normally
+
+### Requirement: Legacy `/pedidos/web` redirect
+
+Navigating to `/pedidos/web` MUST redirect to `/pedidos` with the Por aprobar tab active. Breadcrumb for `/pedidos` MUST be "Teknergy / Pedidos"; no "Pedidos web" title MUST remain.
+
+#### Scenario: Old bookmark
+
+- GIVEN a user opens `/pedidos/web`
+- WHEN the router resolves
+- THEN they land on `/pedidos` with Por aprobar active
+
+#### Scenario: Breadcrumb
+
+- GIVEN pathname `/pedidos`
+- WHEN the resolver runs
+- THEN it returns the Pedidos title
