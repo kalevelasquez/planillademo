@@ -184,7 +184,7 @@ The mobile bottom nav and drawer MUST be restyled and built from `buildNavSectio
 
 ### Requirement: Nav badges
 
-`orderService.countByStatus(tenantId, status)` MUST perform a head-only exact count (`select('id', { count: 'exact', head: true })`) filtered by `tenant_id` and `status`, returning a number. `useNavBadges` MUST provide: Pedidos badge = count of `ORDER_STATUS.PENDING`; Despacho badge = count of `ORDER_STATUS.APPROVED`; each fetched only if the user can view that resource. A zero count MUST render no badge. Any error MUST degrade silently (no badge, no thrown error, no UI crash). Badges render in the lime accent on the dark sidebar.
+`orderService.countByStatus(tenantId, status)` MUST perform a head-only exact count (`select('id', { count: 'exact', head: true })`) filtered by `tenant_id` and `status`, returning a number. `useNavBadges` MUST provide: Pedidos badge = count of `ORDER_STATUS.PENDING`; Despacho badge = count of `ORDER_STATUS.APPROVED` plus count of `ORDER_STATUS.IN_PREPARATION`; each fetched only if the user can view that resource. A zero count MUST render no badge. Any error MUST degrade silently (no badge, no thrown error, no UI crash). Badges render in the lime accent on the dark sidebar.
 
 #### Scenario: Count service filters
 
@@ -206,7 +206,13 @@ The mobile bottom nav and drawer MUST be restyled and built from `buildNavSectio
 
 #### Scenario: Despacho badge
 
-- GIVEN 3 Approved orders and the user can view `despacho`
+- GIVEN 9 Approved and 2 In Preparation orders and the user can view `despacho`
+- WHEN the sidebar renders
+- THEN Despacho shows badge `11`
+
+#### Scenario: Only one status present
+
+- GIVEN 0 Approved and 3 In Preparation orders
 - WHEN the sidebar renders
 - THEN Despacho shows badge `3`
 
@@ -220,7 +226,7 @@ The mobile bottom nav and drawer MUST be restyled and built from `buildNavSectio
 
 - GIVEN a user who cannot view `despacho`
 - WHEN `useNavBadges` runs
-- THEN no Approved count query is issued and no Despacho badge exists
+- THEN no Approved or In Preparation count query is issued and no Despacho badge exists
 
 #### Scenario: Failure degrades silently
 
