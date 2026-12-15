@@ -13,6 +13,8 @@ interface RouteMeta {
     titleKey: string;
     descKey?: string;
     showQuincena?: boolean;
+    /** R7a: la vista pinta su propio header (PageHeader); el layout no renderiza titulo ni selector. */
+    ownHeader?: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface RouteMeta {
  */
 const ROUTES: RouteMeta[] = [
     { path: '/planilla', titleKey: 'quincenas.home_title', showQuincena: true },
-    { path: '/planilla/empleados', titleKey: 'empleados.header_title', descKey: 'empleados.header_desc', showQuincena: true },
+    { path: '/planilla/empleados', titleKey: 'empleados.header_title', descKey: 'empleados.header_desc', ownHeader: true },
     { path: '/planilla/historial', titleKey: 'quincenas.historial_title', descKey: 'quincenas.historial_desc' },
     { path: '/planilla/horas-extras', titleKey: 'horasExtras.dashboard_title', descKey: 'horasExtras.dashboard_desc', showQuincena: true },
     { path: '/planilla/viaticos', titleKey: 'viaticos.dashboard_title', descKey: 'viaticos.dashboard_desc', showQuincena: true },
@@ -100,6 +102,7 @@ export const PlanillaLayout: React.FC = () => {
     const title = t((meta?.titleKey ?? 'quincenas.home_title') as any);
     const description = meta?.descKey ? t(meta.descKey as any) : undefined;
     const showQuincena = Boolean(meta?.showQuincena) && quincenasOrdenadas.length > 0;
+    const ownHeader = Boolean(meta?.ownHeader);
 
     const outletContext = useMemo<PlanillaOutletContext>(
         () => ({ quincenaId, quincena, quincenaLabel: quincena?.etiqueta_estandar ?? '', quincenaCerrada }),
@@ -117,7 +120,7 @@ export const PlanillaLayout: React.FC = () => {
                 `print:static` y no `print:hidden` porque este bloque sí trae contenido útil
                 para el PDF exportado (quincena/título), a diferencia de la sidebar/toolbar que
                 son puro chrome de pantalla sin valor informativo. */}
-            <div className="sticky top-0 z-20 print:static bg-white border-b border-border shadow-sm">
+            {!ownHeader && <div className="sticky top-0 z-20 print:static bg-white border-b border-border shadow-sm">
                 <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-sm">
                     <div className="flex flex-col">
                         <p className="text-[10px] font-bold uppercase tracking-widest text-text-secondary">
@@ -169,7 +172,7 @@ export const PlanillaLayout: React.FC = () => {
                         </div>
                     )}
                 </div>
-            </div>
+            </div>}
 
             <div className="flex-1 py-lg">
                 {/* IMPL-155 — cada vista de Planilla se carga con React.lazy (ver App.tsx); sin

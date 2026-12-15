@@ -1,5 +1,6 @@
 import { supabase } from '../config/supabaseClient';
 import type { TipoAnticipo } from '../utils/anticiposUtils';
+import { fetchAllInChunks } from './supabaseChunks';
 
 export interface Anticipo {
     id: string;
@@ -21,6 +22,9 @@ export interface Anticipo {
     created_at: string;
     updated_at: string;
 }
+
+/** Columnas que necesita la lista de empleados de un anticipo activo (R7a). */
+export type AnticipoActivoResumen = Pick<Anticipo, 'empleado_id' | 'monto_total' | 'monto_pagado' | 'monto_cuota'>;
 
 export interface NuevoAnticipo {
     empleadoId: string;
@@ -58,6 +62,20 @@ export const anticiposService = {
             .eq('estado', 'activo');
         if (error) throw error;
         return data || [];
+    },
+
+    /** R7a (D3) — saldo y cuota de los anticipos activos de todo el tenant para el KPI y la linea
+     * "Anticipo activo" de la lista de empleados. Filtrado por `estado='activo'` y paginado de a
+     * 1000 (los saldados se acumulan y el tope de PostgREST truncaria un `getTodos`). */
+    async getActivosResumen(): Promise<AnticipoActivoResumen[]> {
+        return fetchAllInChunks<AnticipoActivoResumen>((from, to) =>
+            supabase
+                .from('planilla_anticipos')
+                .select('empleado_id, monto_total, monto_pagado, monto_cuota')
+                .eq('estado', 'activo')
+                .order('id', { ascending: true })
+                .range(from, to)
+        );
     },
 
     async getTodos(): Promise<Anticipo[]> {

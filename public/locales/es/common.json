@@ -258,6 +258,63 @@
         "warning_item_horas_extra": "Horas extra ya confirmadas de la quincena actual: ${{monto}} sin liquidar",
         "warning_item_descuento_indefinido": "Descuento {{codigo}}: indefinido",
         "warning_compromisos_activos_disclaimer": "esta alerta es informativa y no bloquea la liquidación",
+        "lista": {
+            "eyebrow": "PLANILLA",
+            "titulo": "Empleados",
+            "descripcion": "Directorio del personal, sus anticipos activos y acciones rápidas por empleado.",
+            "kpis": {
+                "en_planilla": "En planilla",
+                "por_departamento": "Por departamento",
+                "anticipos_activos": "Anticipos activos",
+                "nuevos": "Nuevos",
+                "todos_activos": "Todos activos",
+                "fuera_de_planilla_one": "{{count}} fuera de planilla",
+                "fuera_de_planilla_other": "{{count}} fuera de planilla",
+                "y_mas_one": "y {{count}} más",
+                "y_mas_other": "y {{count}} más",
+                "n_empleados_one": "{{count}} empleado",
+                "n_empleados_other": "{{count}} empleados",
+                "ingresaron_este_mes": "Ingresaron este mes",
+                "error": "No se pudieron cargar los indicadores."
+            },
+            "filtros": {
+                "buscar": "Buscar por nombre, cargo, departamento o código...",
+                "estado": "Estado",
+                "estado_activos": "Activos",
+                "estado_inactivos": "Inactivos",
+                "estado_liquidados": "Liquidados",
+                "estado_todos": "Todos",
+                "departamento": "Departamento",
+                "todos": "Todos",
+                "sin_departamento": "Sin departamento"
+            },
+            "fila": {
+                "anticipo_activo": "Anticipo activo · {{monto}}/quincena"
+            },
+            "menu": {
+                "trigger": "Acciones de {{nombre}}",
+                "ver_perfil": "Ver perfil",
+                "registrar_incidencia": "Registrar incidencia",
+                "registrar_anticipo": "Registrar anticipo",
+                "editar_datos": "Editar datos",
+                "dar_de_baja": "Dar de baja",
+                "reason_rol": "Requiere rol de administrador o preparador de planilla",
+                "reason_no_activo": "Solo disponible para empleados activos",
+                "reason_sin_permiso": "No tienes permiso para esta acción"
+            },
+            "incidencia": {
+                "titulo": "Registrar incidencia: {{nombre}}",
+                "cerrar": "Cerrar",
+                "descripcion": "Elige el tipo de incidencia que quieres registrar."
+            },
+            "baja": {
+                "titulo": "Dar de baja a {{nombre}}",
+                "descripcion": "Elige el nuevo estado del empleado. Podrás cambiarlo después desde su perfil.",
+                "inactivar": "Inactivar",
+                "liquidar": "Liquidar",
+                "confirmar": "Dar de baja"
+            }
+        },
         "field_sueldo": "Sueldo Mensual",
         "field_tipo_afiliacion": "Tipo de Afiliación",
         "field_numero_afiliacion_afp": "Número de Afiliación AFP",

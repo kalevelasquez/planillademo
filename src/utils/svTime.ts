@@ -34,6 +34,15 @@ export const svMidnightMs = (now: Date, daysAgo: number): number => {
     return Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate() - daysAgo) - SV_OFFSET_MS;
 };
 
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/** Mes calendario SV de `now` como fechas `YYYY-MM-DD` (inclusivas), aptas para columnas `date`. */
+export function svMonthBounds(now: Date): TimeRange {
+    const { year, month } = svParts(now);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return { start: `${year}-${pad2(month)}-01`, end: `${year}-${pad2(month)}-${pad2(lastDay)}` };
+}
+
 /** Limites del dia SV: `end` = siguiente medianoche - 1 ms (inclusivo; coincide con el `BETWEEN` del RPC). */
 export function svDayBounds(now: Date, daysAgo = 0): TimeRange {
     return {

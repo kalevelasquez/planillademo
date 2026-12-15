@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { svParts, svDayBounds } from './svTime';
+import { svParts, svDayBounds, svMonthBounds } from './svTime';
 
 const utc = (s: string) => new Date(s);
 
@@ -42,5 +42,22 @@ describe('svDayBounds', () => {
     });
     it('cruza mes con daysAgo', () => {
         expect(svDayBounds(utc('2026-12-02T15:00:00Z'), 3).start).toBe('2026-11-29T06:00:00.000Z');
+    });
+});
+
+describe('svMonthBounds (mes calendario SV, fechas YYYY-MM-DD)', () => {
+    it('21:00 SV del 31 dic (03:00Z del 1 ene) sigue siendo diciembre', () => {
+        expect(svMonthBounds(utc('2027-01-01T03:00:00Z'))).toEqual({ start: '2026-12-01', end: '2026-12-31' });
+    });
+    it('05:59:59Z del 1 ene = 23:59 SV del 31 dic: diciembre; 06:00Z ya es enero', () => {
+        expect(svMonthBounds(utc('2027-01-01T05:59:59Z'))).toEqual({ start: '2026-12-01', end: '2026-12-31' });
+        expect(svMonthBounds(utc('2027-01-01T06:00:00Z'))).toEqual({ start: '2027-01-01', end: '2027-01-31' });
+    });
+    it('febrero: bisiesto 29 dias, no bisiesto 28', () => {
+        expect(svMonthBounds(utc('2028-02-15T15:00:00Z'))).toEqual({ start: '2028-02-01', end: '2028-02-29' });
+        expect(svMonthBounds(utc('2027-02-15T15:00:00Z'))).toEqual({ start: '2027-02-01', end: '2027-02-28' });
+    });
+    it('mes de 30 dias', () => {
+        expect(svMonthBounds(utc('2026-11-10T15:00:00Z'))).toEqual({ start: '2026-11-01', end: '2026-11-30' });
     });
 });

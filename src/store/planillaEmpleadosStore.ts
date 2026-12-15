@@ -46,7 +46,8 @@ export const usePlanillaEmpleadosStore = create<PlanillaEmpleadosState>((set, ge
     totalPages: 1,
     hasMore: false,
     searchQuery: '',
-    filters: {},
+    // R7a (D6): la lista abre en "Activos"; "Todos" se expresa como `estado: undefined`.
+    filters: { estado: 'activo' },
     indicadores: null,
     isLoadingIndicadores: false,
     indicadoresError: null,

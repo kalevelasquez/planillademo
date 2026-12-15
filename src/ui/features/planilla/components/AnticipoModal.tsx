@@ -60,6 +60,9 @@ interface AnticipoModalProps {
      * calculando ahora), no contra ninguna que el usuario esté simplemente mirando. */
     quincenaActivaFechaInicio?: string;
     quincenaActivaFechaFin?: string;
+    /** R7a (D9): empleado preseleccionado (acción "Registrar anticipo" de la lista). Con él el modal abre en
+     * modo manual para que se vea; sin él, el comportamiento es el de siempre (panel de captura IA). */
+    empleadoInicial?: EmpleadoActivo;
     onClose: () => void;
     onSaved: (anticipo: Anticipo) => void;
 }
@@ -69,17 +72,17 @@ interface AnticipoModalProps {
  * mismo chrome de overlay que NuevaQuincenaModal/IncapacidadModal. Captura por IA en morado,
  * igual criterio ya adoptado en Viáticos Por Ruta (2da confirmación del mismo patrón).
  */
-export const AnticipoModal: React.FC<AnticipoModalProps> = ({ empleados, quincenaActivaFechaInicio, quincenaActivaFechaFin, onClose, onSaved }) => {
+export const AnticipoModal: React.FC<AnticipoModalProps> = ({ empleados, quincenaActivaFechaInicio, quincenaActivaFechaFin, empleadoInicial, onClose, onSaved }) => {
     const { t } = useTranslation();
     const { profile } = useAuthStore();
     const { showToast } = useToast();
 
-    const [empleadoSeleccionado, setEmpleadoSeleccionado] = useState<EmpleadoActivo | null>(null);
+    const [empleadoSeleccionado, setEmpleadoSeleccionado] = useState<EmpleadoActivo | null>(empleadoInicial ?? null);
     const [form, setForm] = useState(FORM_VACIO);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const [estadoIA, setEstadoIA] = useState<EstadoIA>('idle');
+    const [estadoIA, setEstadoIA] = useState<EstadoIA>(empleadoInicial ? 'manual' : 'idle');
     const [archivoCapturado, setArchivoCapturado] = useState<File | null>(null);
     const [confianzaIA, setConfianzaIA] = useState<number | null>(null);
     const [advertenciasIA, setAdvertenciasIA] = useState<string[]>([]);

@@ -10,9 +10,14 @@ test.describe('Empleados — Listado e Indicadores (IMPL-2)', () => {
         await loginAs(page, 'preparador');
         await page.goto('/planilla/empleados');
 
-        await expect(page.getByRole('heading', { name: 'Gestión de Empleados' })).toBeVisible();
-        await expect(page.getByText('Total', { exact: true })).toBeVisible();
-        await expect(page.getByText('Activos', { exact: true })).toBeVisible();
+        // R7a: encabezado propio de la pagina (sin el header compartido) y 4 KPIs nuevos.
+        await expect(page.getByRole('heading', { level: 1, name: 'Empleados' })).toBeVisible();
+        await expect(page.getByText('En planilla', { exact: true })).toBeVisible();
+        await expect(page.getByText('Por departamento', { exact: true })).toBeVisible();
+        await expect(page.getByText('Anticipos activos', { exact: true })).toBeVisible();
+        await expect(page.getByText('Nuevos', { exact: true })).toBeVisible();
+        // El Estado arranca en "Activos".
+        await expect(page.getByRole('combobox', { name: 'Estado' })).toHaveValue('activo');
     });
 });
 
@@ -26,7 +31,7 @@ test.describe('Empleados — el filtro de búsqueda sobrevive a navegar al detal
         await loginAs(page, 'preparador');
         await page.goto('/planilla/empleados');
 
-        const searchBox = page.getByPlaceholder('Buscar por nombre, cargo, departamento o código...');
+        const searchBox = page.getByPlaceholder('Buscar por nombre, cargo, departamento o código...'); // mismo texto en R7a (empleados.lista.filtros.buscar)
         await searchBox.fill('a');
         await page.waitForTimeout(500); // debounce de 300ms + margen para que la tabla se re-renderice
 

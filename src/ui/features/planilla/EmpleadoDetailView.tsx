@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, User, Phone, Briefcase, DollarSign, Landmark, AlertTriangle, AlertCircle, MoreVertical, UserCheck, UserX, FileCheck, Trash2 } from 'lucide-react';
@@ -15,11 +15,8 @@ import { departamentosService, type ColorKey } from '../../../services/departame
 import { useBancosStore } from '../../../store/bancosStore';
 import { useTiposContratoStore } from '../../../store/tiposContratoStore';
 import { useQuincenasStore } from '../../../store/quincenasStore';
-import { anticiposService, type Anticipo } from '../../../services/anticiposService';
-import { descuentosService, type Descuento } from '../../../services/descuentosService';
-import { horasExtrasManualService, type HorasExtrasManualRow } from '../../../services/horasExtrasManualService';
+import { useCompromisosActivos } from './hooks/useCompromisosActivos';
 import { planillaEmpleadosService } from '../../../services/planillaEmpleadosService';
-import { encontrarQuincenaActiva } from '../../../utils/quincenaUtils';
 import { fmtSueldo } from '../../../utils/sueldoUtils';
 import { ROLES } from '../../../config/constants';
 import { InputField } from '../../components/InputField';
@@ -76,7 +73,7 @@ export const EmpleadoDetailView: React.FC = () => {
     const { cargos, fetchCargos, upsertCargo } = useCargosStore();
     const { bancos, fetchBancos } = useBancosStore();
     const { tiposContrato, fetchTiposContrato } = useTiposContratoStore();
-    const { quincenas, fetchQuincenas } = useQuincenasStore();
+    const { fetchQuincenas } = useQuincenasStore();
     const { profile } = useAuthStore();
     const { showToast } = useToast();
     const roles = Array.isArray(profile?.roles) ? profile.roles : profile?.role ? [profile.role] : [];
@@ -142,52 +139,17 @@ export const EmpleadoDetailView: React.FC = () => {
             : []),
     ];
 
-    const quincenaActiva = useMemo(() => encontrarQuincenaActiva(quincenas), [quincenas]);
-
     // US-ANT-07/US-DESC-06 (IMPL-83/IMPL-84) CA1/CA3, extendido a Horas Extras (IMPL-23 CA5/
-    // IMPL-25) — alerta informativa (no bloquea el guardado, mismo criterio que
-    // fechaIngresoChanged) de anticipos, descuentos Y horas extra ya confirmadas de la
-    // quincena activa al pasar el empleado a inactivo. Sin esta alerta, esas horas quedaban
-    // confirmadas pero invisibles para el motor de cálculo (calcular_planilla_quincena solo
-    // recorre empleados activos) — un solo Banner combinando las 3 listas, no tres banners.
-    const [anticiposActivos, setAnticiposActivos] = useState<Anticipo[]>([]);
-    const [descuentosActivos, setDescuentosActivos] = useState<Descuento[]>([]);
-    const [horasExtrasPendientes, setHorasExtrasPendientes] = useState<HorasExtrasManualRow[]>([]);
-
+    // IMPL-25) — alerta informativa (no bloquea el guardado) de anticipos, descuentos Y horas
+    // extra ya confirmadas de la quincena activa al pasar el empleado a inactivo. La lógica vive
+    // en `useCompromisosActivos` (R7a D10, compartida con DarDeBajaModal).
     // IMPL-83 — el switch de estado dentro del formulario no es la única forma de inactivar:
-    // el menú "⋮" > Inactivar (confirmAccion === 'inactivar') también debe disparar esta misma
-    // verificación, o el usuario que usa esa vía nunca ve la alerta de compromisos activos.
-    useEffect(() => {
-        const necesitaVerificar = estadoActivoAInactivo || confirmAccion === 'inactivar' || confirmAccion === 'liquidar';
-        if (!necesitaVerificar || !formData.id) {
-            setAnticiposActivos([]); setDescuentosActivos([]); setHorasExtrasPendientes([]);
-            return;
-        }
-        anticiposService.getActivosPorEmpleado(formData.id)
-            .then(setAnticiposActivos)
-            .catch((err: unknown) => Logger.error('Error al verificar anticipos activos del empleado', { empleadoId: formData.id }, err));
-        descuentosService.getActivosPorEmpleado(formData.id)
-            .then(setDescuentosActivos)
-            .catch((err: unknown) => Logger.error('Error al verificar descuentos activos del empleado', { empleadoId: formData.id }, err));
-        if (quincenaActiva) {
-            horasExtrasManualService.getPorEmpleadoYQuincena(formData.id, quincenaActiva.id)
-                .then(setHorasExtrasPendientes)
-                .catch((err: unknown) => Logger.error('Error al verificar horas extra pendientes del empleado', { empleadoId: formData.id }, err));
-        } else {
-            setHorasExtrasPendientes([]);
-        }
-    }, [estadoActivoAInactivo, confirmAccion, formData.id, quincenaActiva]);
-
-    const tieneCompromisosActivos = anticiposActivos.length > 0 || descuentosActivos.length > 0 || horasExtrasPendientes.length > 0;
-    const compromisosDescripcion = [
-        ...anticiposActivos.map((a) => t('empleados.warning_item_anticipo', { vale: a.numero_vale, monto: (a.monto_total - a.monto_pagado).toFixed(2) })),
-        ...descuentosActivos.map((d) => d.monto_total !== null
-            ? t('empleados.warning_item_descuento', { codigo: d.codigo, monto: (d.monto_total - d.monto_pagado).toFixed(2) })
-            : t('empleados.warning_item_descuento_indefinido', { codigo: d.codigo })),
-        ...(horasExtrasPendientes.length > 0
-            ? [t('empleados.warning_item_horas_extra', { monto: horasExtrasPendientes.reduce((sum, h) => sum + h.monto_total, 0).toFixed(2) })]
-            : []),
-    ].join(' · ') + ' — ' + t('empleados.warning_compromisos_activos_disclaimer');
+    // el menú "⋮" > Inactivar/Liquidar también debe disparar esta misma verificación.
+    const necesitaVerificarCompromisos = estadoActivoAInactivo || confirmAccion === 'inactivar' || confirmAccion === 'liquidar';
+    const {
+        tieneCompromisos: tieneCompromisosActivos,
+        descripcion: compromisosDescripcion,
+    } = useCompromisosActivos(formData.id, necesitaVerificarCompromisos);
 
     useEffect(() => {
         if (!isCreating && id) loadEmpleado(id);

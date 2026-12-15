@@ -1,6 +1,8 @@
 import { supabase } from '../config/supabaseClient';
 import { normalizarTexto } from '../utils/fuzzyMatchUtils';
 import type { EmpleadoImportListo } from '../utils/empleadosExcelUtils';
+import { SIN_DEPARTAMENTO, pgrstInList } from '../utils/departamentoFiltro';
+import { fetchAllInChunks } from './supabaseChunks';
 
 export interface Empleado {
     id: string;
@@ -48,7 +50,14 @@ export interface Empleado {
 
 export interface EmpleadoFilters {
     estado?: 'activo' | 'inactivo' | 'liquidado';
+    /** Nombre exacto de un departamento del catalogo, o `SIN_DEPARTAMENTO` (R7a, D5). */
+    departamento?: string;
+    /** Nombres del catalogo de departamentos: lo necesita "Sin departamento" para armar `not.in`. */
+    catalogoDepartamentos?: string[];
 }
+
+/** Fila minima de `getResumenLista` (KPIs y conteos de chips, R7a D2). */
+export type EmpleadoResumenRow = Pick<Empleado, 'id' | 'estado' | 'departamento' | 'fecha_ingreso'>;
 
 export interface GetEmpleadosResult {
     data: Empleado[];
@@ -126,6 +135,18 @@ export const planillaEmpleadosService = {
             query = query.eq('estado', filters.estado);
         }
 
+        if (filters?.departamento === SIN_DEPARTAMENTO) {
+            const catalogo = filters.catalogoDepartamentos ?? [];
+            // Con catalogo vacio todo empleado esta "fuera del catalogo": no hay nada que filtrar.
+            // Segundo `or` (el primero es la busqueda): PostgREST une los parametros `or` de nivel
+            // superior con AND, asi que busqueda y Sin departamento se combinan (verificar en QA).
+            if (catalogo.length > 0) {
+                query = query.or(`departamento.is.null,departamento.eq.,departamento.not.in.${pgrstInList(catalogo)}`);
+            }
+        } else if (filters?.departamento) {
+            query = query.eq('departamento', filters.departamento);
+        }
+
         query = query.is('deleted_at', null).order('nombre_completo', { ascending: true });
 
         const from = (page - 1) * limit;
@@ -135,6 +156,22 @@ export const planillaEmpleadosService = {
 
         if (error) throw error;
         return { data: data || [], total: count ?? 0 };
+    },
+
+    /**
+     * R7a (D2): una sola lectura liviana de TODOS los empleados no eliminados (cualquier estado)
+     * que alimenta los KPIs y los conteos de chips via `buildEmpleadosResumen`. Paginada de a
+     * 1000 por el tope de PostgREST; un error se propaga (la UI muestra "—", nunca 0).
+     */
+    async getResumenLista(): Promise<EmpleadoResumenRow[]> {
+        return fetchAllInChunks<EmpleadoResumenRow>((from, to) =>
+            supabase
+                .from('planilla_empleados')
+                .select('id, estado, departamento, fecha_ingreso')
+                .is('deleted_at', null)
+                .order('id', { ascending: true })
+                .range(from, to)
+        );
     },
 
     /**
