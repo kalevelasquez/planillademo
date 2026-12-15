@@ -23,6 +23,8 @@ export interface RowActionsMenuProps {
     className?: string;
     /** Dentro de un SidePanel (z-[60]): menu z-[70] y backdrop z-[65] para quedar por encima. */
     elevated?: boolean;
+    /** Contenido del disparador (etiqueta + icono) en lugar del icono `MoreHorizontal`. El nombre accesible sigue siendo `triggerLabel`. */
+    triggerContent?: React.ReactNode;
 }
 
 const MENU_WIDTH_PX = 224; // w-[14rem]
@@ -35,6 +37,10 @@ interface Position {
     top?: number;
     bottom?: number;
 }
+
+// Clases LITERALES (Tailwind v4). El disparador con contenido no fija 8x8 para que no choque con `className`.
+const TRIGGER_ICON_CLASS = 'inline-flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30';
+const TRIGGER_CONTENT_CLASS = 'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-surface-paper px-3 text-sm font-semibold text-heading transition-colors hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30';
 
 const TONE_CLASS: Record<NonNullable<MenuItem['tone']>, string> = {
     default: 'text-heading',
@@ -49,6 +55,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
     presentation = 'popover',
     className = '',
     elevated = false,
+    triggerContent,
 }) => {
     const [position, setPosition] = useState<Position | null>(null);
     const [open, setOpen] = useState(false);
@@ -204,9 +211,9 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
                 aria-haspopup="menu"
                 aria-expanded={open}
                 onClick={toggle}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-heading focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${className}`}
+                className={`${triggerContent ? TRIGGER_CONTENT_CLASS : TRIGGER_ICON_CLASS} ${className}`}
             >
-                <MoreHorizontal size={18} />
+                {triggerContent ?? <MoreHorizontal size={18} />}
             </button>
             {open && createPortal(menu, document.body)}
         </>

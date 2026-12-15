@@ -48,6 +48,11 @@ export const ROLES = {
     APROBADOR_PLANILLA: 'aprobador_planilla'
 } as const;
 
+/** Umbral único de "stock bajo" (cajas): disponible < 40. Lo usan KPI, fila de inventario y catálogo del vendedor. */
+export const LOW_STOCK_THRESHOLD = 40;
+/** Un lote con stock y >= 24 días en bodega se considera "añejo". */
+export const AGED_LOT_DAYS = 24;
+
 export const EXCEL_HEADERS = {
     PRODUCTO: 'PRODUCTO',
     CALIBRE: 'CALIBRE',

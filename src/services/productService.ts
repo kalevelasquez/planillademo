@@ -72,6 +72,32 @@ export interface FilterOptions {
     shipmentNumbers: string[];
 }
 
+/** Orden del inventario (URL `orden`), ejecutado en servidor para que sea correcto entre paginas. */
+export type ProductSort = 'menos-stock' | 'mas-dias' | 'reciente';
+
+/** Argumento aditivo de `getProducts`: los callers sin él (catalogo, import, export) no cambian. */
+export interface GetProductsOptions {
+    sort?: ProductSort;
+    /** category_id (se prefiere a `filters.category`: sin pre-fetch por nombre y sin `ilike`). */
+    categoryId?: string;
+    /** Incluye `sku_sintetico` en la busqueda de texto. */
+    searchSku?: boolean;
+    /** Reemplaza el filtro `status`. `'unavailable'` ademas ignora `excludeHistorical` (chip "Dados de baja"). */
+    status?: Product['status'];
+}
+
+/** Fila minima del resumen global de inventario (KPIs, conteos por categoria, maximo de stock). */
+export interface InventorySummaryRow {
+    id: string;
+    status: Product['status'];
+    available_quantity: number;
+    price: number;
+    entry_date: string | null;
+    category_id: string | null;
+}
+
+const SUMMARY_CHUNK = 1000; // PostgREST max-rows
+
 /** CA8 US-INV-01 — Registro de auditoría de importación masiva */
 export interface InventoryImportRecord {
     id: string;
@@ -99,11 +125,17 @@ export const productService = {
         limit: number = 20,
         status: string | string[] | null = 'active',
         filters: FilterState = INITIAL_FILTERS,
-        excludeHistorical: boolean = false
+        excludeHistorical: boolean = false,
+        options: GetProductsOptions = {}
     ): Promise<{ data: Product[], count: number }> {
 
+        // "Dados de baja" (R4a): lista TODOS los `unavailable`, sin el recorte por ultima importacion.
+        const bypassHistorical = options.status === 'unavailable';
+        const useHistoricalFilter = excludeHistorical && !bypassHistorical;
+        const effectiveStatus = options.status ?? status;
+
         let latestImportId: string | null = null;
-        if (excludeHistorical) {
+        if (useHistoricalFilter) {
             const { data: importData } = await supabase
                 .from('inventory_imports')
                 .select('id')
@@ -117,22 +149,41 @@ export const productService = {
         // La unión ya existe en el select, usamos la sub-relación para el filtro
         let query = supabase
             .from('products')
-            .select('*, product_categories(name)', { count: 'exact' })
+            .select('*, product_categories(name)', { count: 'exact' });
+
+        if (options.sort === 'menos-stock') {
+            // `id` como desempate: hace estables las paginas de range().
+            query = query
+                .order('available_quantity', { ascending: true })
+                .order('id', { ascending: true });
+        } else if (options.sort === 'mas-dias') {
+            query = query
+                .order('entry_date', { ascending: true, nullsFirst: false })
+                .order('created_at', { ascending: true })
+                .order('id', { ascending: true });
+        } else if (options.sort === 'reciente') {
+            query = query
+                .order('entry_date', { ascending: false, nullsFirst: false })
+                .order('created_at', { ascending: false })
+                .order('id', { ascending: true });
+        } else {
             // Ordenamiento primario: shipment_number DESC (proxy de embarque más reciente)
             // Supabase ordena strings lexicográficamente; para números como string es correcto
             // para valores del tipo "EMB-001", "EMB-002", etc.
-            .order('shipment_number', { ascending: false })
-            .order('created_at', { ascending: false }); // Fallback secundario
+            query = query
+                .order('shipment_number', { ascending: false })
+                .order('created_at', { ascending: false }); // Fallback secundario
+        }
 
-        if (status) {
-            if (Array.isArray(status)) {
-                query = query.in('status', status);
+        if (effectiveStatus) {
+            if (Array.isArray(effectiveStatus)) {
+                query = query.in('status', effectiveStatus);
             } else {
-                query = query.eq('status', status);
+                query = query.eq('status', effectiveStatus);
             }
         }
 
-        if (excludeHistorical && latestImportId) {
+        if (useHistoricalFilter && latestImportId) {
             query = query.or(`status.neq.unavailable,last_import_id.eq.${latestImportId}`);
         }
 
@@ -142,7 +193,8 @@ export const productService = {
             const words = searchQuery.trim().split(/\s+/).filter(Boolean);
             const andConditions = words.map(word => {
                 const term = `%${word.replace(/[()[\],]/g, '')}%`;
-                return `or(name.ilike.${term},brand.ilike.${term},caliber.ilike.${term},quality.ilike.${term},shipment_number.ilike.${term})`;
+                const sku = options.searchSku ? `,sku_sintetico.ilike.${term}` : '';
+                return `or(name.ilike.${term},brand.ilike.${term},caliber.ilike.${term},quality.ilike.${term},shipment_number.ilike.${term}${sku})`;
             });
 
             if (andConditions.length > 0) {
@@ -156,8 +208,9 @@ export const productService = {
         // .from('products'). Solución: convertir el nombre en el UUID con una
         // query separada, luego .eq('category_id', id) en la query principal.
         // ilike() garantiza case-insensitive. maybeSingle() evita error si no existe.
-        let categoryId: string | null = null;
-        if (filters.category) {
+        // `options.categoryId` (R4a) gana: ya es el UUID, no hace falta resolver el nombre.
+        let categoryId: string | null = options.categoryId ?? null;
+        if (!options.categoryId && filters.category) {
             const { data: catRow } = await supabase
                 .from('product_categories')
                 .select('id')
@@ -187,6 +240,28 @@ export const productService = {
         })) as Product[];
 
         return { data: mappedData, count: count || 0 };
+    },
+
+    /**
+     * Resumen global del inventario en vigor (active + incomplete) con las columnas minimas para KPIs,
+     * conteos por categoria y maximo de stock. Pagina con range() de 1000 en 1000 por el tope de PostgREST
+     * (mismo bucle que getAllProductsForExport); `order('id')` mantiene los chunks estables.
+     */
+    async getInventorySummary(): Promise<InventorySummaryRow[]> {
+        const rows: InventorySummaryRow[] = [];
+        for (let from = 0; ; from += SUMMARY_CHUNK) {
+            const { data, error } = await supabase
+                .from('products')
+                .select('id,status,available_quantity,price,entry_date,category_id')
+                .in('status', ['active', 'incomplete'])
+                .order('id', { ascending: true })
+                .range(from, from + SUMMARY_CHUNK - 1);
+            if (error) throw error;
+            const chunk = (data || []) as InventorySummaryRow[];
+            rows.push(...chunk);
+            if (chunk.length < SUMMARY_CHUNK) break;
+        }
+        return rows;
     },
 
     /** Trae todas las categorías de la tabla maestra product_categories.

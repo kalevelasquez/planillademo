@@ -2993,6 +2993,123 @@
             "updated": "Product image updated.",
             "removed": "Product image removed.",
             "uploadAfterCreate": "The product was created, but the image could not be uploaded. You can add it from the inventory."
+        },
+        "list": {
+            "header": {
+                "eyebrow": "Operations",
+                "title": "Products",
+                "description": "Inventory by lot: stock, age and price of every shipment."
+            },
+            "actions": {
+                "importExport": "Import or export",
+                "register": "Register lot",
+                "close": "Close"
+            },
+            "kpi": {
+                "stockTotal": "Total stock",
+                "stockTotalHint": "boxes",
+                "value": "Warehouse value",
+                "valueHint": "stock × price",
+                "lowStock": "Low stock",
+                "lowStockHint": "lots under {{threshold}} boxes",
+                "aged": "Lots ≥ {{days}} days",
+                "agedHint": "with stock in the warehouse",
+                "groupLabel": "Inventory summary"
+            },
+            "chips": {
+                "label": "Categories",
+                "all": "All",
+                "baja": "Discontinued"
+            },
+            "search": {
+                "placeholder": "Search by product, code or lot",
+                "label": "Search products"
+            },
+            "sort": {
+                "label": "Sort by",
+                "menos-stock": "Lowest stock",
+                "mas-dias": "Longest in warehouse",
+                "reciente": "Most recent"
+            },
+            "table": {
+                "product": "Product",
+                "stock": "Stock",
+                "lot": "Lot",
+                "quality": "Quality",
+                "days": "In warehouse",
+                "price": "Price",
+                "actions": "Actions"
+            },
+            "row": {
+                "boxes_one": "{{count}} box",
+                "boxes_other": "{{count}} boxes",
+                "lowStock": "Low stock",
+                "perBox": "per box",
+                "daysValue": "{{count}} d",
+                "daysNA": "N/A",
+                "caliber": "Size {{caliber}}",
+                "unavailable": "Discontinued",
+                "noCode": "No code",
+                "entry": "Entered {{date}}",
+                "menuLabel": "Actions for lot {{name}}"
+            },
+            "menu": {
+                "detail": "View lot details",
+                "adjustStock": "Adjust stock",
+                "changePrice": "Change price",
+                "changePhoto": "Change photo",
+                "darDeBaja": "Discontinue",
+                "reactivar": "Reactivate"
+            },
+            "modals": {
+                "stock": {
+                    "title": "Adjust stock",
+                    "label": "Boxes available"
+                },
+                "price": {
+                    "title": "Change price",
+                    "label": "Price per box (USD)"
+                },
+                "photo": {
+                    "title": "Change photo",
+                    "hint": "The photo applies to every lot with the same product, size and quality."
+                },
+                "invalidValue": "Enter a valid number equal to or greater than 0.",
+                "save": "Save",
+                "cancel": "Cancel"
+            },
+            "confirm": {
+                "baja": {
+                    "title": "Discontinue this lot?",
+                    "message": "{{name}} (lot {{lot}}) will no longer be available for orders. You can reactivate it any time.",
+                    "confirm": "Discontinue"
+                },
+                "reactivar": {
+                    "title": "Reactivate this lot?",
+                    "message": "{{name}} (lot {{lot}}) will be available for orders again.",
+                    "confirm": "Reactivate"
+                }
+            },
+            "tabs": {
+                "label": "Inventory sections",
+                "inventario": "Inventory",
+                "cuarentena": "Quarantine",
+                "importaciones": "Imports"
+            },
+            "empty": {
+                "title": "No results",
+                "description": "Try another search or category."
+            },
+            "loading": "Loading inventory",
+            "errors": {
+                "loadFailed": "The inventory could not be loaded. Please try again.",
+                "summaryFailed": "The inventory totals could not be loaded. The numbers above are unavailable.",
+                "retry": "Retry",
+                "fileTooLarge": "The file exceeds the {{size}} MB limit. Please choose a smaller file."
+            },
+            "importHistory": {
+                "tableLabel": "Total"
+            }
         }
     },
     "shell": {

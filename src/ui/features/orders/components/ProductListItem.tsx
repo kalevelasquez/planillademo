@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Product } from '../../../../services/productService';
 import { useOrderStore } from '../../../../store/orderStore';
+import { isLowStock } from '../../../../utils/stockUtils';
 import { Package, AlertTriangle } from 'lucide-react';
 
 interface ProductListItemProps {
@@ -98,7 +99,7 @@ export const ProductListItem: React.FC<ProductListItemProps> = ({ product }) => 
                             ) : isOutOfStock ? (
                                 <span className="text-[9px] font-bold text-error uppercase tracking-wide">{t('catalog.no_stock')}</span>
                             ) : (
-                                <span className={`text-[10px] font-bold ${product.available_quantity > 10 ? 'text-success/90' : 'text-warning/90'}`}>
+                                <span className={`text-[10px] font-bold ${isLowStock(product.available_quantity) ? 'text-warning/90' : 'text-success/90'}`}>
                                     {t('catalog.dispo_label')} {product.available_quantity} <span className="text-[8px] font-medium text-text-secondary uppercase">unid.</span>
                                 </span>
                             )}
@@ -116,7 +117,7 @@ export const ProductListItem: React.FC<ProductListItemProps> = ({ product }) => 
                         <span className="text-error">{t('catalog.no_stock')}</span>
                     ) : (
                         <>
-                            {t('catalog.dispo_label')} <span className={product.available_quantity > 10 ? 'text-success' : 'text-warning'}>{product.available_quantity}</span>
+                            {t('catalog.dispo_label')} <span className={isLowStock(product.available_quantity) ? 'text-warning' : 'text-success'}>{product.available_quantity}</span>
                         </>
                     )}
                 </span>

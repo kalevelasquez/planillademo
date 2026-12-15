@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Product } from '../../../../services/productService';
 import { useOrderStore } from '../../../../store/orderStore';
+import { isLowStock } from '../../../../utils/stockUtils';
 
 interface ProductCardProps {
     product: Product;
@@ -147,7 +148,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                     ) : (
                         <>
                             {t('catalog.dispo_label')}{' '}
-                            <strong className={product.available_quantity > 10 ? 'text-success' : 'text-warning'}>
+                            <strong className={isLowStock(product.available_quantity) ? 'text-warning' : 'text-success'}>
                                 {product.available_quantity}
                             </strong>
                         </>

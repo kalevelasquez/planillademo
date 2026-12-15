@@ -13,6 +13,31 @@ const items = (over: Partial<MenuItem>[] = []): MenuItem[] => [
 const open = () => fireEvent.click(screen.getByRole('button', { name: 'Acciones' }));
 
 describe('RowActionsMenu', () => {
+    describe('triggerContent', () => {
+        it('renders custom content instead of the MoreHorizontal icon and keeps the accessible name', () => {
+            render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Importar o exportar" triggerContent={<span>Importar o exportar</span>} />);
+            const trigger = screen.getByRole('button', { name: 'Importar o exportar' });
+            expect(trigger).toHaveTextContent('Importar o exportar');
+            expect(trigger.querySelector('svg')).toBeNull();
+            expect(trigger.className).not.toContain('w-8');
+        });
+
+        it('still opens the menu and selects items', () => {
+            const onSelect = vi.fn();
+            render(<RowActionsMenu items={items()} onSelect={onSelect} triggerLabel="Acciones" triggerContent={<span>Menu</span>} />);
+            open();
+            fireEvent.click(screen.getByRole('menuitem', { name: 'Ver detalle' }));
+            expect(onSelect).toHaveBeenCalledWith('view');
+        });
+
+        it('keeps the icon-only 8x8 trigger when triggerContent is not given', () => {
+            render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
+            const trigger = screen.getByRole('button', { name: 'Acciones' });
+            expect(trigger.querySelector('svg')).not.toBeNull();
+            expect(trigger.className).toContain('w-8');
+        });
+    });
+
     it('is closed by default and opens a menu portaled to document.body', () => {
         const { container } = render(<RowActionsMenu items={items()} onSelect={() => {}} triggerLabel="Acciones" />);
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();

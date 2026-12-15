@@ -2999,6 +2999,123 @@
             "updated": "Imagen del producto actualizada.",
             "removed": "Imagen del producto eliminada.",
             "uploadAfterCreate": "El producto se creó, pero no se pudo subir la imagen. Podés agregarla desde el inventario."
+        },
+        "list": {
+            "header": {
+                "eyebrow": "Operación",
+                "title": "Productos",
+                "description": "Inventario por lote: stock, antigüedad y precio de cada embarque."
+            },
+            "actions": {
+                "importExport": "Importar o exportar",
+                "register": "Registrar lote",
+                "close": "Cerrar"
+            },
+            "kpi": {
+                "stockTotal": "Stock total",
+                "stockTotalHint": "cajas",
+                "value": "Valor en bodega",
+                "valueHint": "stock × precio",
+                "lowStock": "Stock bajo",
+                "lowStockHint": "lotes con menos de {{threshold}} cajas",
+                "aged": "Lotes ≥ {{days}} días",
+                "agedHint": "con stock en bodega",
+                "groupLabel": "Resumen del inventario"
+            },
+            "chips": {
+                "label": "Categorías",
+                "all": "Todos",
+                "baja": "Dados de baja"
+            },
+            "search": {
+                "placeholder": "Buscar por producto, código o lote",
+                "label": "Buscar productos"
+            },
+            "sort": {
+                "label": "Ordenar por",
+                "menos-stock": "Menos stock",
+                "mas-dias": "Más días en bodega",
+                "reciente": "Más reciente"
+            },
+            "table": {
+                "product": "Producto",
+                "stock": "Stock",
+                "lot": "Lote",
+                "quality": "Calidad",
+                "days": "En bodega",
+                "price": "Precio",
+                "actions": "Acciones"
+            },
+            "row": {
+                "boxes_one": "{{count}} caja",
+                "boxes_other": "{{count}} cajas",
+                "lowStock": "Stock bajo",
+                "perBox": "por caja",
+                "daysValue": "{{count}} d",
+                "daysNA": "N/D",
+                "caliber": "Cal. {{caliber}}",
+                "unavailable": "Dado de baja",
+                "noCode": "Sin código",
+                "entry": "Ingreso {{date}}",
+                "menuLabel": "Acciones del lote {{name}}"
+            },
+            "menu": {
+                "detail": "Ver detalle del lote",
+                "adjustStock": "Ajustar stock",
+                "changePrice": "Cambiar precio",
+                "changePhoto": "Cambiar foto",
+                "darDeBaja": "Dar de baja",
+                "reactivar": "Reactivar"
+            },
+            "modals": {
+                "stock": {
+                    "title": "Ajustar stock",
+                    "label": "Cajas disponibles"
+                },
+                "price": {
+                    "title": "Cambiar precio",
+                    "label": "Precio por caja (USD)"
+                },
+                "photo": {
+                    "title": "Cambiar foto",
+                    "hint": "La foto se aplica a todos los lotes con el mismo producto, calibre y calidad."
+                },
+                "invalidValue": "Ingresá un número válido igual o mayor a 0.",
+                "save": "Guardar",
+                "cancel": "Cancelar"
+            },
+            "confirm": {
+                "baja": {
+                    "title": "¿Dar de baja este lote?",
+                    "message": "{{name}} (lote {{lot}}) dejará de estar disponible para pedidos. Podés reactivarlo cuando quieras.",
+                    "confirm": "Dar de baja"
+                },
+                "reactivar": {
+                    "title": "¿Reactivar este lote?",
+                    "message": "{{name}} (lote {{lot}}) volverá a estar disponible para pedidos.",
+                    "confirm": "Reactivar"
+                }
+            },
+            "tabs": {
+                "label": "Secciones del inventario",
+                "inventario": "Inventario",
+                "cuarentena": "Cuarentena",
+                "importaciones": "Importaciones"
+            },
+            "empty": {
+                "title": "Sin resultados",
+                "description": "Probá con otra búsqueda o categoría."
+            },
+            "loading": "Cargando inventario",
+            "errors": {
+                "loadFailed": "No se pudo cargar el inventario. Intentá de nuevo.",
+                "summaryFailed": "No se pudieron cargar los totales del inventario. Los números de arriba no están disponibles.",
+                "retry": "Reintentar",
+                "fileTooLarge": "El archivo excede el límite de {{size}} MB. Seleccioná un archivo más liviano."
+            },
+            "importHistory": {
+                "tableLabel": "Total"
+            }
         }
     },
     "shell": {
