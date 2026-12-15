@@ -40,6 +40,40 @@
   --color-surface-hover: #EEEEEE;
   --color-surface-paper: #FFFFFF;
 
+  /* 4. PANEL ADMIN (rediseno R1) — tokens NUEVOS, aditivos. Los semanticos existentes se
+     sobreescriben solo bajo html.theme-panel (ver @layer base). */
+  --color-sidebar: #0d3a2d;
+  --color-sidebar-fg: #e7eedc;
+  /* D12: el lime es SOLO relleno/indicador (nav activo, contador, marca) con texto
+     text-sidebar encima. NUNCA usar text-accent-lime sobre fondos claros (contraste AA). */
+  --color-accent-lime: #7ac84f;
+  --color-accent-dark: #4e8f41;
+  --color-surface-soft: #e7eedc;
+  --color-text-tertiary: #5e7167;
+  --color-placeholder: #a2aea5;
+
+  /* Button `secondary`: por defecto conserva el look previo (heading + texto blanco);
+     html.theme-panel lo redefine a papel + borde suave + texto heading (PDF: "Exportar"). */
+  --color-btn-secondary: var(--color-heading);
+  --color-btn-secondary-fg: #ffffff;
+  --color-btn-secondary-border: transparent;
+  --color-btn-secondary-hover: var(--color-primary-dark);
+
+  --color-status-pending-bg: #fef0d5;
+  --color-status-pending-fg: #8a5200;
+  --color-status-approved-bg: #e1e7f5;
+  --color-status-approved-fg: #263f79;
+  --color-status-preparing-bg: #ece6fa;
+  --color-status-preparing-fg: #5a3eb4;
+  --color-status-ok-bg: #dcf2e3;
+  --color-status-ok-fg: #1d6a39;
+  --color-status-alert-bg: #fce6d9;
+  --color-status-alert-fg: #9a3412;
+  --color-status-whatsapp-bg: #dbf4c7;
+  --color-status-whatsapp-fg: #1d6a2d;
+  --color-status-web-bg: #e7eedc;
+  --color-status-web-fg: #0d3a2d;
+
   /* Compatibilidad Legacy: Mapeamos el antiguo background al nuevo surface-paper */
   --color-background: var(--color-surface-paper);
 
@@ -91,6 +125,27 @@
 }
 
 @layer base {
+  /* Tema del panel admin (D1/D2/D3): lo aplica usePanelTheme() sobre <html> mientras MainLayout
+     esta montado. Los colores de feedback (success/error/warning/info) NO se tocan. */
+  html.theme-panel {
+    --color-primary: #0d3a2d;
+    --color-primary-dark: #0e2a20;
+    --color-primary-light: #e7eedc;
+    --color-heading: #0d3a2d;
+    --color-text: #0e2a20;
+    --color-text-secondary: #3e5146;
+    --color-border: #dfe6d6;
+    --color-surface: #f4f7ee;
+    --color-surface-hover: #e7eedc;
+    --color-surface-paper: #fefefa;
+    --color-btn-secondary: var(--color-surface-paper);
+    --color-btn-secondary-fg: var(--color-heading);
+    --color-btn-secondary-border: var(--color-border);
+    --color-btn-secondary-hover: var(--color-surface-hover);
+    --font-sans: "DM Sans", system-ui, sans-serif;
+    --font-display: "Fraunces", Georgia, serif;
+  }
+
   body {
     background-color: var(--color-surface);
     color: var(--color-text);

@@ -223,6 +223,20 @@ export const ORDER_LIST_SELECT =
     'creator:user_profiles!orders_seller_id_fkey(full_name)';
 
 export const orderService = {
+    /**
+     * Conteo head-only de pedidos de un tenant por estado (badges del menu; no trae filas).
+     */
+    async countByStatus(tenantId: string, status: string): Promise<number> {
+        const { count, error } = await supabase
+            .from('orders')
+            .select('id', { count: 'exact', head: true })
+            .eq('tenant_id', tenantId)
+            .eq('status', status);
+
+        if (error) throw error;
+        return count ?? 0;
+    },
+
     async getOrderById(orderId: string): Promise<OrderDTO | null> {
         const { data, error } = await supabase
             .from('orders')

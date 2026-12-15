@@ -1,6 +1,4 @@
-
-
-
+import { getOrderStatusTone, STATUS_TONE_CLASSES } from './orderStatusTone';
 // Grupos de costos de nivel 1 (IMPL-167 CA3 / 20260909120000_agregar_grupo_costos_departamentos),
 // exactos a los sembrados en `planilla_departamentos.grupo_costos` y en
 // `planilla_catalogo_cuentas_contables.grupo_costos` — `exportacionesContablesService` resuelve
@@ -22,15 +20,24 @@ export const ORDER_STATUS = {
 
 export type OrderStatusValue = typeof ORDER_STATUS[keyof typeof ORDER_STATUS];
 
-// Fuente de verdad visual de estados — colores del design-system (design-system.md §1.4)
-export const ORDER_STATUS_CONFIG: Record<string, { label: string; chipBg: string; chipText: string; activeBorder: string }> = {
-    [ORDER_STATUS.DRAFT]: { label: 'Borrador', chipBg: 'bg-[#9E9E9E]/10', chipText: 'text-[#616161]', activeBorder: 'border-[#9E9E9E]' },
-    [ORDER_STATUS.PENDING]: { label: 'Pendiente', chipBg: 'bg-[#FCAA18]/10', chipText: 'text-[#b37a00]', activeBorder: 'border-[#FCAA18]' },
-    [ORDER_STATUS.APPROVED]: { label: 'Aprobado', chipBg: 'bg-[#1976D2]/10', chipText: 'text-[#1565C0]', activeBorder: 'border-[#1976D2]' },
-    [ORDER_STATUS.IN_PREPARATION]: { label: 'En Preparación', chipBg: 'bg-[#FCAA18]/15', chipText: 'text-[#b37a00]', activeBorder: 'border-[#FCAA18]' },
-    [ORDER_STATUS.DELIVERED]: { label: 'Entregado', chipBg: 'bg-[#02B446]', chipText: 'text-white', activeBorder: 'border-[#02B446]' },
-    [ORDER_STATUS.CANCELLED]: { label: 'Cancelado', chipBg: 'bg-[#FC1C27]/10', chipText: 'text-[#c41018]', activeBorder: 'border-[#FC1C27]' },
+// Fuente de verdad visual de estados: etiqueta aqui, color derivado de orderStatusTone (D11).
+// Misma forma que antes (DispatcherDashboard lee label/chipBg/chipText/activeBorder).
+const STATUS_LABELS: Record<OrderStatusValue, string> = {
+    [ORDER_STATUS.DRAFT]: 'Borrador',
+    [ORDER_STATUS.PENDING]: 'Pendiente',
+    [ORDER_STATUS.APPROVED]: 'Aprobado',
+    [ORDER_STATUS.IN_PREPARATION]: 'En Preparación',
+    [ORDER_STATUS.DELIVERED]: 'Entregado',
+    [ORDER_STATUS.CANCELLED]: 'Cancelado',
 };
+
+export const ORDER_STATUS_CONFIG: Record<string, { label: string; chipBg: string; chipText: string; activeBorder: string }> =
+    Object.fromEntries(
+        (Object.entries(STATUS_LABELS) as [OrderStatusValue, string][]).map(([status, label]) => {
+            const tone = STATUS_TONE_CLASSES[getOrderStatusTone(status)];
+            return [status, { label, chipBg: tone.bg, chipText: tone.fg, activeBorder: tone.border }];
+        }),
+    );
 
 export const ROLES = {
     ADMIN: 'admin',

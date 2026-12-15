@@ -9,7 +9,7 @@
         "save": "Guardar",
         "edit": "Editar",
         "loading": "Cargando...",
-        "visitStore": "Visitar tienda",
+        "visitStore": "Tienda en línea",
         "no_results": "Sin resultados para",
         "clear_search": "Limpiar Búsqueda",
         "refresh": "Actualizar",
@@ -2797,6 +2797,54 @@
             "updated": "Imagen del producto actualizada.",
             "removed": "Imagen del producto eliminada.",
             "uploadAfterCreate": "El producto se creó, pero no se pudo subir la imagen. Podés agregarla desde el inventario."
+        }
+    },
+    "shell": {
+        "breadcrumbRoot": "Teknergy",
+        "more": "Más",
+        "drawerTitle": "Menú",
+        "openMenu": "Abrir menú",
+        "closeMenu": "Cerrar menú",
+        "navLabel": "Navegación principal",
+        "sections": {
+            "operacion": "Operación",
+            "planilla": "Planilla",
+            "administracion": "Administración"
+        },
+        "nav": {
+            "inicio": "Inicio",
+            "pedidos": "Pedidos",
+            "despacho": "Despacho",
+            "productos": "Productos",
+            "clientes": "Clientes",
+            "empleados": "Empleados",
+            "incidencias": "Incidencias",
+            "horas-extras": "Horas extra",
+            "viaticos": "Viáticos",
+            "incapacidades": "Incapacidades",
+            "anticipos": "Anticipos",
+            "descuentos": "Descuentos",
+            "vacaciones": "Vacaciones",
+            "permisos-empleados": "Permisos",
+            "bonificaciones": "Bonificaciones",
+            "otros-ingresos": "Otros ingresos",
+            "historial": "Historial y reportes",
+            "quincenas": "Quincenas",
+            "calculo": "Cálculo de planilla",
+            "exportaciones": "Exportaciones",
+            "reportes-planilla": "Reportes de planilla",
+            "reportes-bi": "Reportes BI",
+            "asistente": "Asistente de IA",
+            "usuarios": "Usuarios y roles",
+            "equipo": "Equipo",
+            "roles": "Roles y permisos",
+            "permisos": "Matriz de permisos",
+            "auditoria": "Auditoría",
+            "configuracion": "Configuración",
+            "config-planilla": "Configuración de planilla",
+            "go-live": "Checklist de Go-Live",
+            "monitoreo": "Estado del sistema",
+            "design-system": "UI Kit (Dev)"
         }
     }
 }

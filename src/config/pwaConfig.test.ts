@@ -42,6 +42,15 @@ describe('pwaOptions', () => {
         expect(pwaOptions.manifest).toMatchObject({ start_url: '/inicio', scope: '/' });
     });
 
+    it('theme_color del manifest es el verde oscuro del panel (#0d3a2d)', () => {
+        expect(pwaOptions.manifest).toMatchObject({ theme_color: '#0d3a2d' });
+    });
+
+    it('globPatterns precachea fuentes woff2 (offline)', () => {
+        const patterns = (pwaOptions.workbox as { globPatterns: string[] }).globPatterns;
+        expect(patterns.some((p) => p.includes('woff2'))).toBe(true);
+    });
+
     it('globIgnores cubre los chunks admin y pdf-engine (la tienda publica no precachea admin)', () => {
         const ignores = (pwaOptions.workbox as { globIgnores: string[] }).globIgnores;
         expect(ignores).toContain('**/admin-*.js');

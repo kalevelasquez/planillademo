@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-    variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'info' | 'warning' | 'success' | 'outline-primary' | 'outline-secondary' | 'outline-danger' | 'outline-warning' | 'outline-info' | 'outline-success';
+    variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'info' | 'warning' | 'success' | 'outline-primary' | 'outline-secondary' | 'outline-danger' | 'outline-warning' | 'outline-info' | 'outline-success' | 'soft' | 'accent';
     size?: 'sm' | 'md' | 'lg';
     isLoading?: boolean;
     loadingMessage?: string; // Nuevo: Mensaje sobre el botón (ej: "Subiendo...")
@@ -23,17 +23,19 @@ export const Button: React.FC<ButtonProps> = ({
 
     const variants = {
         primary: 'bg-primary text-white hover:bg-primary-dark shadow-sm border border-transparent',
-        secondary: 'bg-heading text-white hover:bg-[#122255] shadow-sm border border-transparent',
-        info: 'bg-info text-white hover:bg-blue-700 shadow-sm border border-transparent',
+        secondary: 'bg-btn-secondary text-btn-secondary-fg hover:bg-btn-secondary-hover shadow-sm border border-btn-secondary-border',
+        info: 'bg-info text-white hover:bg-secondary-dark shadow-sm border border-transparent',
         success: 'bg-success text-white hover:bg-success-dark shadow-sm border border-transparent',
-        warning: 'bg-warning text-heading hover:bg-amber-500 shadow-sm border border-transparent',
-        danger: 'bg-error text-white hover:bg-red-700 shadow-sm border border-transparent',
+        warning: 'bg-warning text-heading hover:bg-warning/90 shadow-sm border border-transparent',
+        danger: 'bg-error text-white hover:bg-error-dark shadow-sm border border-transparent',
         'outline-primary': 'bg-transparent border-2 border-primary text-primary hover:bg-primary-light',
         'outline-secondary': 'bg-transparent border-2 border-heading text-heading hover:bg-heading/10',
         'outline-danger': 'bg-transparent border-2 border-error text-error hover:bg-error-light',
-        'outline-warning': 'bg-transparent border-2 border-warning text-amber-700 hover:bg-warning-light',
+        'outline-warning': 'bg-transparent border-2 border-warning text-status-pending-fg hover:bg-warning-light',
         'outline-info': 'bg-transparent border-2 border-info text-info hover:bg-info-light',
         'outline-success': 'bg-transparent border-2 border-success text-success hover:bg-success-light',
+        soft: 'bg-surface-paper text-heading hover:bg-surface-hover border border-border',
+        accent: 'bg-accent-dark text-white hover:bg-primary shadow-sm border border-transparent',
         ghost: 'bg-transparent text-text-secondary hover:bg-surface border border-transparent',
     };
 

@@ -4,7 +4,7 @@
         "save": "[EN] Guardar",
         "edit": "[EN] Editar",
         "loading": "[EN] Cargando...",
-        "visitStore": "Visit store",
+        "visitStore": "Online store",
         "no_results": "[EN] Sin resultados para",
         "clear_search": "[EN] Limpiar Búsqueda",
         "refresh": "[EN] Actualizar",
@@ -2791,6 +2791,54 @@
             "updated": "Product image updated.",
             "removed": "Product image removed.",
             "uploadAfterCreate": "The product was created, but the image could not be uploaded. You can add it from the inventory."
+        }
+    },
+    "shell": {
+        "breadcrumbRoot": "Teknergy",
+        "more": "More",
+        "drawerTitle": "Menu",
+        "openMenu": "Open menu",
+        "closeMenu": "Close menu",
+        "navLabel": "Main navigation",
+        "sections": {
+            "operacion": "Operations",
+            "planilla": "Payroll",
+            "administracion": "Administration"
+        },
+        "nav": {
+            "inicio": "Home",
+            "pedidos": "Orders",
+            "despacho": "Dispatch",
+            "productos": "Products",
+            "clientes": "Customers",
+            "empleados": "Employees",
+            "incidencias": "Incidents",
+            "horas-extras": "Overtime",
+            "viaticos": "Travel allowances",
+            "incapacidades": "Sick leave",
+            "anticipos": "Advances",
+            "descuentos": "Deductions",
+            "vacaciones": "Vacations",
+            "permisos-empleados": "Time off",
+            "bonificaciones": "Bonuses",
+            "otros-ingresos": "Other income",
+            "historial": "History and reports",
+            "quincenas": "Pay periods",
+            "calculo": "Payroll calculation",
+            "exportaciones": "Exports",
+            "reportes-planilla": "Payroll reports",
+            "reportes-bi": "BI reports",
+            "asistente": "AI assistant",
+            "usuarios": "Users and roles",
+            "equipo": "Team",
+            "roles": "Roles and permissions",
+            "permisos": "Permissions matrix",
+            "auditoria": "Audit log",
+            "configuracion": "Settings",
+            "config-planilla": "Payroll settings",
+            "go-live": "Go-Live checklist",
+            "monitoreo": "System status",
+            "design-system": "UI Kit (Dev)"
         }
     }
 }

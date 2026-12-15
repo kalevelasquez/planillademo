@@ -27,7 +27,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
         name: 'Teknergy - Sistema de Planilla',
         short_name: 'Teknergy',
         description: 'Plataforma de gestión de planilla de Teknergy.',
-        theme_color: '#122255',
+        theme_color: '#0d3a2d',
         background_color: '#FFFFFF',
         display: 'standalone',
         // El dashboard admin vive en /inicio ("/" es la landing publica). Las PWA ya instaladas
@@ -43,7 +43,7 @@ export const pwaOptions: Partial<VitePWAOptions> = {
         ],
     },
     workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         globIgnores: ['**/admin-*.js', '**/pdf-engine-*.js'],
         runtimeCaching: [
             // Navegaciones (HTML): red primero, para que index.html NUNCA quede viejo tras un deploy.

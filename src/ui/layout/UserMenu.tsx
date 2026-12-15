@@ -47,14 +47,14 @@ export const UserMenu: React.FC<UserMenuProps> = () => {
         <div className="relative" ref={menuRef}>
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="w-8 h-8 rounded-full bg-heading text-white flex items-center justify-center text-sm font-bold cursor-pointer hover:opacity-90 transition-opacity shrink-0"
+                className="w-9 h-9 rounded-full bg-heading text-white ring-2 ring-surface-soft flex items-center justify-center text-sm font-bold cursor-pointer hover:opacity-90 transition-opacity shrink-0"
                 aria-label="User menu"
             >
                 {getInitials(profile?.full_name || undefined)}
             </button>
 
             {isOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-modals border border-border py-1 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="absolute right-0 mt-2 w-56 bg-surface-paper rounded-lg shadow-modals border border-border py-1 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="px-4 py-3 border-b border-border">
                         <p className="text-sm font-bold text-heading truncate">{profile?.full_name}</p>
                         <p className="text-xs text-text-secondary uppercase truncate mt-0.5">{profile?.role}</p>

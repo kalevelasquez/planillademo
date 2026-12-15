@@ -7,7 +7,7 @@ interface CardProps {
 }
 
 export const Card: React.FC<CardProps> = ({ children, className = '', onClick }) => {
-    const baseStyles = 'bg-white rounded-lg shadow-sm border border-border overflow-hidden';
+    const baseStyles = 'bg-surface-paper rounded-lg shadow-[0_1px_2px_rgba(14,42,32,0.04)] border border-border overflow-hidden';
 
     return (
         <div
