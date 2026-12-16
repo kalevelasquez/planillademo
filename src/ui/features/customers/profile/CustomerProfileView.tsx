@@ -14,6 +14,7 @@ import { CustomerOrderHistory } from './CustomerOrderHistory';
 import { ProfileActionsMenu } from './ProfileActionsMenu';
 import { ProfileHeader } from './ProfileHeader';
 import { ProfileKpis } from './ProfileKpis';
+import { ProfileWhatsappConsent } from './ProfileWhatsappConsent';
 import { isUuid } from './profileFormat';
 import { useCustomersAccess } from './useCustomersAccess';
 
@@ -145,6 +146,8 @@ export const CustomerProfileView: React.FC = () => {
                             />
                         )}
                     </HomeBlock>
+
+                    <ProfileWhatsappConsent customerId={id} />
                 </>
             )}
         </div>

@@ -124,7 +124,7 @@ UPDATE public.whatsapp_outbox
  WHERE status = 'dead' AND tenant_id = '<tenant uuid>' /* AND event_type = ... / created_at > ... */;
 ```
 
-Las filas `template_required` **no** se re-encolan: seguirán fuera de ventana hasta la Etapa 2 (plantillas).
+Las filas `template_required` **no** se re-encolan: seguirán fuera de ventana (con la Etapa 2a, los avisos nuevos fuera de ventana usan la plantilla habilitada; ver sección 14).
 
 ## 11. Rollback completo
 
@@ -142,3 +142,44 @@ Las filas `template_required` **no** se re-encolan: seguirán fuera de ventana h
 - **Etapa 2 (siguiente cambio, fuera de este):** alcance B elegido el 2026-12-15 = **recordatorio de recompra** con plantilla de categoría MARKETING (~US$0.08/mensaje), con **opt-in explícito registrado** y plantilla fuera de la ventana de 24 h. Incluye conversión de `template_required` a plantillas aprobadas.
 - Versión de Graph fijada (sección 1); revisar el changelog antes de subirla.
 - Prueba E2E manual (task 5.5) con el número de prueba: la ejecuta una persona tras los pasos 1 a 8.
+
+## 14. Etapa 2a: bot de entrada, plantillas y consentimiento
+
+Migración `20261229090000_whatsapp_bot_2a.sql` (se aplica inerte: nada se envía mientras `whatsapp_accounts.enabled=false`). Rollback: `supabase/rollback/20261229090000_whatsapp_bot_2a.down.sql`; **debe correr ANTES** que el de la Etapa 1.
+
+### 14.1 Plantillas en WhatsApp Manager (antes de habilitar)
+- `estado_pedido` (UTILITY, es): cuerpo con 3 variables en este orden por defecto: negocio, número de pedido, estado.
+- `recordatorio_recompra` (MARKETING, es): 2 variables (nombre del cliente, negocio). Solo se usa en 2b; el envío de marketing exige `opted_in`.
+- Esperar estado APPROVED. Confirmar la tarifa por categoría para "Rest of Latin America" y el tier de mensajería del negocio no verificado.
+
+### 14.2 Configurar y habilitar (Ajustes > Plantillas de WhatsApp, solo admin)
+1. Escribir el **nombre exacto** de la plantilla aprobada, idioma y orden de variables.
+2. Marcar "Plantilla habilitada" solo cuando Meta la apruebe. Sin plantilla habilitada, un aviso fuera de la ventana de 24 h queda `template_required` (code `window_closed`); con variables faltantes, `template_params_missing`.
+
+### 14.3 Despliegue
+- Redeploy `whatsapp-webhook` (dispara el bot tras el ingest; responde 200 antes) y `whatsapp-sender`. Sin secretos nuevos: el "kick" best-effort al sender usa `SUPABASE_URL` + `WHATSAPP_WORKER_SECRET`.
+- Palabras clave: `BAJA`, `STOP`, `PARAR`, `CANCELAR` (coincidencia exacta, sin acentos ni puntuación) = baja de marketing **y** utilidad + confirmación. `SI` solo vale dentro de las 24 h posteriores a la pregunta del bot y con cliente enlazado.
+- El bot solo pregunta una vez por cliente sin ningún registro de consentimiento (re-pregunta tras 30 días sin respuesta). El cliente se enlaza solo si exactamente UN cliente del tenant tiene ese teléfono.
+
+### 14.4 Interruptores de apagado
+- Todo el canal: `UPDATE public.whatsapp_accounts SET enabled = false WHERE tenant_id = '<tenant uuid>';`
+- Solo una plantilla: desmarcar "Plantilla habilitada" en Ajustes (o `UPDATE public.whatsapp_templates SET enabled = false WHERE tenant_id = '<tenant uuid>' AND event_type = 'order_status';`).
+- Las filas ya encoladas de un cliente que se da de baja se cancelan al reclamarse (`cancelled` / `no_consent`).
+
+### 14.5 Auditoría de consentimiento (solo lectura)
+```sql
+SELECT created_at, category, status, source, evidence_wamid, note, actor
+  FROM public.whatsapp_consents
+ WHERE tenant_id = '<tenant uuid>' AND customer_id = '<customer uuid>'
+ ORDER BY created_at DESC, id DESC;
+
+-- Estado vigente por categoría (gana la fila más reciente):
+SELECT DISTINCT ON (category) category, status, source, created_at
+  FROM public.whatsapp_consents
+ WHERE tenant_id = '<tenant uuid>' AND customer_id = '<customer uuid>'
+ ORDER BY category, created_at DESC, id DESC;
+```
+La tabla es append-only (nadie tiene UPDATE/DELETE). Desde la ficha del cliente, el equipo con permiso de edición registra aceptación/baja con nota obligatoria.
+
+### 14.6 E2E manual (número de prueba)
+1. Aprobar un pedido de WhatsApp dentro de la ventana: llega texto libre. 2. Fuera de la ventana con plantilla aprobada y habilitada: llega la plantilla. 3. Escribir `BAJA`: llega la confirmación y el siguiente aviso queda `cancelled`. 4. Registrar consentimiento por staff en la ficha del cliente y verificarlo con 14.5.

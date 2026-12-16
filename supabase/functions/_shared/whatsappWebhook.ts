@@ -26,6 +26,15 @@ export interface WhatsAppWebhookDeps {
     rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: WhatsAppWebhookRpcError | null }>;
     now: () => Date;
     log: (entry: LogEntry) => void;
+    /** Hook post-ingest para el bot (2a): solo se invoca con cuenta encontrada+habilitada y mensajes de texto. */
+    onInbound?: (args: InboundHookArgs) => Promise<void>;
+    /** Registra trabajo en segundo plano (EdgeRuntime.waitUntil). Sin el, el hook se espera antes de responder. */
+    defer?: (promise: Promise<unknown>) => void;
+}
+
+export interface InboundHookArgs {
+    tenantId: string;
+    wamids: string[];
 }
 
 const ACTION = 'whatsapp-webhook';
@@ -54,6 +63,29 @@ function handleHandshake(req: Request, deps: WhatsAppWebhookDeps): Response {
         return respond(403, 'forbidden');
     }
     return respond(200, challenge);
+}
+
+/**
+ * Hook post-ingest (2a, D10): nunca cambia la respuesta a Meta. Los errores se capturan y se loguean
+ * solo con el nombre del error (sin telefono ni cuerpo). Con `defer` no se espera (EdgeRuntime.waitUntil).
+ */
+function dispatchInbound(deps: WhatsAppWebhookDeps, args: InboundHookArgs): Promise<void> {
+    if (!deps.onInbound) return Promise.resolve();
+    const run = async (): Promise<void> => {
+        try {
+            await deps.onInbound?.(args);
+        } catch (e) {
+            logEvent(deps.log, 'WARN', 'onInbound fallo', {
+                action: ACTION, tenant_id: args.tenantId, errorName: e instanceof Error ? e.name : 'unknown', wamids: args.wamids.length,
+            });
+        }
+    };
+    const p = run();
+    if (deps.defer) {
+        deps.defer(p);
+        return Promise.resolve();
+    }
+    return p;
 }
 
 async function handleDelivery(req: Request, deps: WhatsAppWebhookDeps): Promise<Response> {
@@ -104,6 +136,10 @@ async function handleDelivery(req: Request, deps: WhatsAppWebhookDeps): Promise<
                 logEvent(deps.log, 'INFO', 'lote ingerido', {
                     action: ACTION, phone_number_id: group.phone_number_id, received_at: deps.now().toISOString(), ...counts,
                 });
+                if (isRecord(data) && data.enabled === true && typeof data.tenant_id === 'string') {
+                    const wamids = group.messages.filter((m) => m.kind === 'text').map((m) => m.wamid);
+                    if (wamids.length > 0) await dispatchInbound(deps, { tenantId: data.tenant_id, wamids });
+                }
             }
         } catch (e) {
             failed = true;

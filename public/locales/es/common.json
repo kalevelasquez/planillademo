@@ -54,6 +54,47 @@
             "adminOnly": "Solo un administrador puede cambiar este número.",
             "error": "No pudimos completar la operación. Intentá de nuevo.",
             "loading": "Cargando..."
+        },
+        "whatsappTemplates": {
+            "title": "Plantillas de WhatsApp",
+            "subtitle": "Mensajes fuera de la ventana de 24 horas",
+            "save": "Guardar plantilla",
+            "saved": "Plantilla guardada",
+            "category": {
+                "utility": "Utilidad",
+                "marketing": "Marketing"
+            },
+            "events": {
+                "order_status": {
+                    "title": "Estado del pedido",
+                    "description": "Aviso al cliente cuando su pedido cambia de estado. Usá el nombre exacto de la plantilla aprobada en WhatsApp Manager."
+                },
+                "repurchase_reminder": {
+                    "title": "Recordatorio de recompra",
+                    "description": "Recordatorio de compra para clientes que aceptaron recibir mensajes de marketing."
+                }
+            },
+            "fields": {
+                "name": "Nombre de la plantilla",
+                "language": "Idioma",
+                "params": "Variables del mensaje, en el orden de la plantilla",
+                "position": "Variable {{n}}",
+                "enabled": "Plantilla habilitada"
+            },
+            "enabledHelp": "Habilitala solo cuando Meta la haya aprobado. Si la desactivás, los avisos fuera de la ventana de 24 horas no se envían.",
+            "params": {
+                "business_name": "Nombre del negocio",
+                "order_number": "Número de pedido",
+                "status_label": "Estado del pedido",
+                "customer_name": "Nombre del cliente"
+            },
+            "errors": {
+                "adminOnly": "Solo un administrador puede gestionar las plantillas.",
+                "invalid": "Los datos de la plantilla no son válidos. Revisá el nombre, el idioma y las variables.",
+                "invalidName": "El nombre solo admite minúsculas, números y guion bajo (por ejemplo, estado_pedido).",
+                "duplicateKeys": "No repitas la misma variable en dos posiciones.",
+                "generic": "No pudimos guardar la plantilla. Intentá de nuevo."
+            }
         }
     },
     "customers": {
@@ -3316,6 +3357,48 @@
     },
     "customerProfile": {
         "back": "Clientes",
+        "consent": {
+            "title": "Consentimiento de WhatsApp",
+            "categories": {
+                "marketing": "Marketing y recordatorios",
+                "utility": "Avisos de pedidos"
+            },
+            "status": {
+                "opted_in": "Aceptó",
+                "opted_out": "Dio de baja",
+                "none": "Sin registro"
+            },
+            "source": {
+                "chat": "Por chat",
+                "staff": "Registrado por el equipo"
+            },
+            "actions": {
+                "optIn": "Registrar aceptación",
+                "optOut": "Registrar baja"
+            },
+            "history": {
+                "title": "Últimos movimientos"
+            },
+            "modal": {
+                "titleIn": "Registrar aceptación",
+                "titleOut": "Registrar baja",
+                "message": "Dejá constancia del consentimiento para: {{category}}.",
+                "noteLabel": "Nota (obligatoria)",
+                "notePlaceholder": "Ej.: lo pidió por teléfono el 10/12",
+                "noteRequired": "Escribí una nota de al menos 3 caracteres.",
+                "confirm": "Guardar",
+                "cancel": "Cancelar"
+            },
+            "toast": {
+                "saved": "Consentimiento registrado."
+            },
+            "errors": {
+                "forbidden": "No tenés permiso para registrar el consentimiento de este cliente.",
+                "invalidNote": "La nota debe tener entre 3 y 500 caracteres.",
+                "notFound": "No encontramos al cliente.",
+                "generic": "No pudimos registrar el consentimiento. Intentá de nuevo."
+            }
+        },
         "blocks": {
             "customer": "Datos del cliente",
             "kpis": "Resumen de compras",

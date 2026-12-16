@@ -56,7 +56,22 @@ describe('enqueueOutbound', () => {
         expect(rpc).toHaveBeenCalledWith('whatsapp_enqueue_outbound', {
             p_tenant_id: TENANT, p_event_type: 'order_status', p_dedupe_key: 'order_status:k',
             p_to_wa_id: '50370000000', p_kind: 'text', p_payload: { body: 'hola' }, p_order_id: ORDER, p_to_user_id: null,
+            p_customer_id: null, p_category: 'service',
         });
+    });
+
+    it('pasa customerId y category como p_customer_id / p_category', async () => {
+        const rpc = vi.fn(async () => ({ data: { enqueued: true, id: 'r', reason: null }, error: null }));
+        await enqueueOutbound({ rpc }, { ...base, customerId: 'cust-1', category: 'marketing' });
+        const args = (rpc.mock.calls[0] as unknown as [string, Record<string, unknown>])[1];
+        expect(args.p_customer_id).toBe('cust-1');
+        expect(args.p_category).toBe('marketing');
+    });
+
+    it('no_consent se propaga sin lanzar', async () => {
+        const rpc = async () => ({ data: { enqueued: false, id: null, reason: 'no_consent' }, error: null });
+        const r = await enqueueOutbound({ rpc }, { ...base, category: 'marketing' });
+        expect(r).toEqual({ enqueued: false, id: null, reason: 'no_consent' });
     });
 
     it('BSUID sin telefono: p_to_wa_id null y p_to_user_id lleno', async () => {

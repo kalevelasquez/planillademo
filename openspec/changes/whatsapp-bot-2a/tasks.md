@@ -17,37 +17,37 @@ Strict TDD: every task = RED (failing test) → GREEN (min code) → refactor. T
 - [x] 1.8 Confirm open questions inline (clientes permission verb, `tenants` name column) via rg before finalizing.
 
 ## Batch 1R — Blind review of migration (judgment-day, 2 judges, no author context)
-- [ ] 1R.1 Review vs spec: grants/ACLs, DEFINER search_path, trigger never aborts, rollback fidelity, timestamp > 20261228090000, no secrets. Fix → re-judge.
+- [x] 1R.1 Review vs spec: grants/ACLs, DEFINER search_path, trigger never aborts, rollback fidelity, timestamp > 20261228090000, no secrets. Fix → re-judge.
 
 ## Batch 2 — Pure TS (`supabase/functions/_shared/`)
-- [ ] 2.1 `whatsappKeywords.test.ts` → `whatsappKeywords.ts` (normalize + classify; accents, punctuation, case, non-exact phrases).
-- [ ] 2.2 `whatsappTemplates.test.ts` → `whatsappTemplates.ts` (`TEMPLATE_EVENTS`, `buildTemplatePayload` order + missing keys + language code).
+- [x] 2.1 `whatsappKeywords.test.ts` → `whatsappKeywords.ts` (normalize + classify; accents, punctuation, case, non-exact phrases).
+- [x] 2.2 `whatsappTemplates.test.ts` → `whatsappTemplates.ts` (`TEMPLATE_EVENTS`, `buildTemplatePayload` order + missing keys + language code).
 
 ## Batch 3 — Outbox + Sender
-- [ ] 3.1 `whatsappOutbox.test.ts`: RED for `customerId`/`category` args and `no_consent` reason → GREEN.
-- [ ] 3.2 `whatsappSender.test.ts`: RED consent_ok=false → finish `cancelled`, no provider call, summary.cancelled → GREEN.
-- [ ] 3.3 RED out-of-window + template → template send; missing vars → `template_required`/`template_params_missing`; in-window unchanged → GREEN. Existing sender + integration tests stay green.
+- [x] 3.1 `whatsappOutbox.test.ts`: RED for `customerId`/`category` args and `no_consent` reason → GREEN.
+- [x] 3.2 `whatsappSender.test.ts`: RED consent_ok=false → finish `cancelled`, no provider call, summary.cancelled → GREEN.
+- [x] 3.3 RED out-of-window + template → template send; missing vars → `template_required`/`template_params_missing`; in-window unchanged → GREEN. Existing sender + integration tests stay green.
 
 ## Batch 4 — Webhook hook
-- [ ] 4.1 `whatsappWebhook.test.ts`: RED onInbound called with text wamids only when found+enabled; not called otherwise; throw → 200 + masked WARN; `defer` receives the promise → GREEN.
+- [x] 4.1 `whatsappWebhook.test.ts`: RED onInbound called with text wamids only when found+enabled; not called otherwise; throw → 200 + masked WARN; `defer` receives the promise → GREEN.
 
 ## Batch 5 — Bot dispatcher
-- [ ] 5.1 `whatsappBot.test.ts` → `whatsappBot.ts`: RED claim empty → no-op; BAJA matched/unmatched → 2 record_consent + 1 confirm enqueue (dedupe `consent_optout:<wamid>`); SI with prompt <24 h → opted_in ×2 + confirm; SI without prompt → nothing; other + no consents + not prompted 30 d → prompt + mark_prompted; already prompted → nothing → GREEN.
-- [ ] 5.2 RED kickSender called only when ≥1 enqueued, failure swallowed+logged → GREEN. **(cut candidate #1)**
-- [ ] 5.3 Wire `whatsapp-webhook/index.ts` (`onInbound` → `handleInbound`, `defer` → `EdgeRuntime.waitUntil`) and `whatsapp-sender/index.ts` unchanged API; kick uses `SUPABASE_URL` + `WHATSAPP_WORKER_SECRET` (no new secrets).
+- [x] 5.1 `whatsappBot.test.ts` → `whatsappBot.ts`: RED claim empty → no-op; BAJA matched/unmatched → 2 record_consent + 1 confirm enqueue (dedupe `consent_optout:<wamid>`); SI with prompt <24 h → opted_in ×2 + confirm; SI without prompt → nothing; other + no consents + not prompted 30 d → prompt + mark_prompted; already prompted → nothing → GREEN.
+- [x] 5.2 RED kickSender called only when ≥1 enqueued, failure swallowed+logged → GREEN. **(cut candidate #1)**
+- [x] 5.3 Wire `whatsapp-webhook/index.ts` (`onInbound` → `handleInbound`, `defer` → `EdgeRuntime.waitUntil`) and `whatsapp-sender/index.ts` unchanged API; kick uses `SUPABASE_URL` + `WHATSAPP_WORKER_SECRET` (no new secrets).
 
 ## Batch 6 — UI services + pure state
-- [ ] 6.1 `src/services/whatsappTemplateService.test.ts` → service (rpc args, admin/validation error mapping).
-- [ ] 6.2 `src/services/whatsappConsentService.test.ts` → service (select order/limit, set RPC args, errors).
-- [ ] 6.3 `profile/consentState.test.ts` → `deriveCurrentConsent`.
+- [x] 6.1 `src/services/whatsappTemplateService.test.ts` → service (rpc args, admin/validation error mapping).
+- [x] 6.2 `src/services/whatsappConsentService.test.ts` → service (select order/limit, set RPC args, errors).
+- [x] 6.3 `profile/consentState.test.ts` → `deriveCurrentConsent`.
 
 ## Batch 7 — UI components
-- [ ] 7.1 `ProfileWhatsappConsent.test.tsx` → component (states, history, note required, hidden actions without permission); mount in `CustomerProfileView.tsx` (+ its test).
-- [ ] 7.2 `WhatsappTemplatesSection.test.tsx` → component (admin only, save, enable toggle, invalid name error); mount in `SettingsView.tsx`. **(param-mapping editor = cut candidate #2: ship fixed mapping read-only)**
-- [ ] 7.3 i18n keys es/en (real English) + parity tests green; `npx tsc --noEmit -p tsconfig.app.json`.
+- [x] 7.1 `ProfileWhatsappConsent.test.tsx` → component (states, history, note required, hidden actions without permission); mount in `CustomerProfileView.tsx` (+ its test).
+- [x] 7.2 `WhatsappTemplatesSection.test.tsx` → component (admin only, save, enable toggle, invalid name error); mount in `SettingsView.tsx`. **(param-mapping editor = cut candidate #2: NOT cut, shipped as ordered selects)**
+- [x] 7.3 i18n keys es/en (real English) + parity tests green; `npx tsc --noEmit -p tsconfig.app.json`.
 
 ## Batch 8 — Docs / verify
-- [ ] 8.1 Update `supabase/runbooks/whatsapp-bot.md`: template setup, enabling, kill switches, consent SQL audit query.
+- [x] 8.1 Update `supabase/runbooks/whatsapp-bot.md`: template setup, enabling, kill switches, consent SQL audit query.
 - [ ] 8.2 Full `npx vitest run`; manual E2E with test number (approve inside window, BAJA, staff consent).
 
 ## Cut order if 2a must ship today

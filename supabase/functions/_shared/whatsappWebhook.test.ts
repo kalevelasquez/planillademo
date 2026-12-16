@@ -327,3 +327,106 @@ describe('handleWhatsAppWebhook - logs y secretos', () => {
         expect(JSON.stringify(h.logs)).not.toMatch(/5037\d{7}/);
     });
 });
+
+describe('handleWhatsAppWebhook - hook onInbound (2a)', () => {
+    const TENANT = '00000000-0000-0000-0000-0000000000a1';
+    const found = { data: { found: true, enabled: true, tenant_id: TENANT }, error: null };
+    const msg = (id: string, type: string, extra: Record<string, unknown> = {}) => ({ from: '50370000000', id, timestamp: '1766000000', type, ...extra });
+    const payload = (messages: unknown[]) => JSON.stringify({
+        object: 'whatsapp_business_account',
+        entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: PNID }, messages } }] }],
+    });
+    const twoTexts = payload([
+        msg('wamid.A', 'text', { text: { body: 'BAJA' } }),
+        msg('wamid.IMG', 'image', { image: { id: 'x' } }),
+        msg('wamid.B', 'text', { text: { body: 'hola' } }),
+    ]);
+
+    it('ingesta enabled+found -> onInbound con tenantId y solo los wamids de texto', async () => {
+        const h = harness(found);
+        const onInbound = vi.fn(async () => {});
+        const res = await handleWhatsAppWebhook(await post(twoTexts), { ...h.deps, onInbound });
+        expect(res.status).toBe(200);
+        expect(onInbound).toHaveBeenCalledTimes(1);
+        expect(onInbound).toHaveBeenCalledWith({ tenantId: TENANT, wamids: ['wamid.A', 'wamid.B'] });
+    });
+
+    it('cuenta deshabilitada -> onInbound no se llama', async () => {
+        const h = harness({ data: { found: true, enabled: false, tenant_id: TENANT }, error: null });
+        const onInbound = vi.fn(async () => {});
+        await handleWhatsAppWebhook(await post(twoTexts), { ...h.deps, onInbound });
+        expect(onInbound).not.toHaveBeenCalled();
+    });
+
+    it('cuenta desconocida -> onInbound no se llama', async () => {
+        const h = harness({ data: { found: false }, error: null });
+        const onInbound = vi.fn(async () => {});
+        await handleWhatsAppWebhook(await post(twoTexts), { ...h.deps, onInbound });
+        expect(onInbound).not.toHaveBeenCalled();
+    });
+
+    it('ingest con error -> onInbound no se llama (y sigue el 500)', async () => {
+        const h = harness({ data: null, error: { code: 'XX000' } });
+        const onInbound = vi.fn(async () => {});
+        const res = await handleWhatsAppWebhook(await post(twoTexts), { ...h.deps, onInbound });
+        expect(res.status).toBe(500);
+        expect(onInbound).not.toHaveBeenCalled();
+    });
+
+    it('sin mensajes de texto -> onInbound no se llama', async () => {
+        const h = harness(found);
+        const onInbound = vi.fn(async () => {});
+        await handleWhatsAppWebhook(await post(payload([msg('wamid.IMG', 'image', { image: { id: 'x' } })])), { ...h.deps, onInbound });
+        expect(onInbound).not.toHaveBeenCalled();
+    });
+
+    it('onInbound que rechaza -> 200 y WARN sin telefono ni cuerpo', async () => {
+        const h = harness(found);
+        const onInbound = vi.fn(async () => { throw new Error('boom 50370000000 BAJA'); });
+        const res = await handleWhatsAppWebhook(await post(twoTexts), { ...h.deps, onInbound });
+        expect(res.status).toBe(200);
+        const warn = h.logs.filter((l) => l.level === 'WARN');
+        expect(warn.length).toBeGreaterThan(0);
+        const dump = JSON.stringify(h.logs);
+        expect(dump).not.toContain('50370000000');
+        expect(dump).not.toContain('BAJA');
+    });
+
+    it('onInbound que lanza de forma sincrona -> 200', async () => {
+        const h = harness(found);
+        const onInbound = vi.fn(() => { throw new Error('sync'); });
+        const res = await handleWhatsAppWebhook(await post(twoTexts), { ...h.deps, onInbound: onInbound as never });
+        expect(res.status).toBe(200);
+    });
+
+    it('defer recibe la promesa del hook y el handler no la espera', async () => {
+        const h = harness(found);
+        let release: () => void = () => {};
+        const gate = new Promise<void>((r) => { release = r; });
+        const onInbound = vi.fn(() => gate);
+        const deferred: Promise<unknown>[] = [];
+        const defer = vi.fn((p: Promise<unknown>) => { deferred.push(p); });
+        const res = await handleWhatsAppWebhook(await post(twoTexts), { ...h.deps, onInbound, defer });
+        expect(res.status).toBe(200);
+        expect(defer).toHaveBeenCalledTimes(1);
+        expect(deferred).toHaveLength(1);
+        release();
+        await expect(deferred[0]).resolves.toBeUndefined();
+    });
+
+    it('defer: el rechazo del hook queda capturado (no hay promesa rechazada)', async () => {
+        const h = harness(found);
+        const onInbound = vi.fn(async () => { throw new Error('x'); });
+        const deferred: Promise<unknown>[] = [];
+        await handleWhatsAppWebhook(await post(twoTexts), { ...h.deps, onInbound, defer: (p) => { deferred.push(p); } });
+        await expect(deferred[0]).resolves.toBeUndefined();
+        expect(h.logs.some((l) => l.level === 'WARN')).toBe(true);
+    });
+
+    it('sin onInbound el comportamiento es el de la Etapa 1', async () => {
+        const h = harness(found);
+        const res = await handleWhatsAppWebhook(await post(twoTexts), h.deps);
+        expect(res.status).toBe(200);
+        expect(h.rpc).toHaveBeenCalledTimes(1);
+    });
+});

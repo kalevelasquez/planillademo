@@ -17,6 +17,7 @@ function row(over: Partial<ClaimedOutboxRow> = {}): ClaimedOutboxRow {
         to_wa_id: '50370000000', to_user_id: null, kind: 'text', payload: { body: 'hola' },
         attempts: 1, max_attempts: 8, lease_token: 'lease-1',
         last_inbound_at: new Date(NOW.getTime() - 60 * 60 * 1000).toISOString(),
+        event_type: 'order_status', category: 'service', template: null, consent_ok: true,
         ...over,
     };
 }
@@ -109,7 +110,7 @@ describe('handleWhatsAppSender - claim', () => {
         const h = harness([]);
         const { res, body } = await run(h);
         expect(res.status).toBe(200);
-        expect(body).toEqual({ claimed: 0, sent: 0, retried: 0, dead: 0, template_required: 0, finish_failed: 0 });
+        expect(body).toEqual({ claimed: 0, sent: 0, retried: 0, dead: 0, template_required: 0, cancelled: 0, finish_failed: 0 });
         expect(h.send).not.toHaveBeenCalled();
     });
 
@@ -325,6 +326,80 @@ describe('handleWhatsAppSender - provider, secretos y logs', () => {
         const h = harness([]);
         await run(h);
         expect(h.send).not.toHaveBeenCalled();
+    });
+});
+
+describe('handleWhatsAppSender - consentimiento (2a)', () => {
+    it('consent_ok=false -> finish cancelled/no_consent, sin llamar al provider, summary.cancelled', async () => {
+        const h = harness([row({ consent_ok: false, category: 'marketing' })]);
+        const { res, body } = await run(h);
+        expect(res.status).toBe(200);
+        expect(h.send).not.toHaveBeenCalled();
+        expect(h.finishCalls()).toHaveLength(1);
+        expect(h.finishCalls()[0]).toMatchObject({ p_id: 'row-1', p_lease_token: 'lease-1', p_result: 'cancelled', p_error_code: 'no_consent', p_wamid: null });
+        expect(body).toMatchObject({ claimed: 1, cancelled: 1, sent: 0, dead: 0 });
+    });
+
+    it('consent_ok=false tiene prioridad sobre la ventana cerrada y la plantilla', async () => {
+        const h = harness([row({ consent_ok: false, last_inbound_at: null, template: { name: 'estado_pedido', language: 'es', param_keys: ['order_number'] } })]);
+        await run(h);
+        expect(h.send).not.toHaveBeenCalled();
+        expect(h.finishCalls()[0]).toMatchObject({ p_result: 'cancelled' });
+    });
+
+    it('el log del cancelado no filtra el telefono completo', async () => {
+        const h = harness([row({ consent_ok: false })]);
+        await run(h);
+        expect(JSON.stringify(h.logs)).not.toContain('50370000000');
+    });
+});
+
+describe('handleWhatsAppSender - plantilla fuera de ventana (2a)', () => {
+    const tpl = { name: 'estado_pedido', language: 'es', param_keys: ['business_name', 'order_number', 'status_label'] };
+    const vars = { business_name: 'Tienda', order_number: 'PED-1', status_label: 'Aprobado' };
+    const closed = null;
+
+    it('fuera de ventana + plantilla habilitada + vars completas -> envia kind template con 3 parametros en orden', async () => {
+        const h = harness([row({ last_inbound_at: closed, template: tpl, payload: { body: 'hola', vars } })]);
+        const { body } = await run(h);
+        expect(h.send).toHaveBeenCalledTimes(1);
+        const msg = h.send.mock.calls[0][0] as SendMessage;
+        expect(msg.kind).toBe('template');
+        expect(msg.payload).toEqual({
+            name: 'estado_pedido', language: { code: 'es' },
+            components: [{ type: 'body', parameters: [{ type: 'text', text: 'Tienda' }, { type: 'text', text: 'PED-1' }, { type: 'text', text: 'Aprobado' }] }],
+        });
+        expect(body).toMatchObject({ sent: 1, template_required: 0 });
+        expect(h.finishCalls()[0]).toMatchObject({ p_result: 'sent' });
+    });
+
+    it('fuera de ventana + plantilla pero faltan vars -> template_required/template_params_missing sin provider', async () => {
+        const h = harness([row({ last_inbound_at: closed, template: tpl, payload: { body: 'hola', vars: { business_name: 'Tienda' } } })]);
+        const { body } = await run(h);
+        expect(h.send).not.toHaveBeenCalled();
+        expect(h.finishCalls()[0]).toMatchObject({ p_result: 'template_required', p_error_code: 'template_params_missing' });
+        expect(body).toMatchObject({ template_required: 1 });
+    });
+
+    it('fuera de ventana sin payload.vars -> template_params_missing', async () => {
+        const h = harness([row({ last_inbound_at: closed, template: tpl })]);
+        await run(h);
+        expect(h.finishCalls()[0]).toMatchObject({ p_error_code: 'template_params_missing' });
+    });
+
+    it('fuera de ventana sin plantilla -> window_closed sin provider (Etapa 1)', async () => {
+        const h = harness([row({ last_inbound_at: closed, template: null })]);
+        await run(h);
+        expect(h.send).not.toHaveBeenCalled();
+        expect(h.finishCalls()[0]).toMatchObject({ p_result: 'template_required', p_error_code: 'window_closed' });
+    });
+
+    it('dentro de ventana con plantilla configurada -> texto libre (sin cambios)', async () => {
+        const h = harness([row({ template: tpl, payload: { body: 'hola', vars } })]);
+        await run(h);
+        const msg = h.send.mock.calls[0][0] as SendMessage;
+        expect(msg.kind).toBe('text');
+        expect(msg.payload).toEqual({ body: 'hola', vars });
     });
 });
 

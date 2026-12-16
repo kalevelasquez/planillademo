@@ -49,6 +49,47 @@
             "adminOnly": "Only an administrator can change this number.",
             "error": "We could not complete the operation. Please try again.",
             "loading": "Loading..."
+        },
+        "whatsappTemplates": {
+            "title": "WhatsApp templates",
+            "subtitle": "Messages sent outside the 24-hour window",
+            "save": "Save template",
+            "saved": "Template saved",
+            "category": {
+                "utility": "Utility",
+                "marketing": "Marketing"
+            },
+            "events": {
+                "order_status": {
+                    "title": "Order status",
+                    "description": "Notice sent to the customer when their order changes status. Use the exact name of the template approved in WhatsApp Manager."
+                },
+                "repurchase_reminder": {
+                    "title": "Repurchase reminder",
+                    "description": "Purchase reminder for customers who agreed to receive marketing messages."
+                }
+            },
+            "fields": {
+                "name": "Template name",
+                "language": "Language",
+                "params": "Message variables, in the order of the template",
+                "position": "Variable {{n}}",
+                "enabled": "Template enabled"
+            },
+            "enabledHelp": "Enable it only once Meta has approved it. If you turn it off, notices outside the 24-hour window are not sent.",
+            "params": {
+                "business_name": "Business name",
+                "order_number": "Order number",
+                "status_label": "Order status",
+                "customer_name": "Customer name"
+            },
+            "errors": {
+                "adminOnly": "Only an administrator can manage templates.",
+                "invalid": "The template data is not valid. Check the name, language and variables.",
+                "invalidName": "The name only allows lowercase letters, numbers and underscores (for example, order_status).",
+                "duplicateKeys": "Do not repeat the same variable in two positions.",
+                "generic": "We could not save the template. Please try again."
+            }
         }
     },
     "customers": {
@@ -3310,6 +3351,48 @@
     },
     "customerProfile": {
         "back": "Customers",
+        "consent": {
+            "title": "WhatsApp consent",
+            "categories": {
+                "marketing": "Marketing and reminders",
+                "utility": "Order notices"
+            },
+            "status": {
+                "opted_in": "Opted in",
+                "opted_out": "Opted out",
+                "none": "No record"
+            },
+            "source": {
+                "chat": "Via chat",
+                "staff": "Recorded by staff"
+            },
+            "actions": {
+                "optIn": "Record opt-in",
+                "optOut": "Record opt-out"
+            },
+            "history": {
+                "title": "Recent activity"
+            },
+            "modal": {
+                "titleIn": "Record opt-in",
+                "titleOut": "Record opt-out",
+                "message": "Leave evidence of the consent for: {{category}}.",
+                "noteLabel": "Note (required)",
+                "notePlaceholder": "E.g.: asked by phone on 12/10",
+                "noteRequired": "Write a note of at least 3 characters.",
+                "confirm": "Save",
+                "cancel": "Cancel"
+            },
+            "toast": {
+                "saved": "Consent recorded."
+            },
+            "errors": {
+                "forbidden": "You do not have permission to record consent for this customer.",
+                "invalidNote": "The note must be between 3 and 500 characters.",
+                "notFound": "We could not find the customer.",
+                "generic": "We could not record the consent. Please try again."
+            }
+        },
         "blocks": {
             "customer": "Customer details",
             "kpis": "Purchase summary",

@@ -4,7 +4,8 @@
  * (solo service_role). Nunca lanza por `disabled | no_account | duplicate`: son resultados normales.
  */
 
-export type EnqueueReason = 'disabled' | 'no_account' | 'duplicate' | null;
+export type EnqueueReason = 'disabled' | 'no_account' | 'duplicate' | 'no_consent' | null;
+export type EnqueueCategory = 'service' | 'utility' | 'marketing';
 
 export interface EnqueueResult {
     enqueued: boolean;
@@ -26,6 +27,10 @@ export interface EnqueueArgs {
     kind: 'text' | 'template';
     payload: unknown;
     orderId?: string | null;
+    /** Cliente destinatario (consentimiento 2a). */
+    customerId?: string | null;
+    /** `service` (por defecto, sin chequeo de consentimiento) | `utility` | `marketing`. */
+    category?: EnqueueCategory;
 }
 
 export class WhatsAppOutboxError extends Error {
@@ -82,6 +87,8 @@ export async function enqueueOutbound(deps: WhatsAppOutboxDeps, args: EnqueueArg
         p_payload: args.payload,
         p_order_id: args.orderId ?? null,
         p_to_user_id: args.toUserId ?? null,
+        p_customer_id: args.customerId ?? null,
+        p_category: args.category ?? 'service',
     });
     // El mensaje crudo del error puede traer datos del payload: solo se conserva el sqlstate.
     if (error) throw new WhatsAppOutboxError('whatsapp_enqueue_outbound failed', error.code ?? null);

@@ -15,6 +15,7 @@ import { logEvent } from './whatsappLog.ts';
 import type { ClassifiedError, WhatsAppProvider } from './whatsappProvider.ts';
 import { nextAttemptDelayMs } from './whatsappRetry.ts';
 import { timingSafeEqual } from './whatsappSignature.ts';
+import { buildTemplatePayload, type TemplateConfig } from './whatsappTemplates.ts';
 import { decideSendMode } from './whatsappWindow.ts';
 
 export const CLAIM_LIMIT = 10;
@@ -33,6 +34,12 @@ export interface ClaimedOutboxRow {
     max_attempts: number;
     lease_token: string;
     last_inbound_at: string | null;
+    event_type: string | null;
+    category: 'service' | 'utility' | 'marketing';
+    /** Plantilla habilitada del tenant para `event_type` (o null). */
+    template: TemplateConfig | null;
+    /** Consentimiento evaluado al reclamar; false -> la fila se cancela sin llamar al proveedor. */
+    consent_ok: boolean;
 }
 
 export interface WhatsAppSenderRpcError {
@@ -57,6 +64,7 @@ export interface SenderSummary {
     retried: number;
     dead: number;
     template_required: number;
+    cancelled: number;
     finish_failed: number;
 }
 
@@ -70,7 +78,8 @@ type Outcome =
     | { result: 'sent'; wamid: string }
     | { result: 'pending'; error: ClassifiedError; nextAt: string }
     | { result: 'dead'; error: ClassifiedError }
-    | { result: 'template_required'; error: ClassifiedError };
+    | { result: 'template_required'; error: ClassifiedError }
+    | { result: 'cancelled'; error: ClassifiedError };
 
 function authorized(req: Request, deps: WhatsAppSenderDeps): boolean {
     const expected = deps.env('WHATSAPP_WORKER_SECRET');
@@ -91,21 +100,45 @@ function failureOutcome(row: ClaimedOutboxRow, error: ClassifiedError, deps: Wha
     return { result: 'pending', error, nextAt: new Date(deps.now().getTime() + delay).toISOString() };
 }
 
+function extractVars(payload: unknown): Record<string, unknown> {
+    if (typeof payload !== 'object' || payload === null) return {};
+    const vars = (payload as { vars?: unknown }).vars;
+    return typeof vars === 'object' && vars !== null && !Array.isArray(vars) ? (vars as Record<string, unknown>) : {};
+}
+
 async function decide(row: ClaimedOutboxRow, provider: WhatsAppProvider, deps: WhatsAppSenderDeps): Promise<Outcome> {
+    // Consentimiento (2a): nunca se llama al proveedor para una fila sin consentimiento vigente.
+    if (row.consent_ok === false) {
+        return { result: 'cancelled', error: { class: 'permanent', code: 'no_consent', message: 'recipient has no valid consent' } };
+    }
+    let kind = row.kind;
+    let payload = row.payload;
     // Las plantillas se pueden enviar fuera de la ventana; el texto libre no.
     if (row.kind === 'text' && decideSendMode(row.last_inbound_at, deps.now()) === 'template_required') {
-        return {
-            result: 'template_required',
-            error: { class: 'template_required', code: 'window_closed', message: 'outside the 24h window; template required' },
-        };
+        if (!row.template) {
+            return {
+                result: 'template_required',
+                error: { class: 'template_required', code: 'window_closed', message: 'outside the 24h window; template required' },
+            };
+        }
+        const built = buildTemplatePayload(row.template, extractVars(row.payload));
+        if (!built.ok) {
+            return {
+                result: 'template_required',
+                // Solo nombres de variables (no valores): seguro para loguear/persistir.
+                error: { class: 'template_required', code: 'template_params_missing', message: `template variables missing: ${built.missing.join(',')}` },
+            };
+        }
+        kind = 'template';
+        payload = built.payload;
     }
     try {
         const sent = await provider.send({
             phoneNumberId: row.phone_number_id,
             to: row.to_wa_id,
             toUserId: row.to_user_id,
-            kind: row.kind,
-            payload: row.payload,
+            kind,
+            payload,
         });
         if (sent.ok) return { result: 'sent', wamid: sent.wamid };
         return failureOutcome(row, sent.error, deps);
@@ -176,7 +209,7 @@ export async function handleWhatsAppSender(req: Request, deps: WhatsAppSenderDep
         return respond(500, { error: 'claim failed' });
     }
 
-    const summary: SenderSummary = { claimed: rows.length, sent: 0, retried: 0, dead: 0, template_required: 0, finish_failed: 0 };
+    const summary: SenderSummary = { claimed: rows.length, sent: 0, retried: 0, dead: 0, template_required: 0, cancelled: 0, finish_failed: 0 };
     for (const row of rows) {
         const outcome = await decide(row, provider, deps);
         const applied = await finish(row, outcome, deps);
@@ -197,6 +230,7 @@ export async function handleWhatsAppSender(req: Request, deps: WhatsAppSenderDep
         if (outcome.result === 'sent') summary.sent++;
         else if (outcome.result === 'pending') summary.retried++;
         else if (outcome.result === 'dead') summary.dead++;
+        else if (outcome.result === 'cancelled') summary.cancelled++;
         else summary.template_required++;
         logEvent(deps.log, 'INFO', 'fila procesada', fields);
     }

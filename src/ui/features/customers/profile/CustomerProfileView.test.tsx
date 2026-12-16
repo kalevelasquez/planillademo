@@ -30,6 +30,9 @@ vi.mock('../../../../store/orderStore', () => ({ useOrderStore: () => ({ setCust
 vi.mock('./ProfileActionsMenu', () => ({
     ProfileActionsMenu: ({ onChanged }: { onChanged: () => void }) => <button onClick={onChanged}>stub-menu</button>,
 }));
+vi.mock('./ProfileWhatsappConsent', () => ({
+    ProfileWhatsappConsent: ({ customerId }: { customerId: string }) => <div data-testid="wa-consent">{customerId}</div>,
+}));
 vi.mock('./CustomerOrderHistory', () => ({
     CustomerOrderHistory: (p: { orders: unknown[]; total: number; page: number; onPageChange: (n: number) => void }) => (
         <div data-testid="history">{p.orders.length}-{p.total}-p{p.page}<button onClick={() => p.onPageChange(2)}>next</button></div>
@@ -102,6 +105,18 @@ describe('CustomerProfileView', () => {
         expect(getCustomerOrderHistory).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('link', { name: 'customerProfile.notFound.back' }));
         expect(screen.getByText('lista-clientes')).toBeInTheDocument();
+    });
+
+    it('monta el bloque de consentimiento de WhatsApp solo cuando el cliente existe', async () => {
+        renderAt(`/clientes/${ID}`);
+        await waitFor(() => expect(screen.getByTestId('wa-consent')).toHaveTextContent(ID));
+    });
+
+    it('cliente inexistente: no monta el bloque de consentimiento', async () => {
+        getCustomerById.mockResolvedValue(null);
+        renderAt(`/clientes/${ID}`);
+        await waitFor(() => expect(screen.getByText('customerProfile.notFound.title')).toBeInTheDocument());
+        expect(screen.queryByTestId('wa-consent')).not.toBeInTheDocument();
     });
 
     it('carga cliente, KPIs e historial y pasa la cadencia al encabezado', async () => {

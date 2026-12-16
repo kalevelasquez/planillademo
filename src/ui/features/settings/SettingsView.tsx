@@ -9,6 +9,7 @@ import { InputField } from '../../components/InputField';
 import { formatPhoneForDB, formatPhoneForInput } from '../../../utils/phoneUtils';
 import { useToast } from '../../../context/ToastContext';
 import { StoreWhatsappSection } from './components/StoreWhatsappSection';
+import { WhatsappTemplatesSection } from './components/WhatsappTemplatesSection';
 
 export const SettingsView: React.FC = () => {
     const { profile } = useAuthStore();
@@ -106,6 +107,7 @@ export const SettingsView: React.FC = () => {
             />
 
             {isAdmin && <StoreWhatsappSection />}
+            {isAdmin && <WhatsappTemplatesSection />}
 
             <div className="bg-white rounded-lg shadow-cards border border-border overflow-hidden">
                 <div className="p-md sm:p-lg border-b border-border flex justify-between items-center gap-2">
