@@ -922,12 +922,12 @@ BEGIN
       ('whatsapp_consents', 'created_at',       'timestamp with time zone', true),
       ('whatsapp_consents', 'user_id',          'text',                     false),
       ('whatsapp_templates','param_keys',       'ARRAY',                    true)
-    ) AS t(tbl, col, typ, notnull)
+    ) AS t(tbl, col, typ, req)
   LOOP
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns ic
                     WHERE ic.table_schema = 'public' AND ic.table_name = r.tbl AND ic.column_name = r.col
-                      AND ic.data_type = r.typ AND (ic.is_nullable = 'NO') = r.notnull) THEN
-      RAISE EXCEPTION 'WA2A VERIFY FAIL: columna %.% (% / not null %) ausente o distinta', r.tbl, r.col, r.typ, r.notnull;
+                      AND ic.data_type = r.typ AND (ic.is_nullable = 'NO') = r.req) THEN
+      RAISE EXCEPTION 'WA2A VERIFY FAIL: columna %.% (% / not null %) ausente o distinta', r.tbl, r.col, r.typ, r.req;
     END IF;
   END LOOP;
   IF (SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
