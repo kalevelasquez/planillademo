@@ -8,6 +8,8 @@ export type HomeBlockStatus = 'loading' | 'error' | 'ready';
 
 interface HomeBlockProps {
     title: string;
+    /** Linea secundaria bajo el titulo (p. ej. "Mismo criterio que Ventas"). */
+    subtitle?: string;
     status: HomeBlockStatus;
     onRetry: () => void;
     /** Alto del esqueleto de la primera carga. */
@@ -24,7 +26,7 @@ interface HomeBlockProps {
  * Envoltorio de un bloque del Inicio: titulo, Skeleton en la primera carga y error inline con reintentar.
  * Cada bloque falla y carga por su cuenta (no afecta a los demas).
  */
-export const HomeBlock: React.FC<HomeBlockProps> = ({ title, status, onRetry, skeletonClassName = 'h-28', staleError = false, actions, className = '', children }) => {
+export const HomeBlock: React.FC<HomeBlockProps> = ({ title, subtitle, status, onRetry, skeletonClassName = 'h-28', staleError = false, actions, className = '', children }) => {
     const { t } = useTranslation();
     return (
         <section aria-label={title} className={`flex flex-col gap-3 ${className}`}>
@@ -32,6 +34,7 @@ export const HomeBlock: React.FC<HomeBlockProps> = ({ title, status, onRetry, sk
                 <h2 className="text-[11px] font-semibold uppercase tracking-widest text-text-tertiary">{title}</h2>
                 {actions}
             </div>
+            {subtitle && <p className="-mt-2 text-xs text-text-secondary">{subtitle}</p>}
             {status === 'loading' && (
                 <div data-testid="home-skeleton">
                     <Skeleton className={`w-full ${skeletonClassName}`} />

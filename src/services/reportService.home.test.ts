@@ -9,10 +9,29 @@ import { reportService } from './reportService';
 const metrics = (total: number, count: number) => ({
     today: { orders_count: count, total_sales: total, pending_orders: 0 },
     comparison: { previous_sales: 0, sales_trend: 0, previous_orders: 0, orders_trend: 0 },
-    top_products: [], top_customers: [],
 });
 
 beforeEach(() => rpc.mockReset());
+
+describe('reportService.getHomeSellers', () => {
+    const range = { start: '2026-12-08T06:00:00.000Z', end: '2026-12-15T05:59:59.999Z' };
+    it('llama get_home_sellers con tenant y la ventana', async () => {
+        const rows = [{ seller_id: 's1', seller_name: 'Ana', orders_count: 3, total_sales: 60, avg_ticket: 20 }];
+        rpc.mockResolvedValue({ data: rows, error: null });
+        const r = await reportService.getHomeSellers('t1', range);
+        expect(rpc).toHaveBeenCalledWith('get_home_sellers', { p_tenant_id: 't1', p_start_date: range.start, p_end_date: range.end });
+        expect(r).toEqual(rows);
+    });
+    it('data null -> []', async () => {
+        rpc.mockResolvedValue({ data: null, error: null });
+        await expect(reportService.getHomeSellers('t1', range)).resolves.toEqual([]);
+    });
+    it('error -> rechaza', async () => {
+        const err = new Error('x');
+        rpc.mockResolvedValue({ data: null, error: err });
+        await expect(reportService.getHomeSellers('t1', range)).rejects.toBe(err);
+    });
+});
 
 describe('reportService.getTodaySales', () => {
     it('usa limites de dia SV (hoy y ayer) y no la zona del navegador', async () => {

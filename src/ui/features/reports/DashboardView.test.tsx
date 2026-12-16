@@ -13,7 +13,7 @@ const profile = { id: 'user-1', tenant_id: 'tenant-1', full_name: 'Claudia Pére
 vi.mock('react-i18next', () => i18nMock());
 vi.mock('../../../store/authStore', () => ({ useAuthStore: () => ({ profile }) }));
 vi.mock('../../../services/permissionService', () => ({ permissionService: { getMyPermissions: vi.fn() } }));
-vi.mock('../../../services/reportService', () => ({ reportService: { getSalesTrend: vi.fn(), getTodaySales: vi.fn() } }));
+vi.mock('../../../services/reportService', () => ({ reportService: { getSalesTrend: vi.fn(), getTodaySales: vi.fn(), getHomeSellers: vi.fn() } }));
 vi.mock('../../../services/orderService', () => ({
     orderService: { getPendingSummary: vi.fn(), countByStatus: vi.fn(), countSalesOrders: vi.fn(), getRecentOrders: vi.fn() },
 }));
@@ -34,8 +34,13 @@ const ADMIN = [perm('pedidos', { can_approve: true }), perm('despacho'), perm('i
 const lot = { id: 'l1', name: 'Aguacate Hass', caliber: null, quality: null, image_url: null, available_quantity: 10, entry_date: '2026-11-01' };
 const recent = { id: 'o1', order_number: 'PED-20261214-0001', created_at: '2026-12-14T15:00:00Z', status: 'Approved', total_amount: 150, customer_name: 'Alexis' };
 
+const SELLERS = [
+    { seller_id: 's1', seller_name: 'Marta Vendedora', orders_count: 3, total_sales: 300, avg_ticket: 100 },
+    { seller_id: 's2', seller_name: 'Pedro Ventas', orders_count: 1, total_sales: 150, avg_ticket: 150 },
+];
+
 const allServices = () => [
-    reportService.getSalesTrend, reportService.getTodaySales, orderService.countSalesOrders, orderService.getPendingSummary,
+    reportService.getSalesTrend, reportService.getTodaySales, reportService.getHomeSellers, orderService.countSalesOrders, orderService.getPendingSummary,
     orderService.countByStatus, orderService.getRecentOrders, productService.getLowStockSummary, productService.getOldestLots,
 ].map(f => vi.mocked(f));
 
@@ -44,6 +49,7 @@ beforeEach(() => {
     vi.mocked(permissionService.getMyPermissions).mockResolvedValue(ADMIN as never);
     vi.mocked(reportService.getSalesTrend).mockResolvedValue([{ label: 'a', fullDate: '2026-12-14', current: 100, previous: 50 }] as never);
     vi.mocked(reportService.getTodaySales).mockResolvedValue({ total: 100, orders: 2 });
+    vi.mocked(reportService.getHomeSellers).mockResolvedValue(SELLERS);
     vi.mocked(orderService.countSalesOrders).mockResolvedValue(3);
     vi.mocked(orderService.getPendingSummary).mockResolvedValue({ count: 1, oldest: { id: 'o1', created_at: '2026-12-14T15:00:00Z', origin: 'web', channel: 'tienda' } } as never);
     vi.mocked(orderService.countByStatus).mockResolvedValue(2);
@@ -57,19 +63,20 @@ const section = (title: string) => screen.getByRole('region', { name: title });
 const queryCalls = () => allServices().reduce((n, f) => n + f.mock.calls.length, 0);
 
 describe('DashboardView - admin: todos los bloques y orden', () => {
-    it('muestra Requiere atencion, Ventas, Vender primero y Ultimos pedidos en ese orden (movil apilado)', async () => {
+    it('muestra Requiere atencion, Ventas, Vender primero, Ultimos pedidos y Ventas por vendedor en ese orden (movil apilado)', async () => {
         renderView();
         await waitFor(() => expect(screen.getByTestId('sell-first-row')).toBeInTheDocument());
         await screen.findByTestId('recent-order-row');
+        await screen.findAllByTestId('seller-row');
 
-        const titles = ['home.attention.title', 'home.sales.title', 'home.sellFirst.title', 'home.recent.title'];
+        const titles = ['home.attention.title', 'home.sales.title', 'home.sellFirst.title', 'home.recent.title', 'home.sellers.title'];
         const nodes = titles.map(section);
         for (let i = 0; i < nodes.length - 1; i++) {
             expect(nodes[i].compareDocumentPosition(nodes[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         }
     });
 
-    it('grilla: una columna en movil y la del PDF en desktop; Vender primero junto a Ventas, Ultimos pedidos debajo', async () => {
+    it('grilla: una columna en movil y la del PDF en desktop; Vender primero junto a Ventas; Ultimos pedidos 2/3 y Ventas por vendedor 1/3 debajo', async () => {
         renderView();
         await screen.findByTestId('recent-order-row');
         const grid = screen.getByTestId('home-grid');
@@ -77,13 +84,34 @@ describe('DashboardView - admin: todos los bloques y orden', () => {
         expect(grid.className).toMatch(/lg:grid-cols-3/);
         expect(section('home.sales.title').className).toMatch(/lg:col-span-2/);
         expect(section('home.sellFirst.title').className).toMatch(/lg:col-span-1/);
-        expect(section('home.recent.title').className).toMatch(/lg:col-span-3/);
+        expect(section('home.recent.title').className).toMatch(/lg:col-span-2/);
+        expect(section('home.sellers.title').className).toMatch(/lg:col-span-1/);
     });
 
-    it('el hueco de "Ventas por vendedor" (R6b) NO se renderiza', async () => {
+    it('Ventas por vendedor trae sus filas con la ventana SV del periodo y sigue al selector (Mes -> 30 dias)', async () => {
         renderView();
-        await screen.findByTestId('recent-order-row');
-        expect(screen.queryByText(/home\.sellers|Ventas por vendedor/)).not.toBeInTheDocument();
+        expect(await screen.findByText('Marta Vendedora')).toBeInTheDocument();
+        expect(reportService.getHomeSellers).toHaveBeenCalledWith('tenant-1', expect.objectContaining({ start: expect.any(String), end: expect.any(String) }));
+        const first = vi.mocked(reportService.getHomeSellers).mock.calls[0][1];
+
+        vi.mocked(reportService.getHomeSellers).mockResolvedValue([{ seller_id: 's3', seller_name: 'Solo Mes', orders_count: 9, total_sales: 900, avg_ticket: 100 }]);
+        fireEvent.click(screen.getByRole('tab', { name: 'home.sales.period.30.tab' }));
+        expect(await screen.findByText('Solo Mes')).toBeInTheDocument();
+        const calls = vi.mocked(reportService.getHomeSellers).mock.calls;
+        const last = calls[calls.length - 1][1];
+        expect(new Date(last.end).getTime() - new Date(last.start).getTime()).toBeGreaterThan(new Date(first.end).getTime() - new Date(first.start).getTime());
+        expect(screen.queryByText('Marta Vendedora')).not.toBeInTheDocument();
+    });
+
+    it('Ventas por vendedor falla: solo ese bloque en error; reintentar recupera', async () => {
+        vi.mocked(reportService.getHomeSellers).mockRejectedValueOnce(new Error('down'));
+        renderView();
+        const sellers = await screen.findByRole('region', { name: 'home.sellers.title' });
+        const retry = await within(sellers).findByRole('button', { name: 'home.error.retry' });
+        expect(await screen.findByText('Alexis')).toBeInTheDocument();
+        expect(screen.getAllByRole('button', { name: 'home.error.retry' })).toHaveLength(1);
+        fireEvent.click(retry);
+        expect(await screen.findByText('Marta Vendedora')).toBeInTheDocument();
     });
 
     it('Vender primero y Ultimos pedidos traen sus datos', async () => {
@@ -105,6 +133,8 @@ describe('DashboardView - matriz de roles (los bloques ocultos no consultan)', (
         expect(screen.queryByText('home.sales.title')).not.toBeInTheDocument();
         expect(screen.queryByText('home.sellFirst.title')).not.toBeInTheDocument();
         expect(screen.queryByText('home.recent.title')).not.toBeInTheDocument();
+        expect(screen.queryByText('home.sellers.title')).not.toBeInTheDocument();
+        expect(reportService.getHomeSellers).not.toHaveBeenCalled();
         expect(screen.queryByText('home.empty.title')).not.toBeInTheDocument();
     });
 
@@ -121,6 +151,9 @@ describe('DashboardView - matriz de roles (los bloques ocultos no consultan)', (
         expect(orderService.countByStatus).not.toHaveBeenCalled();
         // Ventas ocupa todo el ancho y Ultimos pedidos tambien: sin Vender primero no hay hueco.
         expect(section('home.sales.title').className).toMatch(/lg:col-span-3/);
+        // Con pedidos.can_view el panel de vendedores se monta y consulta (la RPC limita al propio vendedor).
+        expect(await screen.findByText('Marta Vendedora')).toBeInTheDocument();
+        expect(reportService.getHomeSellers).toHaveBeenCalledTimes(1);
     });
 
     it('solo inventario: Stock bajo y Vender primero; sin Ventas ni Ultimos pedidos', async () => {
@@ -132,6 +165,8 @@ describe('DashboardView - matriz de roles (los bloques ocultos no consultan)', (
         expect(screen.queryByText('home.recent.title')).not.toBeInTheDocument();
         expect(reportService.getSalesTrend).not.toHaveBeenCalled();
         expect(orderService.getRecentOrders).not.toHaveBeenCalled();
+        expect(screen.queryByText('home.sellers.title')).not.toBeInTheDocument();
+        expect(reportService.getHomeSellers).not.toHaveBeenCalled();
         expect(section('home.sellFirst.title').className).toMatch(/lg:col-span-3/);
     });
 

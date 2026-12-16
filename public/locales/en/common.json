@@ -3493,6 +3493,14 @@
             "viewAll": "View all",
             "empty": "No orders yet"
         },
+        "sellers": {
+            "title": "Sales by seller",
+            "subtitle": "Same criteria as Sales",
+            "orders_one": "{{count}} order",
+            "orders_other": "{{count}} orders",
+            "empty": "No sellers with sales in this period yet",
+            "aria": "Sales by seller for the selected period"
+        },
         "empty": {
             "title": "Welcome",
             "description": "You don't have any Home sections available yet. Ask an administrator to review your permissions."

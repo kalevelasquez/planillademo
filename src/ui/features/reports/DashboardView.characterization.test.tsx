@@ -34,7 +34,7 @@ vi.mock('../../../services/permissionService', () => ({
 }));
 
 vi.mock('../../../services/reportService', () => ({
-    reportService: { getSalesTrend: vi.fn(), getTodaySales: vi.fn() },
+    reportService: { getSalesTrend: vi.fn(), getTodaySales: vi.fn(), getHomeSellers: vi.fn() },
 }));
 
 vi.mock('../../../services/orderService', () => ({
@@ -96,6 +96,7 @@ beforeEach(() => {
     mockedPerms.mockResolvedValue(ADMIN_PERMS as never);
     mockedTrend.mockResolvedValue(trendPoints as never);
     mockedToday.mockResolvedValue({ total: 100, orders: 2 });
+    vi.mocked(reportService.getHomeSellers).mockResolvedValue([]);
     mockedCount.mockResolvedValue(3);
     mockedPending.mockResolvedValue({ count: 0, oldest: null });
     mockedByStatus.mockResolvedValue(0);

@@ -10,9 +10,11 @@ import { HomeGreeting } from './home/HomeGreeting';
 import { RecentOrders } from './home/RecentOrders';
 import { SalesPanel } from './home/SalesPanel';
 import { SellFirstList } from './home/SellFirstList';
+import { SellersPanel } from './home/SellersPanel';
 import { useAttention } from './home/useAttention';
 import { useHomeAccess } from './home/useHomeAccess';
 import { useHomeClock } from './home/useHomeClock';
+import { useHomeSellers } from './home/useHomeSellers';
 import { useRecentOrders } from './home/useRecentOrders';
 import { useSalesPanel, type SalesPeriod } from './home/useSalesPanel';
 import { useSellFirst } from './home/useSellFirst';
@@ -30,13 +32,8 @@ const latest = (dates: Array<Date | null>): Date | null =>
  * y falla por su cuenta (ver `home/`). "Actualizado a la ..." = ultimo refresh EXITOSO entre los bloques.
  *
  * Layout (PDF p. 2): fila "Requiere atencion" a todo el ancho; debajo una grilla de 3 columnas en desktop (Ventas
- * 2/3 + Vender primero 1/3, y Ultimos pedidos a todo el ancho). En movil es UNA columna en el orden del DOM:
- * atencion, Ventas, Vender primero, Ultimos pedidos. El hueco de "Ventas por vendedor" es de R6b y NO se renderiza;
- * cuando llegue, Ultimos pedidos pasara a `lg:col-span-2` y ese bloque ocupara la columna restante.
- *
- * NOTA R6b: `get_sales_trend` usa `CURRENT_DATE` en UTC, asi que entre las 18:00 y las 24:00 hora SV su "hoy" ya es el
- * dia siguiente y el grafico/serie se desfasa un dia respecto a los conteos (que usan limites de dia SV). Limitacion
- * conocida hasta que R6b corrija la RPC; NO se compensa en el cliente.
+ * 2/3 + Vender primero 1/3, y debajo Ultimos pedidos 2/3 + Ventas por vendedor 1/3). En movil es UNA columna en el
+ * orden del DOM: atencion, Ventas, Vender primero, Ultimos pedidos, Ventas por vendedor.
  */
 export const DashboardView: React.FC = () => {
     const { t } = useTranslation();
@@ -54,6 +51,7 @@ export const DashboardView: React.FC = () => {
     const sales = useSalesPanel({ tenantId, userId, roles, days, now, enabled: access.orders, tick });
     const sellFirst = useSellFirst({ enabled: access.inventory, tick });
     const recent = useRecentOrders({ tenantId, enabled: access.orders, tick });
+    const sellers = useHomeSellers({ tenantId, days, now, enabled: access.orders, tick });
 
     const showAttention = access.approveOrders || access.dispatch || access.inventory;
     const showGrid = access.orders || access.inventory;
@@ -62,6 +60,7 @@ export const DashboardView: React.FC = () => {
         access.orders ? sales.updatedAt : null,
         access.inventory ? sellFirst.updatedAt : null,
         access.orders ? recent.updatedAt : null,
+        access.orders ? sellers.updatedAt : null,
     ]);
 
     return (
@@ -89,7 +88,8 @@ export const DashboardView: React.FC = () => {
                             {access.inventory && (
                                 <SellFirstList state={sellFirst} now={now} className={access.orders ? 'lg:col-span-1' : 'lg:col-span-3'} />
                             )}
-                            {access.orders && <RecentOrders state={recent} className="lg:col-span-3" />}
+                            {access.orders && <RecentOrders state={recent} className="lg:col-span-2" />}
+                            {access.orders && <SellersPanel days={days} state={sellers} className="lg:col-span-1" />}
                         </div>
                     )}
                     {!showAttention && !showGrid && <HomeEmpty />}

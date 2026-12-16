@@ -77,6 +77,18 @@ describe('home i18n', () => {
         expect(values.filter(([, v]) => /[áéíóúñ¿¡]/i.test(v))).toEqual([]);
     });
 
+    it('R6b: home.sellers.* existe en es y en (ingles real) con plural de pedidos y subtitulo "Mismo criterio que Ventas"', () => {
+        const names = ['title', 'subtitle', 'orders_one', 'orders_other', 'empty', 'aria'];
+        for (const n of names) {
+            expect(esHome[`home.sellers.${n}`], `es ${n}`).toBeTruthy();
+            expect(enHome[`home.sellers.${n}`], `en ${n}`).toBeTruthy();
+        }
+        expect(esHome['home.sellers.subtitle']).toBe('Mismo criterio que Ventas');
+        expect(enHome['home.sellers.orders_one']).toBe('{{count}} order');
+        expect(enHome['home.sellers.orders_other']).toBe('{{count}} orders');
+        expect(usedKeys()).toContain('home.sellers.title');
+    });
+
     it('formato de hora: es "a la"/"a las" por plural; en "Updated at"', () => {
         expect(esHome['home.updated_one']).toMatch(/^Actualizado a la \{\{time\}\}$/);
         expect(esHome['home.updated_other']).toMatch(/^Actualizado a las \{\{time\}\}$/);

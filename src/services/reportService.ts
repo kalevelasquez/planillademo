@@ -1,6 +1,6 @@
 import { supabase } from './authService';
 import { Logger } from '../utils/logger';
-import { svDayBounds } from '../utils/svTime';
+import { svDayBounds, type TimeRange } from '../utils/svTime';
 
 export interface DashboardKPIs {
     today: {
@@ -14,16 +14,6 @@ export interface DashboardKPIs {
         previous_orders: number;
         orders_trend: number;
     };
-    top_products: Array<{
-        name: string;
-        quantity: number;
-        total: number;
-    }>;
-    top_customers: Array<{
-        name: string;
-        total: number;
-        orders_count: number;
-    }>;
 }
 
 export interface SellerReportItem {
@@ -55,45 +45,8 @@ export interface CustomerReportItem {
 
 export const reportService = {
     /**
-     * Obtiene los KPIs del Dashboard basándose en el rol y el usuario.
-     * CA1, CA2, CA4 implementados aquí.
-     */
-    async getDashboardStats(
-        tenantId: string,
-        userId: string,
-        roles: string[]
-    ): Promise<DashboardKPIs> {
-        // Fechas para filtros
-        const now = new Date();
-        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-        const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString();
-
-        const yesterday = new Date(now);
-        yesterday.setDate(yesterday.getDate() - 1);
-        const startOfYesterday = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate()).toISOString();
-        const endOfYesterday = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate(), 23, 59, 59, 999).toISOString();
-
-        const { data, error } = await supabase.rpc('get_dashboard_metrics', {
-            p_tenant_id: tenantId,
-            p_user_id: userId,
-            p_roles: roles,
-            p_start_today: startOfToday,
-            p_end_today: endOfToday,
-            p_start_yesterday: startOfYesterday,
-            p_end_yesterday: endOfYesterday
-        });
-
-        if (error) {
-            Logger.error('Error en RPC get_dashboard_metrics', { tenantId, userId, roles }, error);
-            throw error;
-        }
-
-        return data as DashboardKPIs;
-    },
-
-    /**
      * Inicio, "Hoy": total y pedidos del dia SV en curso. Usa `get_dashboard_metrics` con limites de dia SV
-     * (UTC-6, ver `svDayBounds`) y solo lee `today`; el resto de la respuesta (Top 5) se descarta.
+     * (UTC-6, ver `svDayBounds`) y solo lee `today`; el resto de la respuesta se descarta.
      */
     async getTodaySales(
         tenantId: string,
@@ -124,12 +77,7 @@ export const reportService = {
 
     /**
      * Obtiene la tendencia de ventas comparativa por período (US-REP-02).
-     * CA1, CA2 implementados con alineación temporal.
-     *
-     * LIMITACION CONOCIDA (se corrige en R6b): la RPC `get_sales_trend` ancla la ventana en `CURRENT_DATE` de la base
-     * (UTC). Entre las 18:00 y las 24:00 hora SV (UTC-6) esa fecha ya es la del dia siguiente, asi que la serie se
-     * corre un dia respecto a los conteos y a "Hoy" del Inicio, que usan limites de dia SV (`svDayBounds`). No se
-     * compensa en el cliente.
+     * CA1, CA2 implementados con alineación temporal. La RPC deriva "hoy" y las ventanas en hora de El Salvador.
      */
     async getSalesTrend(
         tenantId: string,
@@ -167,6 +115,24 @@ export const reportService = {
         });
 
         if (error) throw error;
+        return (data || []) as SellerReportItem[];
+    },
+
+    /**
+     * Inicio, "Ventas por vendedor": `get_home_sellers` (permiso pedidos.view, alcance decidido en la RPC) sobre una
+     * ventana ya expresada en instantes UTC de limites SV (`periodWindow`).
+     */
+    async getHomeSellers(tenantId: string, range: TimeRange): Promise<SellerReportItem[]> {
+        const { data, error } = await supabase.rpc('get_home_sellers', {
+            p_tenant_id: tenantId,
+            p_start_date: range.start,
+            p_end_date: range.end
+        });
+
+        if (error) {
+            Logger.error('Error en RPC get_home_sellers', { tenantId, range }, error);
+            throw error;
+        }
         return (data || []) as SellerReportItem[];
     },
 

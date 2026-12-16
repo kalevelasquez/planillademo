@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
 vi.mock('../../../../services/reportService', () => ({
-    reportService: { getSalesTrend: vi.fn(), getTodaySales: vi.fn() },
+    reportService: { getSalesTrend: vi.fn(), getTodaySales: vi.fn(), getHomeSellers: vi.fn() },
 }));
 vi.mock('../../../../services/orderService', () => ({
     orderService: { countSalesOrders: vi.fn() },

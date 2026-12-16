@@ -12,7 +12,7 @@ const profile = { id: 'user-1', tenant_id: 'tenant-1', full_name: 'Claudia Pére
 vi.mock('react-i18next', () => i18nMock());
 vi.mock('../../../store/authStore', () => ({ useAuthStore: () => ({ profile }) }));
 vi.mock('../../../services/permissionService', () => ({ permissionService: { getMyPermissions: vi.fn() } }));
-vi.mock('../../../services/reportService', () => ({ reportService: { getSalesTrend: vi.fn(), getTodaySales: vi.fn() } }));
+vi.mock('../../../services/reportService', () => ({ reportService: { getSalesTrend: vi.fn(), getTodaySales: vi.fn(), getHomeSellers: vi.fn() } }));
 vi.mock('../../../services/orderService', () => ({
     orderService: { getPendingSummary: vi.fn(), countByStatus: vi.fn(), countSalesOrders: vi.fn(), getRecentOrders: vi.fn() },
 }));
@@ -35,11 +35,13 @@ const attentionFns = () => [
 const salesFns = () => [
     vi.mocked(reportService.getSalesTrend), vi.mocked(reportService.getTodaySales), vi.mocked(orderService.countSalesOrders),
     vi.mocked(productService.getOldestLots), vi.mocked(orderService.getRecentOrders), // Vender primero / Ultimos pedidos
+    vi.mocked(reportService.getHomeSellers),
 ];
 
 const succeed = () => {
     vi.mocked(reportService.getSalesTrend).mockResolvedValue([{ label: 'a', fullDate: '2026-12-14', current: 100, previous: 50 }] as never);
     vi.mocked(reportService.getTodaySales).mockResolvedValue({ total: 100, orders: 2 });
+    vi.mocked(reportService.getHomeSellers).mockResolvedValue([]);
     vi.mocked(orderService.countSalesOrders).mockResolvedValue(3);
     vi.mocked(orderService.getPendingSummary).mockResolvedValue({ count: 0, oldest: null });
     vi.mocked(orderService.countByStatus).mockResolvedValue(2);
@@ -87,6 +89,14 @@ describe('DashboardView - "Actualizado a la h:mm a. m./p. m." (ultimo refresh ex
         await advance(60_000);
         expect(screen.getByText('home.updated|count=9,time=9:00 a. m.')).toBeInTheDocument();
         expect(screen.getByRole('group', { name: 'home.sales.period.7.current' })).toHaveTextContent('$100,00'); // datos previos visibles
+    });
+
+    it('Ventas por vendedor cuenta para la hora: si solo ese bloque refresca bien, avanza (9:01)', async () => {
+        await mount();
+        fail([...attentionFns(), ...salesFns()]);
+        vi.mocked(reportService.getHomeSellers).mockResolvedValue([]);
+        await advance(60_000);
+        expect(screen.getByText('home.updated|count=9,time=9:01 a. m.')).toBeInTheDocument();
     });
 
     it('si falla un bloque pero otro refresca bien, avanza al exito mas reciente', async () => {

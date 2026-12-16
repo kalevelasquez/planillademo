@@ -3499,6 +3499,14 @@
             "viewAll": "Ver todos",
             "empty": "Aún no hay pedidos"
         },
+        "sellers": {
+            "title": "Ventas por vendedor",
+            "subtitle": "Mismo criterio que Ventas",
+            "orders_one": "{{count}} pedido",
+            "orders_other": "{{count}} pedidos",
+            "empty": "Aún no hay vendedores con ventas en este periodo",
+            "aria": "Ventas por vendedor del periodo seleccionado"
+        },
         "empty": {
             "title": "Te damos la bienvenida",
             "description": "Todavía no tienes secciones disponibles en Inicio. Pide a un administrador que revise tus permisos."
