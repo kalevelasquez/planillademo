@@ -1584,15 +1584,19 @@ BEGIN
       SELECT lease_token INTO tok6 FROM public.whatsapp_outbox WHERE id = q6;
       SELECT lease_token INTO tok7 FROM public.whatsapp_outbox WHERE id = q7;
 
-      PERFORM pg_temp.zz_chk('F8 dead (permanente)',
-        pg_temp.zz_svc(format(c_fin, q5, tok5, 'dead', NULL, '100', 'parametro invalido', NULL)) = 'true'
+      -- (llamada y comprobacion en sentencias separadas: la sentencia que llama no ve sus propios cambios en su snapshot)
+      v_res := pg_temp.zz_svc(format(c_fin, q5, tok5, 'dead', NULL, '100', 'parametro invalido', NULL));
+      PERFORM pg_temp.zz_chk('F8 dead (permanente): ' || coalesce(v_res, 'NULL'),
+        v_res = 'true'
         AND (SELECT status = 'dead' AND lease_token IS NULL AND last_error_code = '100' FROM public.whatsapp_outbox WHERE id = q5));
-      PERFORM pg_temp.zz_chk('F9 template_required (terminal en v1)',
-        pg_temp.zz_svc(format(c_fin, q6, tok6, 'template_required', NULL, '131047', 'fuera de ventana', NULL)) = 'true'
+      v_res := pg_temp.zz_svc(format(c_fin, q6, tok6, 'template_required', NULL, '131047', 'fuera de ventana', NULL));
+      PERFORM pg_temp.zz_chk('F9 template_required (terminal en v1): ' || coalesce(v_res, 'NULL'),
+        v_res = 'true'
         AND (SELECT status = 'template_required' AND lease_token IS NULL FROM public.whatsapp_outbox WHERE id = q6));
       UPDATE public.whatsapp_outbox SET max_attempts = 1 WHERE id = q7;   -- attempts = 1 = max
-      PERFORM pg_temp.zz_chk('F10 pending sin intentos restantes => dead',
-        pg_temp.zz_svc(format(c_fin, q7, tok7, 'pending', NULL, '131000', 'agotado', now() + interval '1 minute')) = 'true'
+      v_res := pg_temp.zz_svc(format(c_fin, q7, tok7, 'pending', NULL, '131000', 'agotado', now() + interval '1 minute'));
+      PERFORM pg_temp.zz_chk('F10 pending sin intentos restantes => dead: ' || coalesce(v_res, 'NULL'),
+        v_res = 'true'
         AND (SELECT status = 'dead' AND lease_token IS NULL FROM public.whatsapp_outbox WHERE id = q7));
       UPDATE public.whatsapp_outbox SET next_attempt_at = now() - interval '1 hour' WHERE id IN (q5, q6, q7);
       v_ids := pg_temp.zz_ids(pg_temp.zz_svc(format(c_clm, 50, 120)));
@@ -1632,8 +1636,9 @@ BEGIN
                              AND (e ->> 'last_inbound_at')::timestamptz = c_t2::timestamptz)
                FROM jsonb_array_elements(pg_temp.zz_json(v_res)) e));
       SELECT lease_token INTO tokX FROM public.whatsapp_outbox WHERE id = qX;
-      PERFORM pg_temp.zz_chk('B3 sent a un BSUID: mensaje saliente con user_id, sin wa_id, en la conversacion del cliente',
-        pg_temp.zz_svc(format(c_fin, qX, tokX, 'sent', 'wamid.zzBU', NULL, NULL, NULL)) = 'true'
+      v_res := pg_temp.zz_svc(format(c_fin, qX, tokX, 'sent', 'wamid.zzBU', NULL, NULL, NULL));
+      PERFORM pg_temp.zz_chk('B3 sent a un BSUID: mensaje saliente con user_id, sin wa_id, en la conversacion del cliente: ' || coalesce(v_res, 'NULL'),
+        v_res = 'true'
         AND (SELECT wa_id IS NULL AND user_id = uA AND direction = 'out'
                     AND conversation_id = (SELECT c.id FROM public.whatsapp_conversations c WHERE c.account_id = aA AND c.wa_id = wa1)
                FROM public.whatsapp_messages WHERE wamid = 'wamid.zzBU'));

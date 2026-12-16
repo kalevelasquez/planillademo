@@ -1496,18 +1496,22 @@ BEGIN
         v_res = 'true' AND pg_temp.zz_svc(format(c_cur, tA, cY, waY, 'marketing')) = 'opted_in');
 
       -- C3 record idempotente por wamid
-      PERFORM pg_temp.zz_chk('C3 record: primera vez true, repetido false',
-        pg_temp.zz_svc(format(c_rec, tA, cM, waM, 'marketing', 'opted_in', 'wamid.' || v_stamp || '.m1')) = 'true'
-        AND pg_temp.zz_svc(format(c_rec, tA, cM, waM, 'marketing', 'opted_in', 'wamid.' || v_stamp || '.m1')) = 'false'
+      -- (llamada y comprobacion en sentencias separadas: la sentencia que llama no ve sus propios cambios en su snapshot)
+      v_res := pg_temp.zz_svc(format(c_rec, tA, cM, waM, 'marketing', 'opted_in', 'wamid.' || v_stamp || '.m1'));
+      v_res := v_res || ',' || pg_temp.zz_svc(format(c_rec, tA, cM, waM, 'marketing', 'opted_in', 'wamid.' || v_stamp || '.m1'));
+      PERFORM pg_temp.zz_chk('C3 record: primera vez true, repetido false: ' || coalesce(v_res, 'NULL'),
+        v_res = 'true,false'
         AND (SELECT count(*) FROM public.whatsapp_consents WHERE evidence_wamid = 'wamid.' || v_stamp || '.m1') = 1);
-      PERFORM pg_temp.zz_chk('C3b BAJA de contacto sin cliente: 2 filas por wa_id',
-        pg_temp.zz_svc(format(c_rec, tA, NULL, '50379990888', 'marketing', 'opted_out', 'wamid.' || v_stamp || '.u1')) = 'true'
-        AND pg_temp.zz_svc(format(c_rec, tA, NULL, '50379990888', 'utility', 'opted_out', 'wamid.' || v_stamp || '.u1')) = 'true'
+      v_res := pg_temp.zz_svc(format(c_rec, tA, NULL, '50379990888', 'marketing', 'opted_out', 'wamid.' || v_stamp || '.u1'));
+      v_res := v_res || ',' || pg_temp.zz_svc(format(c_rec, tA, NULL, '50379990888', 'utility', 'opted_out', 'wamid.' || v_stamp || '.u1'));
+      PERFORM pg_temp.zz_chk('C3b BAJA de contacto sin cliente: 2 filas por wa_id: ' || coalesce(v_res, 'NULL'),
+        v_res = 'true,true'
         AND (SELECT count(*) FROM public.whatsapp_consents WHERE evidence_wamid = 'wamid.' || v_stamp || '.u1' AND customer_id IS NULL) = 2);
       -- C3e BAJA de un contacto BSUID-only (sin telefono ni cliente): queda registrada por user_id y bloquea
-      PERFORM pg_temp.zz_chk('C3e BAJA BSUID-only: 2 filas por user_id',
-        pg_temp.zz_svc(format(c_recu, tA, NULL, NULL, 'marketing', 'opted_out', 'wamid.' || v_stamp || '.bu', uidU)) = 'true'
-        AND pg_temp.zz_svc(format(c_recu, tA, NULL, NULL, 'utility', 'opted_out', 'wamid.' || v_stamp || '.bu', uidU)) = 'true'
+      v_res := pg_temp.zz_svc(format(c_recu, tA, NULL, NULL, 'marketing', 'opted_out', 'wamid.' || v_stamp || '.bu', uidU));
+      v_res := v_res || ',' || pg_temp.zz_svc(format(c_recu, tA, NULL, NULL, 'utility', 'opted_out', 'wamid.' || v_stamp || '.bu', uidU));
+      PERFORM pg_temp.zz_chk('C3e BAJA BSUID-only: 2 filas por user_id: ' || coalesce(v_res, 'NULL'),
+        v_res = 'true,true'
         AND (SELECT count(*) FROM public.whatsapp_consents
               WHERE evidence_wamid = 'wamid.' || v_stamp || '.bu' AND user_id = uidU AND customer_id IS NULL AND wa_id IS NULL) = 2);
       PERFORM pg_temp.zz_chk('C3e consent_current por user_id => opted_out',
