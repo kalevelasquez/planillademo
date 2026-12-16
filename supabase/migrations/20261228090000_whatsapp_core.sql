@@ -1241,10 +1241,11 @@ BEGIN
     VALUES (tB, pB) RETURNING id INTO aB;
     INSERT INTO public.customers (tenant_id, business_name, status) VALUES (tA, 'Cliente ZZ WA A', 'activo') RETURNING id INTO cA;
     INSERT INTO public.customers (tenant_id, business_name, status) VALUES (tB, 'Cliente ZZ WA B', 'activo') RETURNING id INTO cB;
-    INSERT INTO public.orders (tenant_id, order_number, customer_id, status, subtotal, total_amount)
-    VALUES (tA, v_stamp || '-A', cA, 'Draft', 10.00, 10.00) RETURNING id INTO oA;
-    INSERT INTO public.orders (tenant_id, order_number, customer_id, status, subtotal, total_amount)
-    VALUES (tB, v_stamp || '-B', cB, 'Draft', 10.00, 10.00) RETURNING id INTO oB;
+    -- orders_seller_required_chk: sin vendedor solo se admite web Pending / Cancelled (como oW de R3b)
+    INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, subtotal, total_amount)
+    VALUES (tA, v_stamp || '-A', cA, NULL, 'Pending', 'web', 10.00, 10.00) RETURNING id INTO oA;
+    INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, subtotal, total_amount)
+    VALUES (tB, v_stamp || '-B', cB, NULL, 'Pending', 'web', 10.00, 10.00) RETURNING id INTO oB;
     PERFORM pg_temp.zz_chk('D1 una cuenta nueva nace con enabled = false',
       (SELECT NOT enabled FROM public.whatsapp_accounts WHERE id = aB));
 
