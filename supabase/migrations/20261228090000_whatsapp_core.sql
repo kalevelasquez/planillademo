@@ -1788,6 +1788,10 @@ BEGIN
   IF NOT v_rls THEN
     RAISE NOTICE 'WA VERIFY: bloque RLS OMITIDO (faltan los roles anon / authenticated)';
   END IF;
+  -- marca legible para la prueba en seco (el SQL Editor puede ocultar los NOTICE)
+  PERFORM set_config('wa.behavior',
+    CASE WHEN v_svc AND v_rls THEN 'ran'
+         ELSE format('skipped: service_role=%s rls=%s', v_svc, v_rls) END, true);
 
   IF coalesce(v_fail, '') <> '' THEN
     RAISE EXCEPTION E'WA VERIFY FAIL (comportamiento):\n - %', v_fail;
