@@ -1141,7 +1141,7 @@ DECLARE
   aA uuid; aB uuid;
   pA text := '8' || lpad(floor(random() * 1e12)::bigint::text, 12, '0');
   cA uuid; cB uuid; cD1 uuid; cD2 uuid; cM uuid; cK uuid; cT uuid; cO uuid; cX uuid; cY uuid;
-  oW1 uuid; oT uuid; oBd uuid; oO uuid; oF uuid; oN uuid;
+  oW1 uuid; oT uuid; oBd uuid; oO uuid; oF uuid; oNw uuid;
   convA1 uuid; convA2 uuid; convB1 uuid; convU uuid;
   cV uuid;                        -- cliente asignado al vendedor uVen (scope own)
   cZ uuid;                        -- cliente que se borra (evidencia queda)
@@ -1352,7 +1352,7 @@ BEGIN
     INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, channel, subtotal, total_amount)
     VALUES (tA, v_stamp || '-F',  cT, uAdm, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oF;
     INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, channel, subtotal, total_amount)
-    VALUES (tA, v_stamp || '-N',  cX, uAdm, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oN;
+    VALUES (tA, v_stamp || '-N',  cX, uAdm, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oNw;
 
     -- T1 aprobar (Pending -> Approved + seller, con la marca de approve_web_order, como lo hace esa RPC)
     PERFORM set_config('teknergy.web_order_op', oW1::text, true);
@@ -1398,10 +1398,10 @@ BEGIN
     PERFORM pg_temp.zz_chk('T5 cliente utility opted_out: sin fila y el pedido cambia',
       v_res = 'OK' AND NOT EXISTS (SELECT 1 FROM public.whatsapp_outbox WHERE order_id = oO)
       AND (SELECT status FROM public.orders WHERE id = oO) = 'Delivered');
-    v_res := pg_temp.zz_own(format($q$UPDATE public.orders SET status = 'Delivered' WHERE id = %L$q$, oN));
+    v_res := pg_temp.zz_own(format($q$UPDATE public.orders SET status = 'Delivered' WHERE id = %L$q$, oNw));
     PERFORM pg_temp.zz_chk('T7 cliente sin telefono ni conversacion: sin fila y el pedido cambia',
-      v_res = 'OK' AND NOT EXISTS (SELECT 1 FROM public.whatsapp_outbox WHERE order_id = oN)
-      AND (SELECT status FROM public.orders WHERE id = oN) = 'Delivered');
+      v_res = 'OK' AND NOT EXISTS (SELECT 1 FROM public.whatsapp_outbox WHERE order_id = oNw)
+      AND (SELECT status FROM public.orders WHERE id = oNw) = 'Delivered');
 
     -- T6 fallo forzado del enqueue: el UPDATE del pedido igual se confirma y no queda fila
     ALTER TABLE public.whatsapp_outbox ADD CONSTRAINT zz_wa2a_force_fail CHECK (event_type <> 'order_status') NOT VALID;
