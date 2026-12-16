@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '../../../components/Avatar';
-import { formatMoney } from '../../products/list/format';
+import { formatMoney } from '../../../../utils/numberFormat';
 import { HomeBlock } from './HomeBlock';
 import { sellerBarPercents } from './sellerBars';
 import type { HomeSellersData } from './useHomeSellers';
