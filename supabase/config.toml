@@ -85,3 +85,19 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/store-guest-order/deno.json"
 entrypoint = "./functions/store-guest-order/index.ts"
+
+[functions.whatsapp-webhook]
+enabled = true
+# Lo llama Meta (sin JWT de Supabase): la autenticidad la da la firma HMAC-SHA256 X-Hub-Signature-256
+# sobre los bytes crudos (design D2); el GET de handshake usa WHATSAPP_VERIFY_TOKEN.
+verify_jwt = false
+import_map = "./functions/whatsapp-webhook/deno.json"
+entrypoint = "./functions/whatsapp-webhook/index.ts"
+
+[functions.whatsapp-sender]
+enabled = true
+# Lo invoca pg_cron/pg_net (sin JWT de usuario): la autenticacion es el header x-whatsapp-worker-secret
+# (WHATSAPP_WORKER_SECRET, comparacion en tiempo constante) (design D1).
+verify_jwt = false
+import_map = "./functions/whatsapp-sender/deno.json"
+entrypoint = "./functions/whatsapp-sender/index.ts"
