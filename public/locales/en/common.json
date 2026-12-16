@@ -3102,6 +3102,43 @@
             "viewOrders": "View my orders",
             "keepShopping": "Keep shopping"
         },
+        "privacy": {
+            "title": "Privacy policy",
+            "lastUpdated": "Last updated: December 16, 2026",
+            "contactLabel": "Contact:",
+            "controller": {
+                "title": "1. Data controller",
+                "body": "Teknergy is responsible for the data processed through this store and its WhatsApp channel."
+            },
+            "data": {
+                "title": "2. Data we collect",
+                "body": "Your name, phone number, delivery address, order details and the messages you exchange with us on WhatsApp, including the WhatsApp identifiers provided by Meta."
+            },
+            "purpose": {
+                "title": "3. How we use it",
+                "body": "To manage and deliver your orders, send you order status updates and, only with your explicit consent, purchase reminders. We do not sell your data."
+            },
+            "whatsapp": {
+                "title": "4. WhatsApp",
+                "body": "Messages are processed through the WhatsApp Business Platform (Meta). You can stop notifications at any time by writing BAJA (also STOP or PARAR) to our WhatsApp number."
+            },
+            "sharing": {
+                "title": "5. Who we share it with",
+                "body": "Only with the service providers needed to operate (Meta/WhatsApp for messaging, and hosting and database providers). Never for third-party advertising."
+            },
+            "retention": {
+                "title": "6. Retention",
+                "body": "We keep data for as long as it is needed for your orders and to meet legal and accounting obligations; afterwards we delete or anonymize it."
+            },
+            "rights": {
+                "title": "7. Your rights",
+                "body": "You can request access, correction or deletion of your data by writing to the contact email. We answer requests within a reasonable time."
+            },
+            "changes": {
+                "title": "8. Changes",
+                "body": "We may update this policy. The date above reflects the latest version."
+            }
+        },
         "account": {
             "title": "My account",
             "loginTitle": "Sign in to your account",

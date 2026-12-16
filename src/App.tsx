@@ -29,6 +29,7 @@ const CheckoutPage = lazyWithRetry(() => import('./ui/features/store/pages/Check
 const AccountPage = lazyWithRetry(() => import('./ui/features/store/pages/AccountPage'));
 const RegisterPage = lazyWithRetry(() => import('./ui/features/store/pages/RegisterPage'));
 const EmailConfirmedPage = lazyWithRetry(() => import('./ui/features/store/pages/EmailConfirmedPage'));
+const PrivacyPage = lazyWithRetry(() => import('./ui/features/store/pages/PrivacyPage'));
 const MyOrdersPage = lazyWithRetry(() => import('./ui/features/store/pages/MyOrdersPage'));
 
 const ShellFallback = () => (
@@ -67,6 +68,7 @@ export function AppRoutes() {
           <Route path={ROUTES.ACCOUNT} element={<AccountPage />} />
           <Route path={`${ROUTES.ACCOUNT}/registro`} element={<RegisterPage />} />
           <Route path={`${ROUTES.ACCOUNT}/confirmado`} element={<EmailConfirmedPage />} />
+          <Route path={ROUTES.PRIVACY} element={<PrivacyPage />} />
           <Route element={<StoreAuthGuard />}>
             <Route path={`${ROUTES.STORE}/checkout`} element={<CheckoutPage />} />
             <Route path={`${ROUTES.ACCOUNT}/pedidos`} element={<MyOrdersPage />} />

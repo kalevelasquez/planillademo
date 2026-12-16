@@ -222,6 +222,16 @@ describe('App (router delgado)', () => {
         });
     });
 
+    describe('politica de privacidad (publica)', () => {
+        it('/privacidad monta la pagina publica sin AdminApp ni bootstrap admin', async () => {
+            renderAt('/privacidad');
+            expect(await screen.findByRole('heading', { level: 1, name: 'Política de privacidad' })).toBeInTheDocument();
+            expect(screen.getByTestId('loc')).toHaveTextContent(/^\/privacidad$/);
+            expect(screen.queryByTestId('admin-app')).not.toBeInTheDocument();
+            expect(getBootstrapData).not.toHaveBeenCalled();
+        });
+    });
+
     describe('rutas admin intactas', () => {
         it.each(['/inventario', '/inicio', '/login', '/planilla/empleados', '/administrar/usuarios', '/reset-password', '/pedidos/123'])(
             '%s monta AdminApp sin pasar por el gate de "/" ni la landing',

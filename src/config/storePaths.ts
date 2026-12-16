@@ -15,6 +15,7 @@ export const ROUTES = {
     LANDING: '/',
     STORE: '/tienda',
     ACCOUNT: '/cuenta',
+    PRIVACY: '/privacidad',
     ADMIN_HOME: '/inicio',
     LOGIN: '/login',
 } as const;

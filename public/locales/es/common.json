@@ -3108,6 +3108,43 @@
             "viewOrders": "Ver mis pedidos",
             "keepShopping": "Seguir comprando"
         },
+        "privacy": {
+            "title": "Política de privacidad",
+            "lastUpdated": "Última actualización: 16 de diciembre de 2026",
+            "contactLabel": "Contacto:",
+            "controller": {
+                "title": "1. Responsable",
+                "body": "Teknergy es responsable de los datos que se procesan a través de esta tienda y de su canal de WhatsApp."
+            },
+            "data": {
+                "title": "2. Datos que recopilamos",
+                "body": "Tu nombre, número de teléfono, dirección de entrega, el detalle de tus pedidos y los mensajes que intercambiás con nosotros por WhatsApp, incluidos los identificadores de WhatsApp que nos proporciona Meta."
+            },
+            "purpose": {
+                "title": "3. Para qué los usamos",
+                "body": "Para gestionar y entregar tus pedidos, enviarte avisos sobre el estado de tu pedido y, únicamente si das tu consentimiento explícito, recordatorios de compra. No vendemos tus datos."
+            },
+            "whatsapp": {
+                "title": "4. WhatsApp",
+                "body": "Los mensajes se procesan a través de la plataforma WhatsApp Business (Meta). Podés dejar de recibir notificaciones en cualquier momento escribiendo BAJA (también STOP o PARAR) a nuestro número de WhatsApp."
+            },
+            "sharing": {
+                "title": "5. Con quién compartimos",
+                "body": "Solo con los proveedores de servicios necesarios para operar (Meta/WhatsApp para la mensajería y proveedores de hosting y base de datos). Nunca para publicidad de terceros."
+            },
+            "retention": {
+                "title": "6. Conservación",
+                "body": "Conservamos los datos mientras sean necesarios para tus pedidos y para cumplir obligaciones legales y contables; después los eliminamos o anonimizamos."
+            },
+            "rights": {
+                "title": "7. Tus derechos",
+                "body": "Podés pedir acceso, corrección o eliminación de tus datos escribiendo al correo de contacto. Respondemos las solicitudes en un plazo razonable."
+            },
+            "changes": {
+                "title": "8. Cambios",
+                "body": "Podemos actualizar esta política. La fecha de arriba indica la versión más reciente."
+            }
+        },
         "account": {
             "title": "Mi cuenta",
             "loginTitle": "Ingresá a tu cuenta",
