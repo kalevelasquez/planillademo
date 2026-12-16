@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabaseClient';
+import { isUuid } from '../utils/uuid';
 
 export interface Customer {
     id: string;
@@ -166,6 +167,22 @@ export const customerService = {
 
         if (error) throw error;
         return { data: data || [], total: count ?? 0 };
+    },
+
+    /**
+     * Perfil del cliente: una ficha por id (con el vendedor). `null` = no existe, esta borrada, o RLS no la deja ver
+     * (sin revelar existencia). Un id mal formado devuelve `null` sin consultar (evita el 22P02 de Postgres).
+     */
+    async getCustomerById(id: string): Promise<Customer | null> {
+        if (!isUuid(id)) return null;
+        const { data, error } = await supabase
+            .from('customers')
+            .select('*, seller:user_profiles!customers_assigned_seller_id_fkey(full_name)')
+            .eq('id', id)
+            .is('deleted_at', null)
+            .maybeSingle();
+        if (error) throw error;
+        return (data as Customer | null) ?? null;
     },
 
     /**

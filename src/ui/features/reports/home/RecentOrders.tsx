@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { RecentOrderRow } from '../../../../services/orderService';
 import { svShift } from '../../../../utils/svTime';
 import { StatusBadge } from '../../../components/StatusBadge';
-import { formatMoney } from '../../products/list/format';
+import { formatMoney } from '../../../../utils/numberFormat';
 import { HomeBlock } from './HomeBlock';
 import { HOME_LINKS, orderDetailLink } from './homeLinks';
 import type { HomeQueryResult } from './useHomeQuery';

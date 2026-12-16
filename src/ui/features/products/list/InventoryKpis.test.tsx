@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { i18nMock } from '../../dispatch/dispatchTestUtils';
 import { InventoryKpis } from './InventoryKpis';
-import { formatInt, formatMoney } from './format';
+import { formatInt, formatMoney } from '../../../../utils/numberFormat';
 import { AGED_LOT_DAYS, LOW_STOCK_THRESHOLD } from '../../../../config/constants';
 
 vi.mock('react-i18next', () => i18nMock());

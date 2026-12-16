@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { StatCard, type StatCardHintTone } from '../../../components/StatCard';
 import { Tabs } from '../../../components/Tabs';
-import { formatInt, formatMoney } from '../../products/list/format';
+import { formatInt, formatMoney } from '../../../../utils/numberFormat';
 import { HomeBlock } from './HomeBlock';
 import { SalesChart } from './SalesChart';
 import { SALES_PERIODS, type SalesPanelData, type SalesPeriod } from './useSalesPanel';

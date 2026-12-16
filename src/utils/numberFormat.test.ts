@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { formatInt, formatMoney } from './format';
+import { formatInt, formatMoney } from './numberFormat';
 
-describe('list/format', () => {
+describe('utils/numberFormat', () => {
     it('formatInt groups thousands per locale and drops decimals', () => {
         expect(formatInt(12400, 'en')).toBe('12,400');
         expect(formatInt(12400.7, 'en')).toBe('12,401');

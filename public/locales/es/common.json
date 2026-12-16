@@ -144,6 +144,11 @@
         "input_seller": "Vendedor Responsable",
         "input_notes": "Notas y Observaciones Internas",
         "input_notes_placeholder": "Horarios de entrega, preferencias del cliente, restricciones de crédito...",
+        "view_profile": "Ver perfil",
+        "toast_updated": "Cliente actualizado correctamente.",
+        "toast_created": "Cliente creado correctamente.",
+        "toast_seller_assigned": "Asignación actualizada correctamente.",
+        "toast_seller_error": "No se pudo reasignar al vendedor. Intenta de nuevo.",
         "input_email": "Correo Electrónico",
         "input_email_placeholder": "Ej: compras@empresa.com",
         "error_email_invalid": "Ingresa un correo electrónico válido.",
@@ -3229,6 +3234,95 @@
             "go-live": "Checklist de Go-Live",
             "monitoreo": "Estado del sistema",
             "design-system": "UI Kit (Dev)"
+        }
+    },
+    "customerProfile": {
+        "back": "Clientes",
+        "blocks": {
+            "customer": "Datos del cliente",
+            "kpis": "Resumen de compras",
+            "history": "Historial de pedidos"
+        },
+        "status": {
+            "activo": "Activo",
+            "inactivo": "Inactivo",
+            "deactivateTitle": "Desactivar cliente",
+            "deactivateMessage": "{{name}} dejará de aparecer como cliente activo. Podés reactivarlo cuando quieras.",
+            "reactivateTitle": "Reactivar cliente",
+            "reactivateMessage": "{{name}} volverá a aparecer como cliente activo.",
+            "confirmDeactivate": "Desactivar",
+            "confirmReactivate": "Reactivar",
+            "cancel": "Cancelar",
+            "success": "Estado del cliente actualizado.",
+            "error": "No se pudo cambiar el estado del cliente. Intentá de nuevo."
+        },
+        "price": {
+            "cliente": "Precio cliente",
+            "mayoreo": "Precio mayoreo",
+            "empleado": "Precio empleado"
+        },
+        "header": {
+            "since": "Cliente desde {{date}}",
+            "noAddress": "Sin dirección",
+            "unassigned": "Sin asignar",
+            "whatsapp": "Abrir WhatsApp"
+        },
+        "cadence": {
+            "everyDays_one": "cada {{count}} día",
+            "everyDays_other": "cada {{count}} días",
+            "everyWeek": "cada semana",
+            "onWeekday": "normalmente los {{weekday}}"
+        },
+        "kpi": {
+            "total": {
+                "label": "Total comprado",
+                "hint_one": "En {{count}} pedido",
+                "hint_other": "En {{count}} pedidos"
+            },
+            "cadence": {
+                "label": "Compra",
+                "insufficient": "Sin datos suficientes"
+            },
+            "lastSale": {
+                "label": "Sin comprar desde",
+                "daysAgo_one": "hace {{count}} día",
+                "daysAgo_other": "hace {{count}} días",
+                "today": "hoy",
+                "on": "Su último pedido fue el {{date}}"
+            },
+            "noSales": "Aún no tiene compras"
+        },
+        "history": {
+            "count_one": "{{count}} pedido",
+            "count_other": "{{count}} pedidos",
+            "empty": "Este cliente todavía no tiene pedidos.",
+            "summary": "{{products}} productos · {{boxes}} cajas",
+            "rowMenu": "Acciones del pedido",
+            "reorder": "Volver a pedir",
+            "viewDetail": "Ver detalle",
+            "viewPdf": "Ver PDF"
+        },
+        "menu": {
+            "trigger": "Acciones del cliente",
+            "edit": "Editar",
+            "assignSeller": "Asignar vendedor",
+            "deactivate": "Desactivar",
+            "reactivate": "Reactivar"
+        },
+        "assign": {
+            "error": "No se pudo asignar el vendedor. Intentá de nuevo.",
+            "title": "Asignar vendedor",
+            "unassigned": "Sin asignar",
+            "cancel": "Cancelar",
+            "confirm": "Guardar"
+        },
+        "actions": {
+            "newOrder": "Hacer pedido"
+        },
+        "notFound": {
+            "title": "Cliente no encontrado",
+            "description": "No existe o no tenés acceso a este cliente.",
+            "back": "Volver a Clientes"
         }
     },
     "home": {

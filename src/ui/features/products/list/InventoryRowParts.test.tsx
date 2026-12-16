@@ -10,7 +10,7 @@ const LABELS = {
     detail: 'inventory.list.menu.detail', adjustStock: 'inventory.list.menu.adjustStock', changePrice: 'inventory.list.menu.changePrice',
     changePhoto: 'inventory.list.menu.changePhoto', darDeBaja: 'inventory.list.menu.darDeBaja', reactivar: 'inventory.list.menu.reactivar',
 };
-import { formatMoney } from './format';
+import { formatMoney } from '../../../../utils/numberFormat';
 import type { Product } from '../../../../services/productService';
 
 vi.mock('react-i18next', () => i18nMock());

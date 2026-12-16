@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { SalesTrendPoint } from '../../../../services/reportService';
-import { formatMoney } from '../../products/list/format';
+import { formatMoney } from '../../../../utils/numberFormat';
 import { chartDayLabel, chartTicks } from './chartLabels';
 import type { SalesPeriod } from './useSalesPanel';
 

@@ -7,7 +7,7 @@ import { ProductImage } from '../../store/components/ProductImage';
 import { RowActionsMenu } from '../../../components/RowActionsMenu';
 import { daysInStorage, stockBarRatio } from './inventorySummary';
 import { buildLotMenuItems, type LotAction } from './lotMenu';
-import { formatMoney } from './format';
+import { formatMoney } from '../../../../utils/numberFormat';
 
 /** Piezas presentacionales compartidas por la tabla (desktop) y las tarjetas (movil). */
 

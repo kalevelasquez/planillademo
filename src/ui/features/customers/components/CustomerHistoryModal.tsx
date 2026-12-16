@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, History, ShoppingCart, TrendingUp, Calendar, CreditCard, ChevronRight, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { orderService, type OrderDTO } from '../../../../services/orderService';
 import type { Customer } from '../../../../services/customerService';
 import { Button } from '../../../components/Button';
@@ -18,6 +19,7 @@ export const CustomerHistoryModal: React.FC<CustomerHistoryModalProps> = ({
     onClose
 }) => {
     const navigate = useNavigate();
+    const { t } = useTranslation();
     const [stats, setStats] = useState<{ total_orders: number; total_amount: number; avg_ticket: number } | null>(null);
     const [lastOrders, setLastOrders] = useState<OrderDTO[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -48,6 +50,13 @@ export const CustomerHistoryModal: React.FC<CustomerHistoryModalProps> = ({
     const handleViewAllOrders = () => {
         onClose();
         navigate(`/pedidos?customer_id=${customer?.id}`);
+    };
+
+    /** R5a D16: punto de entrada al perfil hasta que R4b rediseñe la lista de Clientes. */
+    const handleViewProfile = () => {
+        if (!customer?.id) return;
+        onClose();
+        navigate(`/clientes/${customer.id}`);
     };
 
     const handleViewOrderDetail = (orderId: string) => {
@@ -167,6 +176,9 @@ export const CustomerHistoryModal: React.FC<CustomerHistoryModalProps> = ({
                 <div className="p-md md:p-lg bg-surface/30 border-t border-border flex justify-between items-center shrink-0">
                     <Button variant="ghost" onClick={onClose}>
                         Cerrar
+                    </Button>
+                    <Button variant="outline-primary" onClick={handleViewProfile}>
+                        {t('customers.view_profile')}
                     </Button>
                     <Button
                         onClick={handleViewAllOrders}

@@ -99,14 +99,14 @@
         "filters_label": "[EN] Filtros",
         "filter_status": "[EN] Estado",
         "filter_price_type": "[EN] Tipo de Precio",
-        "filter_department": "[EN] Departamento",
+        "filter_department": "Department",
         "filter_all_statuses": "[EN] Todos los estados",
-        "filter_active": "[EN] Activo",
-        "filter_inactive": "[EN] Inactivo",
+        "filter_active": "Active",
+        "filter_inactive": "Inactive",
         "filter_all_prices": "[EN] Todos los precios",
-        "filter_price_regular": "[EN] Cliente Regular",
-        "filter_price_employee": "[EN] Empleado",
-        "filter_price_wholesale": "[EN] Mayoreo",
+        "filter_price_regular": "Regular customer",
+        "filter_price_employee": "Employee",
+        "filter_price_wholesale": "Wholesale",
         "filter_department_placeholder": "[EN] Filtrar por departamento...",
         "clear_filters": "[EN] Limpiar todos los filtros",
         "no_customers": "[EN] No se encontraron clientes",
@@ -120,25 +120,30 @@
         "table_department": "[EN] Depto / Ciudad",
         "action_create_order": "[EN] Crear Pedido",
         "action_order": "[EN] Pedido",
-        "modal_title_create": "[EN] Nuevo Cliente",
-        "modal_title_edit": "[EN] Actualizar Cliente",
-        "modal_subtitle_create": "[EN] Completa la información para registrar un nuevo cliente.",
-        "modal_subtitle_edit": "[EN] Modifica los datos del registro seleccionado.",
-        "input_business_name": "[EN] Nombre o Razón Social",
-        "input_business_name_placeholder": "[EN] Ej: Supermercado El Éxito",
-        "input_internal_code": "[EN] Código Interno",
-        "input_identification": "[EN] Identificación Fiscal",
-        "input_contact_name": "[EN] Nombre del Contacto",
-        "input_phone": "[EN] Número de Teléfono",
-        "input_department": "[EN] Departamento",
-        "input_municipality": "[EN] Municipio / Ciudad",
-        "input_address": "[EN] Dirección Exacta",
-        "input_address_placeholder": "[EN] Calle, Ave, Número de casa/local, puntos de referencia...",
-        "input_price_type": "[EN] Lista de Precios",
-        "input_status": "[EN] Estado Operativo",
-        "input_seller": "[EN] Vendedor Responsable",
-        "input_notes": "[EN] Notas y Observaciones Internas",
-        "input_notes_placeholder": "[EN] Horarios de entrega, preferencias del cliente, restricciones de crédito...",
+        "modal_title_create": "New customer",
+        "modal_title_edit": "Update customer",
+        "modal_subtitle_create": "Fill in the details to register a new customer.",
+        "modal_subtitle_edit": "Edit the details of the selected record.",
+        "input_business_name": "Business name",
+        "input_business_name_placeholder": "e.g. Fresh Market",
+        "input_internal_code": "Internal code",
+        "input_identification": "Tax ID",
+        "input_contact_name": "Contact name",
+        "input_phone": "Phone number",
+        "input_department": "Department",
+        "input_municipality": "Municipality / City",
+        "input_address": "Exact address",
+        "input_address_placeholder": "Street, avenue, house/unit number, landmarks...",
+        "input_price_type": "Price list",
+        "input_status": "Operating status",
+        "input_seller": "Assigned seller",
+        "input_notes": "Internal notes and remarks",
+        "input_notes_placeholder": "Delivery hours, customer preferences, credit restrictions...",
+        "view_profile": "View profile",
+        "toast_updated": "Customer updated successfully.",
+        "toast_created": "Customer created successfully.",
+        "toast_seller_assigned": "Seller assignment updated successfully.",
+        "toast_seller_error": "Could not reassign the seller. Please try again.",
         "input_email": "Email",
         "input_email_placeholder": "e.g. purchasing@company.com",
         "error_email_invalid": "Enter a valid email address.",
@@ -146,16 +151,16 @@
         "unassigned": "[EN] Sin asignar",
         "vendedor_label": "[EN] Vendedor",
         "seller_responsable": "[EN] Vendedor Responsable",
-        "identification_placeholder": "[EN] NIT o Registro Fiscal",
-        "internal_code_placeholder": "[EN] Ej: IF-100",
-        "contact_person_placeholder": "[EN] Persona encargada",
-        "save_changes": "[EN] Guardar Cambios",
-        "unassigned_seller": "[EN] Sin vendedor asignado",
+        "identification_placeholder": "Tax ID or fiscal registration",
+        "internal_code_placeholder": "e.g. IF-100",
+        "contact_person_placeholder": "Person in charge",
+        "save_changes": "Save changes",
+        "unassigned_seller": "No seller assigned",
         "filter_price_wholesale_special": "[EN] Mayoreo (Especial)",
-        "modal_section_identification": "[EN] Empresa e Identificación",
-        "modal_section_contact": "[EN] Contacto y Ubicación",
-        "modal_section_config": "[EN] Configuración y Administración",
-        "register_customer": "[EN] Registrar Cliente"
+        "modal_section_identification": "Company and identification",
+        "modal_section_contact": "Contact and location",
+        "modal_section_config": "Settings and administration",
+        "register_customer": "Register customer"
     },
     "empleados": {
         "header_title": "[EN] Gestión de Empleados",
@@ -3223,6 +3228,95 @@
             "go-live": "Go-Live checklist",
             "monitoreo": "System status",
             "design-system": "UI Kit (Dev)"
+        }
+    },
+    "customerProfile": {
+        "back": "Customers",
+        "blocks": {
+            "customer": "Customer details",
+            "kpis": "Purchase summary",
+            "history": "Order history"
+        },
+        "status": {
+            "activo": "Active",
+            "inactivo": "Inactive",
+            "deactivateTitle": "Deactivate customer",
+            "deactivateMessage": "{{name}} will no longer appear as an active customer. You can reactivate them at any time.",
+            "reactivateTitle": "Reactivate customer",
+            "reactivateMessage": "{{name}} will appear as an active customer again.",
+            "confirmDeactivate": "Deactivate",
+            "confirmReactivate": "Reactivate",
+            "cancel": "Cancel",
+            "success": "Customer status updated.",
+            "error": "Could not change the customer status. Please try again."
+        },
+        "price": {
+            "cliente": "Customer price",
+            "mayoreo": "Wholesale price",
+            "empleado": "Employee price"
+        },
+        "header": {
+            "since": "Customer since {{date}}",
+            "noAddress": "No address",
+            "unassigned": "Unassigned",
+            "whatsapp": "Open WhatsApp"
+        },
+        "cadence": {
+            "everyDays_one": "every {{count}} day",
+            "everyDays_other": "every {{count}} days",
+            "everyWeek": "every week",
+            "onWeekday": "usually on {{weekday}}s"
+        },
+        "kpi": {
+            "total": {
+                "label": "Total purchased",
+                "hint_one": "In {{count}} order",
+                "hint_other": "In {{count}} orders"
+            },
+            "cadence": {
+                "label": "Buys",
+                "insufficient": "Not enough data"
+            },
+            "lastSale": {
+                "label": "No purchase for",
+                "daysAgo_one": "{{count}} day ago",
+                "daysAgo_other": "{{count}} days ago",
+                "today": "today",
+                "on": "Their last order was on {{date}}"
+            },
+            "noSales": "No purchases yet"
+        },
+        "history": {
+            "count_one": "{{count}} order",
+            "count_other": "{{count}} orders",
+            "empty": "This customer has no orders yet.",
+            "summary": "{{products}} products · {{boxes}} boxes",
+            "rowMenu": "Order actions",
+            "reorder": "Order again",
+            "viewDetail": "View details",
+            "viewPdf": "View PDF"
+        },
+        "menu": {
+            "trigger": "Customer actions",
+            "edit": "Edit",
+            "assignSeller": "Assign seller",
+            "deactivate": "Deactivate",
+            "reactivate": "Reactivate"
+        },
+        "assign": {
+            "error": "Could not assign the seller. Please try again.",
+            "title": "Assign seller",
+            "unassigned": "Unassigned",
+            "cancel": "Cancel",
+            "confirm": "Save"
+        },
+        "actions": {
+            "newOrder": "Place order"
+        },
+        "notFound": {
+            "title": "Customer not found",
+            "description": "This customer does not exist or you do not have access to it.",
+            "back": "Back to Customers"
         }
     },
     "home": {

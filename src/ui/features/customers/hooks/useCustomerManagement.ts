@@ -43,18 +43,24 @@ export interface UseCustomerManagementReturn {
     // 3. Operaciones Hacia el Servidor
     handleSaveCustomer: (e: React.SyntheticEvent) => Promise<void>;
     handleDeleteCustomer: (customerId: string) => Promise<void>; // Stub preparado para V2
-    handleAssignSeller: (customerId: string, sellerId: string) => Promise<void>;
+    /** Resuelve `true` si se asigno y `false` si fallo (ya mostro el toast); la lista de clientes ignora el valor. */
+    handleAssignSeller: (customerId: string, sellerId: string) => Promise<boolean>;
 
     // 4. Vendedores
     sellers: Profile[];
     isAssigningSeller: string | null;
 }
 
+export interface UseCustomerManagementOptions {
+    /** Se llama tras guardar (crear/editar) o asignar vendedor con éxito; el store ya está actualizado. */
+    onCustomerChanged?: () => void;
+}
+
 /**
  * @hook useCustomerManagement
  * Envoltura lógica interactiva para el directorio de clientes.
  */
-export const useCustomerManagement = (): UseCustomerManagementReturn => {
+export const useCustomerManagement = ({ onCustomerChanged }: UseCustomerManagementOptions = {}): UseCustomerManagementReturn => {
     const { t } = useTranslation();
     const { profile } = useAuthStore();
     const { addCustomer, updateCustomer } = useCustomerStore();
@@ -188,14 +194,15 @@ export const useCustomerManagement = (): UseCustomerManagementReturn => {
             if (formData.id) {
                 const updated = await customerService.updateCustomer(formData.id, dataToSubmit);
                 updateCustomer(formData.id, updated);
-                showToast('Cliente actualizado correctamente.', 'success');
+                showToast(t('customers.toast_updated'), 'success');
             } else {
                 const newCustomer = await customerService.createCustomer(dataToSubmit);
                 addCustomer(newCustomer);
-                showToast('Cliente creado correctamente.', 'success');
+                showToast(t('customers.toast_created'), 'success');
             }
             setIsModalOpen(false);
             clearInputs();
+            onCustomerChanged?.();
         } catch (err: unknown) {
             Logger.error('Error al guardar/actualizar cliente', { action: formData.id ? 'updateCustomer' : 'createCustomer', customerId: formData.id }, err);
             const msg = err instanceof Error ? err.message : MESSAGES.ERROR.CUSTOMER_SAVE;
@@ -211,16 +218,19 @@ export const useCustomerManagement = (): UseCustomerManagementReturn => {
     };
 
     const handleAssignSeller = async (customerId: string, sellerId: string) => {
-        if (isAssigningSeller) return;
+        if (isAssigningSeller) return false;
         setIsAssigningSeller(customerId);
         try {
             const finalSellerId = sellerId === 'unassigned' ? null : sellerId;
             await customerService.updateCustomerSeller(customerId, finalSellerId);
             updateCustomer(customerId, { assigned_seller_id: finalSellerId });
-            showToast('Asignación actualizada correctamente.', 'success');
+            showToast(t('customers.toast_seller_assigned'), 'success');
+            onCustomerChanged?.();
+            return true;
         } catch (err: any) {
             Logger.error('Error al asignar vendedor a cliente', { customerId, sellerId }, err);
-            showToast('No se pudo reasignar al vendedor. Intenta de nuevo.', 'error');
+            showToast(t('customers.toast_seller_error'), 'error');
+            return false;
         } finally {
             setIsAssigningSeller(null);
         }

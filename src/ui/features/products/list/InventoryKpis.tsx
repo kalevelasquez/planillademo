@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { StatCard } from '../../../components/StatCard';
 import { AGED_LOT_DAYS, LOW_STOCK_THRESHOLD } from '../../../../config/constants';
 import type { InventoryKpis as InventoryKpisValue } from './inventorySummary';
-import { formatInt, formatMoney } from './format';
+import { formatInt, formatMoney } from '../../../../utils/numberFormat';
 
 export interface InventoryKpisProps {
     kpis: InventoryKpisValue;

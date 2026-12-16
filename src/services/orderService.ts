@@ -232,6 +232,13 @@ export const ORDER_WITH_ITEMS_SELECT =
     ORDER_LIST_SELECT +
     ', order_items(id, product_id, quantity, unit_price, total_price, products(id, name, caliber, quality, shipment_number, available_quantity, status))';
 
+/** Perfil del cliente: listado + items minimos (nombre/calibre/calidad) para resumir lineas sin traer stock. */
+export const CUSTOMER_HISTORY_SELECT =
+    ORDER_LIST_SELECT + ', order_items(quantity, product_id, products(name, caliber, quality))';
+
+/** Tamaño de pagina al leer todos los pedidos de venta de un cliente (tope de filas de PostgREST = 1000). */
+const CUSTOMER_FACTS_CHUNK = 1000;
+
 /**
  * R3a Despacho: tarjeta + panel lateral con UNA consulta (el panel no vuelve a la red al abrirse):
  * cliente con direccion/contacto, vendedor, despachador y items con producto e imagen.
@@ -371,6 +378,53 @@ export const orderService = {
             const customer = Array.isArray(customers) ? customers[0] : customers;
             return { ...row, customer_name: customer?.business_name ?? null };
         });
+    },
+
+    /**
+     * Perfil del cliente: (fecha, monto) de TODOS sus pedidos de venta (D2), sin tope de 1000 filas de PostgREST:
+     * pagina de a `CUSTOMER_FACTS_CHUNK` con orden estable (created_at, id) hasta recibir una pagina corta.
+     * El alcance lo da RLS (un vendedor `own` solo ve sus pedidos).
+     */
+    async getCustomerSaleFacts(customerId: string): Promise<Array<{ created_at: string; total_amount: number }>> {
+        const facts: Array<{ created_at: string; total_amount: number }> = [];
+        for (let from = 0; ; from += CUSTOMER_FACTS_CHUNK) {
+            const { data, error } = await supabase
+                .from('orders')
+                .select('created_at,total_amount')
+                .eq('customer_id', customerId)
+                .in('status', [...ORDER_SALE_STATUSES])
+                .order('created_at', { ascending: true })
+                .order('id', { ascending: true })
+                .range(from, from + CUSTOMER_FACTS_CHUNK - 1);
+            if (error) throw error;
+            const page = (data ?? []) as unknown as Array<{ created_at: string; total_amount: number | string }>;
+            for (const row of page) facts.push({ created_at: row.created_at, total_amount: Number(row.total_amount) });
+            if (page.length < CUSTOMER_FACTS_CHUNK) return facts;
+        }
+    },
+
+    /**
+     * Perfil del cliente: historial paginado SIN borradores (incluye Cancelled), mas reciente primero, con
+     * `order_items` minimos para el resumen "N productos · M cajas". Mismas columnas que el listado (`OrderDTO`).
+     */
+    async getCustomerOrderHistory(
+        tenantId: string,
+        customerId: string,
+        page: number = 1,
+        pageSize: number = 10,
+    ): Promise<{ data: OrderDTO[]; count: number }> {
+        const from = (page - 1) * pageSize;
+        const { data, error, count } = await supabase
+            .from('orders')
+            .select(CUSTOMER_HISTORY_SELECT, { count: 'exact' })
+            .eq('tenant_id', tenantId)
+            .eq('customer_id', customerId)
+            .neq('status', ORDER_STATUS.DRAFT)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false }) // desempate estable entre paginas
+            .range(from, from + pageSize - 1);
+        if (error) throw error;
+        return { data: (data ?? []) as unknown as OrderDTO[], count: count ?? 0 };
     },
 
     /** Conteos globales de los tabs de Pedidos (independientes de busqueda y filtros). */

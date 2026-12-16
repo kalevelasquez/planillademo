@@ -18,6 +18,7 @@ const ForcePasswordChangeView = lazyWithRetry(() => import('./ui/features/auth/F
 const MainLayout = lazyWithRetry(() => import('./ui/layout/MainLayout').then(m => ({ default: m.MainLayout })));
 const DashboardView = lazyWithRetry(() => import('./ui/features/reports/DashboardView').then(m => ({ default: m.DashboardView })));
 const CustomerListView = lazyWithRetry(() => import('./ui/features/customers/CustomerListView').then(m => ({ default: m.CustomerListView })));
+const CustomerProfileView = lazyWithRetry(() => import('./ui/features/customers/profile/CustomerProfileView').then(m => ({ default: m.CustomerProfileView })));
 const CatalogView = lazyWithRetry(() => import('./ui/features/orders/CatalogView').then(m => ({ default: m.CatalogView })));
 const OrderSummaryView = lazyWithRetry(() => import('./ui/features/orders/OrderSummaryView').then(m => ({ default: m.OrderSummaryView })));
 const OrderListView = lazyWithRetry(() => import('./ui/features/orders/OrderListView').then(m => ({ default: m.OrderListView })));
@@ -266,6 +267,7 @@ export default function AdminApp() {
           <Route path={ROUTES.ADMIN_HOME} element={<DashboardView />} />
 
           <Route path="/clientes" element={<CustomerListView onStartOrder={() => navigate('/catalogo')} />} />
+          <Route path="/clientes/:id" element={<CustomerProfileView />} />
           <Route path="/catalogo" element={<CatalogView onBack={() => navigate('/clientes')} onCheckout={() => navigate('/resumen-pedido')} />} />
           <Route path="/resumen-pedido" element={<OrderSummaryView onBack={() => navigate('/catalogo')} onHome={() => navigate(ROUTES.ADMIN_HOME)} onNewOrder={() => navigate('/clientes')} />} />
           <Route path="/pedidos" element={<OrderListView onResumeDraft={() => navigate('/resumen-pedido')} onViewDetail={(order: any) => navigate(`/pedidos/${order.id}`)} />} />

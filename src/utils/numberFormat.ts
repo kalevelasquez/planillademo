@@ -1,4 +1,4 @@
-/** Formato numerico de la lista de inventario (R4a). `lang` = idioma activo de i18n. */
+/** Formato numerico compartido (Inventario R4a, Inicio R6a, Perfil de cliente R5a). `lang` = idioma activo de i18n. */
 const safe = (n: number): number => (Number.isFinite(n) ? n : 0);
 
 export const formatInt = (n: number, lang: string): string =>

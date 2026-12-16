@@ -78,6 +78,47 @@ describe('CustomerLinkControls (S4)', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
+    it('ficha creada por la propia cuenta de tienda (auth_user_id sin linked_at): no muestra ningun boton', () => {
+        const storeCreated = { ...(base as object), auth_user_id: 'u9', linked_at: null } as never;
+        for (const perms of [{ isAdmin: true, isSupervisor: false }, { isAdmin: false, isSupervisor: true }]) {
+            mocks.perms = perms;
+            const { container, unmount } = render(<CustomerLinkControls customer={storeCreated} />);
+            expect(container).toBeEmptyDOMElement();
+            unmount();
+        }
+    });
+
+    it('invitado de WhatsApp: tampoco para supervisor, ni aunque tenga linked_at', () => {
+        mocks.perms = { isAdmin: false, isSupervisor: true };
+        const guest = { ...(linked as object), source: 'whatsapp' } as never;
+        const { container } = render(<CustomerLinkControls customer={guest} />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it('sin vinculo: solo el boton Vincular (no Desvincular); con vinculo: solo Desvincular', () => {
+        mocks.perms = { isAdmin: false, isSupervisor: true };
+        const { rerender } = render(<CustomerLinkControls customer={base} />);
+        expect(screen.getByRole('button', { name: /vincular cuenta/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /desvincular/i })).toBeNull();
+
+        rerender(<CustomerLinkControls customer={linked} />);
+        expect(screen.getByRole('button', { name: /desvincular/i })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /vincular cuenta/i })).toBeNull();
+    });
+
+    it('vincular con exito: confirma en el modal, marca linked_at en el store y cierra el modal', async () => {
+        mocks.perms = { isAdmin: true, isSupervisor: false };
+        mocks.previewLink.mockResolvedValue({ accountFound: true, accountConfirmed: true, accountIsStaff: false, accountAlreadyLinked: false, ordersToExpose: 2, storeOrdersToMove: 0 });
+        mocks.linkStoreAccount.mockResolvedValue(undefined);
+        render(<CustomerLinkControls customer={base} />);
+        fireEvent.click(screen.getByRole('button', { name: /vincular cuenta/i }));
+        fireEvent.click(screen.getByRole('button', { name: /buscar cuenta/i }));
+        fireEvent.click(await screen.findByRole('button', { name: /confirmar v[ií]nculo/i }));
+        await waitFor(() => expect(mocks.linkStoreAccount).toHaveBeenCalledWith('c1', 'ana@x.com'));
+        expect(mocks.updateCustomer).toHaveBeenCalledWith('c1', { linked_at: expect.any(String) });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
     it('supervisor: cliente vinculado muestra Desvincular y pide confirmacion antes de llamar al servicio', async () => {
         mocks.perms = { isAdmin: false, isSupervisor: true };
         mocks.unlinkStoreAccount.mockResolvedValue(undefined);
