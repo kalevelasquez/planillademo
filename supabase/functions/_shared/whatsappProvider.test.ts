@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createMetaCloudProvider, type SendMessage, type WhatsAppProvider } from './whatsappProvider.ts';
+import { createMetaCloudProvider, createMetaProviderFromEnv, type SendMessage, type WhatsAppProvider } from './whatsappProvider.ts';
 import { parseMetaWebhook } from './whatsappInbound.ts';
 import { classifyMetaError } from './whatsappRetry.ts';
 import { runProviderContract, type ContractScenario } from './whatsappProviderContract.ts';
@@ -44,6 +44,68 @@ describe('createMetaCloudProvider.send - forma del request', () => {
         expect(JSON.parse(init.body as string)).toEqual({
             messaging_product: 'whatsapp', to: '50370000000', type: 'template', template: tpl,
         });
+    });
+});
+
+// Task 4.1: version de Graph fijada el 2026-12-15 (https://developers.facebook.com/docs/graph-api/changelog/versions/,
+// ultima listada: v26.0, 2026-07-29). Constante SOLO de test; el codigo la toma de WHATSAPP_GRAPH_API_VERSION.
+const PINNED_GRAPH_API_VERSION = 'v26.0';
+
+describe('createMetaProviderFromEnv (task 4.1)', () => {
+    const okFetch = vi.fn(async () => json(200, fixture('send-ok'))) as unknown as FetchFn;
+    const envOf = (o: Record<string, string | undefined>) => (k: string) => o[k];
+
+    it('construye el proveedor con la version del env y apunta a esa version', async () => {
+        const f = vi.fn(async () => json(200, fixture('send-ok')));
+        const p = createMetaProviderFromEnv(envOf({ WHATSAPP_ACCESS_TOKEN: TOKEN, WHATSAPP_GRAPH_API_VERSION: PINNED_GRAPH_API_VERSION }), f as unknown as FetchFn);
+        await p.send(TEXT);
+        expect((f.mock.calls[0] as unknown as [string])[0]).toBe(`https://graph.facebook.com/${PINNED_GRAPH_API_VERSION}/${PNID}/messages`);
+    });
+
+    it('la version pinneada tiene forma vN.N', () => {
+        expect(PINNED_GRAPH_API_VERSION).toMatch(/^v\d+\.\d+$/);
+    });
+
+    it('sin WHATSAPP_GRAPH_API_VERSION falla rapido con mensaje claro y sin secretos', () => {
+        const run = () => createMetaProviderFromEnv(envOf({ WHATSAPP_ACCESS_TOKEN: TOKEN }), okFetch);
+        expect(run).toThrow(/WHATSAPP_GRAPH_API_VERSION/);
+        try { run(); } catch (e) { expect(String((e as Error).message)).not.toContain(TOKEN); }
+    });
+
+    it('sin WHATSAPP_ACCESS_TOKEN falla rapido con mensaje claro', () => {
+        expect(() => createMetaProviderFromEnv(envOf({ WHATSAPP_GRAPH_API_VERSION: PINNED_GRAPH_API_VERSION }), okFetch)).toThrow(/WHATSAPP_ACCESS_TOKEN/);
+    });
+
+    it('una version malformada tambien falla rapido', () => {
+        expect(() => createMetaProviderFromEnv(envOf({ WHATSAPP_ACCESS_TOKEN: TOKEN, WHATSAPP_GRAPH_API_VERSION: '26' }), okFetch)).toThrow(/WHATSAPP_GRAPH_API_VERSION/);
+    });
+});
+
+describe('createMetaCloudProvider.send - destinatario BSUID', () => {
+    it('sin telefono usa `recipient` (BSUID) y omite `to`', async () => {
+        const f = vi.fn(async () => json(200, fixture('send-ok')));
+        await make(f as unknown as FetchFn).send({ ...TEXT, to: null, toUserId: 'CO.13491208655302741918' });
+        const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+        expect(JSON.parse(init.body as string)).toEqual({
+            messaging_product: 'whatsapp', recipient: 'CO.13491208655302741918', type: 'text', text: { body: 'Tu pedido va en camino' },
+        });
+    });
+
+    it('con telefono y BSUID gana el telefono (`to`)', async () => {
+        const f = vi.fn(async () => json(200, fixture('send-ok')));
+        await make(f as unknown as FetchFn).send({ ...TEXT, toUserId: 'CO.13491208655302741918' });
+        const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+        const body = JSON.parse(init.body as string);
+        expect(body.to).toBe('50370000000');
+        expect(body.recipient).toBeUndefined();
+    });
+
+    it('sin telefono ni BSUID -> permanent sin llamar a Meta', async () => {
+        const f = vi.fn(async () => json(200, fixture('send-ok')));
+        const r = await make(f as unknown as FetchFn).send({ ...TEXT, to: null });
+        expect(f).not.toHaveBeenCalled();
+        expect(r.ok).toBe(false);
+        if (!r.ok) expect(r.error.class).toBe('permanent');
     });
 });
 

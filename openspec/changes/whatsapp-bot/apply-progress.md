@@ -144,3 +144,32 @@ Notes / risks:
 - `whatsapp-webhook/index.ts` and `simulate-webhook.ts` NOT type-checked (no deno/supabase CLI). The simulator's arg parsing is ad hoc (manual check by the user).
 - `config.toml` already references `whatsapp-sender` entrypoint/import_map, which Batch 4 (4.4) creates; until then `supabase functions serve/deploy` of that function would fail.
 - Sender (Batch 4) must handle `to_wa_id` NULL / `to_user_id` (D-BSUID) and the status `wa_id` null case.
+
+## Batch 4 + Batch 5 (2026-12-15): sender, Graph pin, runbook
+
+Tasks 4.1-4.6, 5.1, 5.3, 5.4 done [x]. 5.2 (orchestrator full suite) and 5.5 (human E2E) intentionally not done. Mode: Strict TDD.
+
+- 4.1 Graph API pinned to `v26.0` (versions page https://developers.facebook.com/docs/graph-api/changelog/versions/ read 2026-12-15: v26.0 released 2026-07-29, latest listed; v25.0 expires 2028-07-29). Docs examples already use v27.0 (not on the versions page yet). `createMetaProviderFromEnv(env, fetch, timeoutMs)` reads `WHATSAPP_ACCESS_TOKEN` + `WHATSAPP_GRAPH_API_VERSION` per request; fixed secret-free messages naming only the variable; version must match `vN.N`. Test-only constant `PINNED_GRAPH_API_VERSION='v26.0'`.
+- BSUID send (resolves Batch 2 pending): Meta send-messages docs support `recipient` (BSUID) instead of `to`; `to` wins when both are present. `SendMessage` now has `to: string|null` + `toUserId?`; provider sends `recipient` only when no phone; neither -> `permanent/no_recipient` without calling Meta.
+- 4.2 `_shared/whatsappOutbox.ts`: `buildDedupeKey` (normalized, <=200 chars via prefix + 2x FNV-1a hash, rejects phone-like parts), `enqueueOutbound` (rpc `whatsapp_enqueue_outbound`, 8 params incl. `p_to_user_id`), `WhatsAppOutboxError` carrying only sqlstate.
+- 4.3 `_shared/whatsappSender.ts`: `handleWhatsAppSender`. 401/405, provider factory per request after auth (failure -> 500 before any claim), claim `(10,120)`, rows sequential, window check only for `kind='text'` (templates may go outside the window), retry/dead/template_required mapping, `finish` retried once, `finish=false` (stale token) logged WARN, summary `{claimed,sent,retried,dead,template_required,finish_failed}` (`finish_failed` added).
+- 4.4 `whatsapp-sender/index.ts` + `deno.json` (wiring only; copy of webhook's deno.json). Satisfies the existing `config.toml` entry.
+- 4.5 `whatsappSender.integration.test.ts` (in-memory claim/finish incl. lease token, exhaustion, stale worker no-op, dead never reclaimed).
+- 5.1 `supabase/runbooks/whatsapp-bot.md` with today's adjustments: R6b gate, number migration by deleting the Messenger account (+ request_code/verify_code/register, URLs cited, no `smb_message_echoes`), Etapa 2 = repurchase reminder (MARKETING, opt-in) listed as next change.
+
+### TDD Cycle Evidence (Batch 4)
+| Task | Test file | Layer | Safety net | RED | GREEN | TRIANGULATE | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| BSUID send | whatsappProvider.test.ts (+3) | Unit | 27/27 existing | 2 failed (recipient not sent, no_recipient) | 30/30 | to wins over recipient, none -> permanent | none |
+| 4.1 | whatsappProvider.test.ts (+5) | Unit | 30/30 | 4 failed: `createMetaProviderFromEnv` not a function | all green | missing version/token/malformed/URL uses pinned | none |
+| 4.2 | whatsappOutbox.test.ts (14) | Unit | N/A (new) | Failed: module missing | 14/14 | determinism, normalize, separator collision, PII, >200, 3 reasons, BSUID, rpc error, bad shape | none |
+| 4.3 | whatsappSender.test.ts (37 incl. contract x6) | Unit/contract | N/A (new) | Failed: module missing | 36/37 then fixed fake (parseInbound) -> 37/37 | auth x3+unset+rotation, 405 x3, claim error, window edges, kind template, BSUID, all error classes, backoff+floor, exhaustion, throw, sequential, finish retry/false, factory, log masking | eslint unused var fix in test |
+| 4.5 | whatsappSender.integration.test.ts (6) | Integration (in-memory) | 4.3 green | Characterization written after 4.3 GREEN (passed first run; RED not applicable) | 6/6 | retry->sent, exhaustion, permanent, stale token, lease expiry->dead, mixed batch | none |
+| 4.4, 5.1 | wiring / docs | n/a | n/a | n/a (no logic; index.ts not type-checked, no deno) | n/a | n/a | n/a |
+
+### Gate (Batch 4/5)
+- `npx vitest run supabase/functions/_shared tools`: 13 files, 337 tests passed. Output scratchpad wa-b4/g3.txt.
+- `npx tsc --noEmit -p tsconfig.app.json`: exit 0 (`supabase/functions` is outside this tsconfig; `deno check` unavailable, so both `index.ts` files are unchecked until deploy).
+- `npx eslint supabase/functions/_shared/whatsapp*.ts supabase/functions/whatsapp-{sender,webhook}/index.ts tools/whatsapp/*.ts`: exit 0.
+- Full suite (5.2) left to the orchestrator; Manzana status in this worktree not run by me.
+- No build, push, SQL, migration or secret.

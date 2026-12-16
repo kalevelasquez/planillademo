@@ -10,7 +10,10 @@ export type { ClassifiedError, ClassifyInput } from './whatsappRetry.ts';
 
 export interface SendMessage {
     phoneNumberId: string;
-    to: string;
+    /** Telefono (wa_id). Null cuando el contacto solo tiene BSUID. */
+    to: string | null;
+    /** BSUID (user_id). Se envia como `recipient` solo si no hay `to` (Meta: `to` gana si ambos). */
+    toUserId?: string | null;
     kind: 'text' | 'template';
     /** text: `{ body: string }`; template: el objeto `template` de la Cloud API (name, language, components). */
     payload: unknown;
@@ -34,7 +37,9 @@ export interface MetaCloudProviderOptions {
 const GRAPH_BASE = 'https://graph.facebook.com';
 
 function buildBody(msg: SendMessage): Record<string, unknown> {
-    const base = { messaging_product: 'whatsapp', to: msg.to };
+    const base = msg.to
+        ? { messaging_product: 'whatsapp', to: msg.to }
+        : { messaging_product: 'whatsapp', recipient: msg.toUserId };
     if (msg.kind === 'template') return { ...base, type: 'template', template: msg.payload };
     const body = typeof msg.payload === 'object' && msg.payload !== null ? (msg.payload as { body?: unknown }).body : undefined;
     return { ...base, type: 'text', text: { body: typeof body === 'string' ? body : '' } };
@@ -46,6 +51,26 @@ function extractWamid(body: unknown): string | null {
     if (!Array.isArray(messages) || typeof messages[0] !== 'object' || messages[0] === null) return null;
     const id = (messages[0] as { id?: unknown }).id;
     return typeof id === 'string' && id.length > 0 ? id : null;
+}
+
+const GRAPH_VERSION_RE = /^v[0-9]+\.[0-9]+$/;
+
+/**
+ * Construye el proveedor Meta leyendo WHATSAPP_ACCESS_TOKEN y WHATSAPP_GRAPH_API_VERSION del env (por request).
+ * Falla rapido con mensajes fijos que solo nombran la variable, jamas su valor.
+ */
+export function createMetaProviderFromEnv(
+    env: (key: string) => string | undefined,
+    fetchImpl: typeof fetch,
+    timeoutMs = 10_000,
+): WhatsAppProvider {
+    const accessToken = env('WHATSAPP_ACCESS_TOKEN');
+    if (!accessToken) throw new Error('whatsapp provider: WHATSAPP_ACCESS_TOKEN is not configured');
+    const apiVersion = env('WHATSAPP_GRAPH_API_VERSION');
+    if (!apiVersion || !GRAPH_VERSION_RE.test(apiVersion)) {
+        throw new Error('whatsapp provider: WHATSAPP_GRAPH_API_VERSION is not configured or malformed (expected e.g. v26.0)');
+    }
+    return createMetaCloudProvider({ fetch: fetchImpl, accessToken, apiVersion, timeoutMs });
 }
 
 export function createMetaCloudProvider(opts: MetaCloudProviderOptions): WhatsAppProvider {
@@ -61,6 +86,9 @@ export function createMetaCloudProvider(opts: MetaCloudProviderOptions): WhatsAp
         parseInbound: parseMetaWebhook,
         classifyError,
         async send(msg) {
+            if (!msg.to && !msg.toUserId) {
+                return { ok: false, error: { class: 'permanent', code: 'no_recipient', message: 'missing recipient (to / toUserId)' } };
+            }
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), timeoutMs);
             try {
