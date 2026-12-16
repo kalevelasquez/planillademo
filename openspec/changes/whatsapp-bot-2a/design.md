@@ -155,10 +155,10 @@ Reuse existing primitives (Button/Modal/Badge — confirm names in apply).
 - [ ] 2b must redefine `CANCELAR` inside an active order flow.
 
 ## Deviations (apply, Batch 1)
-Final SQL signatures (TS batches 3/5/6 MUST use these names):
-- `whatsapp_consent_current(p_tenant_id uuid, p_customer_id uuid, p_wa_id text, p_category text) → text`
-- `whatsapp_record_consent(p_tenant_id uuid, p_customer_id uuid, p_wa_id text, p_category text, p_status text, p_wamid text) → boolean`
-- `whatsapp_bot_claim_inbound(p_tenant_id uuid, p_wamids text[])` (columns as designed) / `whatsapp_bot_mark_prompted(p_conversation_id uuid) → void`
+Final SQL signatures (TS batches 3/5/6 MUST use these names; updated by the Batch 1R review fixes below):
+- `whatsapp_consent_current(p_tenant_id uuid, p_customer_id uuid, p_wa_id text, p_category text, p_user_id text DEFAULT NULL) → text`
+- `whatsapp_record_consent(p_tenant_id uuid, p_customer_id uuid, p_wa_id text, p_category text, p_status text, p_wamid text, p_user_id text DEFAULT NULL) → boolean`
+- `whatsapp_bot_claim_inbound(p_tenant_id uuid, p_wamids text[]) → TABLE(message_id, wamid, wa_id, user_id text, body, conversation_id, customer_id, conversation_state, has_consent_rows)` / `whatsapp_bot_mark_prompted(p_conversation_id uuid) → void`. The bot MUST pass the claimed `user_id` to `whatsapp_record_consent(..., p_user_id)` so BSUID-only contacts can opt out.
 - `set_customer_whatsapp_consent(p_customer_id uuid, p_category text, p_status text, p_note text) → jsonb`
 - `upsert_whatsapp_template(p_event_type, p_name, p_language, p_param_keys text[], p_enabled) → jsonb`; `list_whatsapp_templates() → SETOF jsonb`
 - Claim `template` jsonb shape: `{name, language, param_keys}` (NULL when no enabled template).
@@ -174,3 +174,13 @@ Changes vs design:
 8. Extra index `ix_wa_outbox_customer` (FK from customers ON DELETE SET NULL).
 9. Section B T6 forces the enqueue failure with a temporary `NOT VALID` CHECK on `whatsapp_outbox` (rolled back by ZZ001). Section B marker `wa2a.behavior` is `ran` only if service_role, anon/authenticated AND auth.users fixtures were available.
 10. Rollback order: 2a down MUST run before Etapa 1 down (Etapa 1 guard aborts while 2a functions reference `whatsapp_*`).
+
+## Deviations (Batch 1R review fixes)
+11. (C1) Order fixtures respect `orders_seller_required_chk`: real `auth.users` + `user_profiles` fixtures (uAdm, uNo, uAdB, uVen) are created BEFORE customers/orders; every non-Pending order carries `seller_id`; T1 approves with `SET status='Approved', seller_id=uAdm` under `teknergy.web_order_op` (same as `approve_web_order`). If `auth.users` is not writable (only `insufficient_privilege` is tolerated), the T (orders), U (staff) and R10 (vendedor) blocks are skipped with a NOTICE and the marker becomes `skipped: ... users=false`. Other orders/customers constraints were rescanned (status/origin/channel CHECKs, channel⇒web, Draft uniqueness, NOT NULL columns, WA005 guard on Pending web only, inventory triggers no-op without items).
+12. (W1) No `DROP TRIGGER IF EXISTS ... ON public.orders` (the trigger is new; avoids an extra ACCESS EXCLUSIVE until COMMIT).
+13. (W2) `fn_whatsapp_order_status` has `SET lock_timeout = '2s'`: a lock wait raises 55P03 inside its `WHEN OTHERS` → WARNING, the order update proceeds. Section A asserts it in `proconfig`.
+14. (W3) `whatsapp_consents.user_id text` (BSUID) + partial index `ix_wa_consents_uid`; a consent subject is customer_id OR wa_id OR user_id. `consent_current` / `record_consent` take `p_user_id`; enqueue passes `p_to_user_id`, claim passes the outbox `to_user_id`; `claim_inbound` returns `user_id` and `has_consent_rows` also matches by user_id.
+15. (W4) Consents SELECT policy: `tenant AND has_permission('clientes','view') AND check_access('clientes','view', (SELECT assigned_seller_id FROM customers WHERE id = customer_id))`. Scope `own` sees only its customers' rows; rows without a customer (owner NULL) are visible only with scope `all` (that is how `check_access` treats a NULL owner). The subquery runs under the caller's customers RLS, which is consistent.
+16. (W5) Rollback header documents what stays behind: `whatsapp_conversations.customer_id` links made by claim_inbound and `state.consent_prompt_at` (with the cleanup UPDATE).
+17. (S2) `whatsapp_templates_param_keys_distinct_chk`: at most 3 keys (the union of allowed keys per event is ≤ 3) and pairwise distinct.
+18. (S3) `whatsapp_consents.customer_id` FK is `ON DELETE SET NULL` (evidence survives; the tenant FK still cascades). Because a SET NULL would violate them, the "some subject" and "opted_in needs customer" rules moved from CHECKs to the BEFORE INSERT trigger `trg_whatsapp_consents_guard` → `fn_whatsapp_consents_guard()` (INVOKER, fixed search_path, no EXECUTE for anyone, raises 23514 with the old constraint names in the message). The evidence CHECK stays a CHECK. Rollback drops the guard function after the table.

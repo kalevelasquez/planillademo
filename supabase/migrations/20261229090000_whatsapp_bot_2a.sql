@@ -4,18 +4,24 @@
 -- QUE CREA / CAMBIA
 --   Tablas (RLS activada):
 --     * whatsapp_consents   libro APPEND-ONLY de consentimientos (marketing | utility, opted_in | opted_out,
---                           source chat | staff, evidencia wamid / nota + actor). authenticated: SOLO SELECT via
---                           1 policy (tenant + clientes.view); service_role: SELECT, INSERT. NADIE tiene
---                           UPDATE / DELETE (ni service_role): la evidencia no se reescribe.
+--                           source chat | staff, evidencia wamid / nota + actor). Sujeto: customer_id, wa_id
+--                           y / o user_id (BSUID); customer_id es FK ON DELETE SET NULL (la evidencia sobrevive al
+--                           cliente), por eso "algun sujeto" y "opted_in exige cliente" van en el trigger
+--                           BEFORE INSERT trg_whatsapp_consents_guard y no en CHECKs. authenticated: SOLO SELECT
+--                           via 1 policy (tenant + clientes.view + check_access('clientes','view', vendedor
+--                           asignado): scope own ve solo sus clientes; filas sin cliente solo scope all);
+--                           service_role: SELECT, INSERT. NADIE tiene UPDATE / DELETE (ni service_role).
 --     * whatsapp_templates  una plantilla de Meta por (tenant, event_type). Sin grants para anon/authenticated
 --                           (solo via RPCs DEFINER de admin); service_role: SELECT (el sender la lee en el claim).
 --   Columnas: whatsapp_outbox.customer_id (FK customers SET NULL) y category (service | utility | marketing,
 --     DEFAULT 'service'); whatsapp_messages.bot_processed_at (claim idempotente del bot).
 --   Indices: ix_wa_msgs_bot_pending, ix_wa_outbox_customer, ix_customers_norm_phone (match por telefono).
 --   RPCs (SECURITY INVOKER, search_path fijo, EXECUTE SOLO service_role):
---     * whatsapp_consent_current(p_tenant_id, p_customer_id, p_wa_id, p_category) -> text (ultima fila)
---     * whatsapp_record_consent(p_tenant_id, p_customer_id, p_wa_id, p_category, p_status, p_wamid) -> boolean
---     * whatsapp_bot_claim_inbound(p_tenant_id, p_wamids)    -> filas reclamadas (vincula cliente unico)
+--     * whatsapp_consent_current(p_tenant_id, p_customer_id, p_wa_id, p_category, p_user_id DEFAULT NULL)
+--         -> text (ultima fila por cliente, wa_id O user_id)
+--     * whatsapp_record_consent(p_tenant_id, p_customer_id, p_wa_id, p_category, p_status, p_wamid,
+--         p_user_id DEFAULT NULL) -> boolean
+--     * whatsapp_bot_claim_inbound(p_tenant_id, p_wamids)    -> filas reclamadas (con user_id; vincula cliente unico)
 --     * whatsapp_bot_mark_prompted(p_conversation_id)        -> void
 --     * whatsapp_enqueue_outbound(... 8 de Etapa 1 ..., p_customer_id, p_category)   DROP 8-arg + CREATE 10-arg
 --     * whatsapp_outbox_claim(p_limit, p_lease_seconds)       DROP + CREATE: + event_type, category, template, consent_ok
@@ -26,8 +32,8 @@
 --       p_param_keys, p_enabled) -> jsonb   (solo admin)
 --   Trigger: trg_whatsapp_order_status AFTER UPDATE OF status ON orders, WHEN channel = 'whatsapp' y el estado
 --     cambio a Approved | In Preparation | Delivered | Cancelled. fn_whatsapp_order_status es DEFINER, sin EXECUTE
---     para nadie, y TODO su cuerpo va en BEGIN ... EXCEPTION WHEN OTHERS -> RAISE WARNING: un fallo del aviso
---     NUNCA revierte el cambio de estado del pedido.
+--     para nadie, SET lock_timeout = '2s', y TODO su cuerpo va en BEGIN ... EXCEPTION WHEN OTHERS -> RAISE
+--     WARNING: un fallo (o una espera de lock, 55P03) del aviso NUNCA revierte el cambio de estado del pedido.
 --
 -- INERTE EN PRODUCCION mientras whatsapp_accounts.enabled = false: el trigger sale antes de encolar y
 --   whatsapp_enqueue_outbound devuelve 'disabled' sin escribir. Las plantillas nacen enabled = false.
@@ -42,8 +48,10 @@
 --      record idempotente, CHECKs 23514, UPDATE/DELETE 42501, enqueue no_consent / disabled / 8-arg, claim
 --      (template, consent_ok que cambia tras BAJA), finish cancelled, trigger (aprobar, tienda, replay,
 --      cuenta disabled, opted_out, fallo forzado, sin destinatario), claim_inbound (reintento 0, match unico,
---      telefono ambiguo, otro tenant), RLS + EXECUTE, RPC de staff (tenant ajeno, nota, permiso) y plantillas
---      (no admin, nombre invalido). Marca: set_config('wa2a.behavior', 'ran' | 'skipped: ...').
+--      telefono ambiguo, otro tenant, contacto solo-BSUID), RLS + EXECUTE (vendedor scope own), RPC de staff
+--      (tenant ajeno, nota, permiso) y plantillas (no admin, nombre invalido, claves repetidas), borrar cliente
+--      conserva la evidencia. Los bloques que exigen usuarios reales (pedidos T, staff U, vendedor R10) se
+--      omiten SOLO si no hay privilegio sobre auth.users. Marca: set_config('wa2a.behavior', 'ran' | 'skipped: ...').
 --
 -- Requiere: 20261228090000_whatsapp_core.sql, normalize_sv_phone (20261217090000), assert_internal_user
 --   (20261129090000), has_permission / check_access (20260318000000), get_auth_roles, tenants.name.
@@ -60,11 +68,16 @@ SET LOCAL lock_timeout = '3s';
 --    created_at usa clock_timestamp(): dos cambios en la MISMA transaccion (p. ej. staff opt-in y luego
 --    opt-out) deben quedar ordenados; con now() empatarian y "la ultima gana" seria aleatorio.
 -- -----------------------------------------------------------------------------
+--    customer_id ON DELETE SET NULL: borrar un cliente NO borra la evidencia (wa_id / user_id / nota quedan).
+--    Por eso "sujeto obligatorio" y "opt-in exige cliente" se validan SOLO al insertar (trigger
+--    trg_whatsapp_consents_guard, 23514): como CHECK, el SET NULL de la FK los violaria y el borrado fallaria.
+--    user_id = BSUID: un contacto sin telefono (BSUID-only) tambien puede darse de baja.
 CREATE TABLE public.whatsapp_consents (
   id             uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id      uuid        NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
-  customer_id    uuid        REFERENCES public.customers(id) ON DELETE CASCADE,
+  customer_id    uuid        REFERENCES public.customers(id) ON DELETE SET NULL,
   wa_id          text        CHECK (wa_id ~ '^[0-9]{6,20}$'),
+  user_id        text        CHECK (length(user_id) BETWEEN 1 AND 200 AND user_id !~ '[[:space:]]'),
   category       text        NOT NULL CHECK (category IN ('marketing', 'utility')),
   status         text        NOT NULL CHECK (status IN ('opted_in', 'opted_out')),
   source         text        NOT NULL CHECK (source IN ('chat', 'staff')),
@@ -72,8 +85,6 @@ CREATE TABLE public.whatsapp_consents (
   note           text        CHECK (length(note) BETWEEN 3 AND 500),
   actor          uuid,                                             -- auth.uid() del staff
   created_at     timestamptz NOT NULL DEFAULT clock_timestamp(),
-  CONSTRAINT whatsapp_consents_subject_chk  CHECK (customer_id IS NOT NULL OR wa_id IS NOT NULL),
-  CONSTRAINT whatsapp_consents_optin_chk    CHECK (status = 'opted_out' OR customer_id IS NOT NULL),
   CONSTRAINT whatsapp_consents_evidence_chk CHECK ((source = 'chat'  AND evidence_wamid IS NOT NULL)
                                                 OR (source = 'staff' AND note IS NOT NULL AND actor IS NOT NULL))
 );
@@ -81,6 +92,31 @@ CREATE UNIQUE INDEX ux_wa_consents_evidence ON public.whatsapp_consents (tenant_
   WHERE evidence_wamid IS NOT NULL;
 CREATE INDEX ix_wa_consents_cust ON public.whatsapp_consents (tenant_id, customer_id, category, created_at DESC);
 CREATE INDEX ix_wa_consents_waid ON public.whatsapp_consents (tenant_id, wa_id, category, created_at DESC);
+CREATE INDEX ix_wa_consents_uid  ON public.whatsapp_consents (tenant_id, user_id, category, created_at DESC)
+  WHERE user_id IS NOT NULL;
+
+CREATE FUNCTION public.fn_whatsapp_consents_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF NEW.customer_id IS NULL AND NEW.wa_id IS NULL AND NEW.user_id IS NULL THEN
+    RAISE EXCEPTION 'whatsapp_consents_subject_chk: falta cliente, wa_id o user_id' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.status = 'opted_in' AND NEW.customer_id IS NULL THEN
+    RAISE EXCEPTION 'whatsapp_consents_optin_chk: un opt-in exige cliente' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.fn_whatsapp_consents_guard() FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER trg_whatsapp_consents_guard
+  BEFORE INSERT ON public.whatsapp_consents
+  FOR EACH ROW EXECUTE FUNCTION public.fn_whatsapp_consents_guard();
 
 CREATE TABLE public.whatsapp_templates (
   id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -95,6 +131,12 @@ CREATE TABLE public.whatsapp_templates (
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT whatsapp_templates_tenant_event_key UNIQUE (tenant_id, event_type),
+  -- sin claves repetidas: cada allowlist tiene <= 3 claves, asi que > 3 implica repeticion y basta comparar
+  -- por pares las 3 primeras (un CHECK no admite subconsultas)
+  CONSTRAINT whatsapp_templates_param_keys_distinct_chk CHECK (
+        cardinality(param_keys) <= 3
+    AND (cardinality(param_keys) < 2 OR param_keys[1] <> param_keys[2])
+    AND (cardinality(param_keys) < 3 OR (param_keys[1] <> param_keys[3] AND param_keys[2] <> param_keys[3]))),
   CONSTRAINT whatsapp_templates_event_params_chk CHECK (
        (event_type = 'order_status' AND category = 'utility'
         AND param_keys <@ ARRAY['business_name', 'order_number', 'status_label']::text[])
@@ -128,16 +170,23 @@ GRANT SELECT         ON TABLE public.whatsapp_consents  TO authenticated;
 GRANT SELECT, INSERT ON TABLE public.whatsapp_consents  TO service_role;
 GRANT SELECT         ON TABLE public.whatsapp_templates TO service_role;
 
+-- alcance de vendedor (igual que customers): check_access('clientes','view', owner). Una fila sin cliente
+-- (o con cliente que el usuario no ve) da owner NULL => check_access solo es true con scope 'all'.
 CREATE POLICY whatsapp_consents_select_staff ON public.whatsapp_consents
   FOR SELECT TO authenticated
-  USING (tenant_id = public.get_auth_tenant_id() AND public.has_permission('clientes', 'view'));
+  USING (tenant_id = public.get_auth_tenant_id()
+         AND public.has_permission('clientes', 'view')
+         AND public.check_access('clientes', 'view',
+               (SELECT cu.assigned_seller_id FROM public.customers cu WHERE cu.id = whatsapp_consents.customer_id)));
 
 -- -----------------------------------------------------------------------------
 -- 4. Consentimientos
 -- -----------------------------------------------------------------------------
--- estado vigente: la fila mas reciente del cliente O del wa_id para esa categoria (NULL = sin registro).
--- Un opt-out por wa_id (contacto aun sin cliente) aplica al cliente que despues se vincule a ese numero.
-CREATE FUNCTION public.whatsapp_consent_current(p_tenant_id uuid, p_customer_id uuid, p_wa_id text, p_category text)
+-- estado vigente: la fila mas reciente del cliente O del wa_id O del BSUID (user_id) para esa categoria
+-- (NULL = sin registro). Un opt-out por wa_id / BSUID (contacto aun sin cliente) aplica al cliente que
+-- despues se vincule a ese contacto.
+CREATE FUNCTION public.whatsapp_consent_current(p_tenant_id uuid, p_customer_id uuid, p_wa_id text, p_category text,
+                                                p_user_id text DEFAULT NULL)
 RETURNS text
 LANGUAGE sql
 STABLE
@@ -149,13 +198,14 @@ AS $$
    WHERE c.tenant_id = p_tenant_id
      AND c.category = p_category
      AND ((p_customer_id IS NOT NULL AND c.customer_id = p_customer_id)
-       OR (nullif(p_wa_id, '') IS NOT NULL AND c.wa_id = p_wa_id))
+       OR (nullif(p_wa_id, '') IS NOT NULL AND c.wa_id = p_wa_id)
+       OR (nullif(p_user_id, '') IS NOT NULL AND c.user_id = p_user_id))
    ORDER BY c.created_at DESC, c.id DESC
    LIMIT 1
 $$;
 
-REVOKE ALL ON FUNCTION public.whatsapp_consent_current(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.whatsapp_consent_current(uuid, uuid, text, text) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_consent_current(uuid, uuid, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_consent_current(uuid, uuid, text, text, text) TO service_role;
 
 -- consentimiento desde el chat (BAJA / SI). Idempotente por (tenant, wamid, categoria): true = fila nueva.
 CREATE FUNCTION public.whatsapp_record_consent(
@@ -164,7 +214,8 @@ CREATE FUNCTION public.whatsapp_record_consent(
   p_wa_id       text,
   p_category    text,
   p_status      text,
-  p_wamid       text
+  p_wamid       text,
+  p_user_id     text DEFAULT NULL
 )
 RETURNS boolean
 LANGUAGE plpgsql
@@ -182,8 +233,8 @@ BEGIN
     RAISE EXCEPTION 'customer_not_in_tenant' USING ERRCODE = '22023';
   END IF;
 
-  INSERT INTO public.whatsapp_consents (tenant_id, customer_id, wa_id, category, status, source, evidence_wamid)
-  VALUES (p_tenant_id, p_customer_id, nullif(p_wa_id, ''), p_category, p_status, 'chat', nullif(p_wamid, ''))
+  INSERT INTO public.whatsapp_consents (tenant_id, customer_id, wa_id, user_id, category, status, source, evidence_wamid)
+  VALUES (p_tenant_id, p_customer_id, nullif(p_wa_id, ''), nullif(p_user_id, ''), p_category, p_status, 'chat', nullif(p_wamid, ''))
   ON CONFLICT (tenant_id, evidence_wamid, category) WHERE evidence_wamid IS NOT NULL DO NOTHING
   RETURNING id INTO v_id;
 
@@ -191,8 +242,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.whatsapp_record_consent(uuid, uuid, text, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.whatsapp_record_consent(uuid, uuid, text, text, text, text) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_record_consent(uuid, uuid, text, text, text, text, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_record_consent(uuid, uuid, text, text, text, text, text) TO service_role;
 
 -- consentimiento cargado por el staff desde el perfil del cliente (con nota obligatoria y actor).
 CREATE FUNCTION public.set_customer_whatsapp_consent(p_customer_id uuid, p_category text, p_status text, p_note text)
@@ -383,7 +434,7 @@ BEGIN
   END IF;
 
   IF v_cat <> 'service' THEN
-    v_cur := public.whatsapp_consent_current(p_tenant_id, p_customer_id, nullif(p_to_wa_id, ''), v_cat);
+    v_cur := public.whatsapp_consent_current(p_tenant_id, p_customer_id, nullif(p_to_wa_id, ''), v_cat, nullif(p_to_user_id, ''));
     IF (v_cat = 'marketing' AND v_cur IS DISTINCT FROM 'opted_in')
        OR (v_cat = 'utility' AND v_cur IS NOT DISTINCT FROM 'opted_out') THEN
       RETURN jsonb_build_object('enqueued', false, 'id', NULL, 'reason', 'no_consent');
@@ -475,8 +526,8 @@ BEGIN
            WHERE t.tenant_id = u.rtenant AND t.event_type = u.revt AND t.enabled),
          CASE u.rcat
            WHEN 'service'   THEN true
-           WHEN 'utility'   THEN public.whatsapp_consent_current(u.rtenant, u.rcus, u.rto, 'utility') IS DISTINCT FROM 'opted_out'
-           WHEN 'marketing' THEN coalesce(public.whatsapp_consent_current(u.rtenant, u.rcus, u.rto, 'marketing') = 'opted_in', false)
+           WHEN 'utility'   THEN public.whatsapp_consent_current(u.rtenant, u.rcus, u.rto, 'utility', u.rtu) IS DISTINCT FROM 'opted_out'
+           WHEN 'marketing' THEN coalesce(public.whatsapp_consent_current(u.rtenant, u.rcus, u.rto, 'marketing', u.rtu) = 'opted_in', false)
            ELSE false
          END
     FROM upd u
@@ -593,7 +644,7 @@ GRANT EXECUTE ON FUNCTION public.whatsapp_outbox_finish(uuid, uuid, text, text, 
 --        espera el lock y re-evalua el WHERE) recibe 0 filas. Solo entrantes kind 'text' de ESE tenant.
 -- -----------------------------------------------------------------------------
 CREATE FUNCTION public.whatsapp_bot_claim_inbound(p_tenant_id uuid, p_wamids text[])
-RETURNS TABLE(message_id uuid, wamid text, wa_id text, body text, conversation_id uuid, customer_id uuid,
+RETURNS TABLE(message_id uuid, wamid text, wa_id text, user_id text, body text, conversation_id uuid, customer_id uuid,
               conversation_state jsonb, has_consent_rows boolean)
 LANGUAGE plpgsql
 SECURITY INVOKER
@@ -643,15 +694,16 @@ BEGIN
        AND mm.direction = 'in'
        AND mm.kind = 'text'
        AND mm.bot_processed_at IS NULL
-    RETURNING mm.id AS rid, mm.wamid AS rwamid, mm.wa_id AS rwa, mm.body AS rbody, mm.conversation_id AS rconv,
-              mm.created_at AS rcreated
+    RETURNING mm.id AS rid, mm.wamid AS rwamid, mm.wa_id AS rwa, mm.user_id AS ruid, mm.body AS rbody,
+              mm.conversation_id AS rconv, mm.created_at AS rcreated
   )
-  SELECT cl.rid, cl.rwamid, cl.rwa, cl.rbody, cl.rconv, cv.customer_id, coalesce(cv.state, '{}'::jsonb),
+  SELECT cl.rid, cl.rwamid, cl.rwa, cl.ruid, cl.rbody, cl.rconv, cv.customer_id, coalesce(cv.state, '{}'::jsonb),
          EXISTS (SELECT 1
                    FROM public.whatsapp_consents k
                   WHERE k.tenant_id = p_tenant_id
                     AND ((cv.customer_id IS NOT NULL AND k.customer_id = cv.customer_id)
-                      OR (cl.rwa IS NOT NULL AND k.wa_id = cl.rwa)))
+                      OR (cl.rwa IS NOT NULL AND k.wa_id = cl.rwa)
+                      OR (cl.ruid IS NOT NULL AND k.user_id = cl.ruid)))
     FROM claimed cl
     LEFT JOIN public.whatsapp_conversations cv ON cv.id = cl.rconv
    ORDER BY cl.rcreated, cl.rid;
@@ -683,12 +735,15 @@ GRANT EXECUTE ON FUNCTION public.whatsapp_bot_mark_prompted(uuid) TO service_rol
 --     Destinatario: wa_id (o BSUID) de la conversacion mas reciente del cliente; si no hay, el telefono
 --     normalizado del cliente; si nada, no se encola. Consentimiento utility: lo decide el enqueue.
 --     Sin rejection_reason en el texto. Cualquier error => WARNING (sin telefono) y el UPDATE sigue.
+--     lock_timeout 2s: si el outbox / conversaciones estan bloqueados, 55P03 cae en WHEN OTHERS y el pedido
+--     se actualiza sin aviso en vez de quedar esperando.
 -- -----------------------------------------------------------------------------
 CREATE FUNCTION public.fn_whatsapp_order_status()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
+SET lock_timeout = '2s'
 AS $$
 DECLARE
   v_enabled  boolean;
@@ -751,7 +806,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.fn_whatsapp_order_status() FROM PUBLIC, anon, authenticated, service_role;
 
-DROP TRIGGER IF EXISTS trg_whatsapp_order_status ON public.orders;
 CREATE TRIGGER trg_whatsapp_order_status
   AFTER UPDATE OF status ON public.orders
   FOR EACH ROW
@@ -799,10 +853,18 @@ BEGIN
     IF v_n <> 0 THEN
       RAISE EXCEPTION 'WA2A VERIFY FAIL: % debe quedar vacia (sin seed)', v_def;
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = v_rel AND NOT t.tgisinternal) THEN
-      RAISE EXCEPTION 'WA2A VERIFY FAIL: % no debe tener triggers', v_def;
+    IF EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = v_rel AND NOT t.tgisinternal
+                  AND t.tgname <> 'trg_whatsapp_consents_guard') THEN
+      RAISE EXCEPTION 'WA2A VERIFY FAIL: % no debe tener triggers (salvo el guard de consents)', v_def;
     END IF;
   END LOOP;
+
+  -- guard de consents: BEFORE INSERT por fila (sujeto obligatorio / opt-in exige cliente)
+  SELECT pg_get_triggerdef(t.oid) INTO v_def FROM pg_trigger t
+   WHERE t.tgrelid = 'public.whatsapp_consents'::regclass AND t.tgname = 'trg_whatsapp_consents_guard' AND NOT t.tgisinternal;
+  IF v_def IS NULL OR v_def !~* 'BEFORE INSERT ON (public\.)?whatsapp_consents FOR EACH ROW EXECUTE FUNCTION (public\.)?fn_whatsapp_consents_guard\(\)' THEN
+    RAISE EXCEPTION 'WA2A VERIFY FAIL: trg_whatsapp_consents_guard ausente o distinto: %', coalesce(v_def, 'NULL');
+  END IF;
 
   -- policies: consents exactamente 1 (SELECT, authenticated, tenant + clientes.view); templates ninguna
   SELECT count(*) INTO v_n FROM pg_policies WHERE schemaname = 'public' AND tablename = 'whatsapp_consents';
@@ -813,6 +875,7 @@ BEGIN
   IF v_n <> 1 OR v_def IS NULL
      OR v_def !~* 'tenant_id = (public\.)?get_auth_tenant_id\(\)'
      OR v_def !~* 'has_permission\(''clientes''(::text)?,\s*''view''(::text)?\)'
+     OR v_def !~* 'check_access\(''clientes''(::text)?,\s*''view''(::text)?,\s*\(\s*SELECT cu\.assigned_seller_id'
      OR v_def ~* '\mOR\M'
      OR v_def NOT ILIKE '%## SELECT ## PERMISSIVE ## authenticated ## ' THEN
     RAISE EXCEPTION 'WA2A VERIFY FAIL: whatsapp_consents debe tener exactamente 1 policy SELECT (tenant + clientes.view); hay % / %',
@@ -857,6 +920,7 @@ BEGIN
       ('whatsapp_outbox',   'category',         'text',                     true),
       ('whatsapp_messages', 'bot_processed_at', 'timestamp with time zone', false),
       ('whatsapp_consents', 'created_at',       'timestamp with time zone', true),
+      ('whatsapp_consents', 'user_id',          'text',                     false),
       ('whatsapp_templates','param_keys',       'ARRAY',                    true)
     ) AS t(tbl, col, typ, notnull)
   LOOP
@@ -877,11 +941,10 @@ BEGIN
 
   -- constraints con nombre
   FOR r IN SELECT * FROM (VALUES
-      ('whatsapp_consents',  'whatsapp_consents_subject_chk',       'c'),
-      ('whatsapp_consents',  'whatsapp_consents_optin_chk',         'c'),
       ('whatsapp_consents',  'whatsapp_consents_evidence_chk',      'c'),
       ('whatsapp_templates', 'whatsapp_templates_tenant_event_key', 'u'),
       ('whatsapp_templates', 'whatsapp_templates_event_params_chk', 'c'),
+      ('whatsapp_templates', 'whatsapp_templates_param_keys_distinct_chk', 'c'),
       ('whatsapp_outbox',    'whatsapp_outbox_category_check',      'c')
     ) AS t(tbl, con, typ)
   LOOP
@@ -896,8 +959,12 @@ BEGIN
     RAISE EXCEPTION 'WA2A VERIFY FAIL: whatsapp_outbox.customer_id debe ser FK a customers ON DELETE SET NULL';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid = 'public.whatsapp_consents'::regclass AND c.contype = 'f'
-                    AND c.confrelid = 'public.customers'::regclass AND c.confdeltype = 'c') THEN
-    RAISE EXCEPTION 'WA2A VERIFY FAIL: whatsapp_consents.customer_id debe ser FK a customers ON DELETE CASCADE';
+                    AND c.confrelid = 'public.customers'::regclass AND c.confdeltype = 'n') THEN
+    RAISE EXCEPTION 'WA2A VERIFY FAIL: whatsapp_consents.customer_id debe ser FK a customers ON DELETE SET NULL (la evidencia queda)';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conrelid = 'public.whatsapp_consents'::regclass AND c.contype = 'c'
+                AND pg_get_constraintdef(c.oid) ~* 'customer_id IS NOT NULL') THEN
+    RAISE EXCEPTION 'WA2A VERIFY FAIL: whatsapp_consents no debe tener CHECKs sobre customer_id (el SET NULL de la FK los violaria)';
   END IF;
 
   -- indices
@@ -905,6 +972,7 @@ BEGIN
       ('ux_wa_consents_evidence', true),
       ('ix_wa_consents_cust',     false),
       ('ix_wa_consents_waid',     false),
+      ('ix_wa_consents_uid',      false),
       ('ix_wa_msgs_bot_pending',  false),
       ('ix_wa_outbox_customer',   false),
       ('ix_customers_norm_phone', false)
@@ -919,8 +987,9 @@ BEGIN
 
   -- ---------------------------------------------------------------- funciones: firma, DEFINER, search_path, EXECUTE
   FOR r IN SELECT * FROM (VALUES
-      ('public.whatsapp_consent_current(uuid,uuid,text,text)',                                false, 'service_role'),
-      ('public.whatsapp_record_consent(uuid,uuid,text,text,text,text)',                       false, 'service_role'),
+      ('public.whatsapp_consent_current(uuid,uuid,text,text,text)',                           false, 'service_role'),
+      ('public.whatsapp_record_consent(uuid,uuid,text,text,text,text,text)',                  false, 'service_role'),
+      ('public.fn_whatsapp_consents_guard()',                                                 false, ''),
       ('public.whatsapp_bot_claim_inbound(uuid,text[])',                                      false, 'service_role'),
       ('public.whatsapp_bot_mark_prompted(uuid)',                                             false, 'service_role'),
       ('public.whatsapp_enqueue_outbound(uuid,text,text,text,text,jsonb,uuid,text,uuid,text)', false, 'service_role'),
@@ -957,8 +1026,17 @@ BEGIN
     END LOOP;
   END LOOP;
 
-  IF (SELECT p.provolatile FROM pg_proc p WHERE p.oid = 'public.whatsapp_consent_current(uuid,uuid,text,text)'::regprocedure) <> 's' THEN
+  IF (SELECT p.provolatile FROM pg_proc p WHERE p.oid = 'public.whatsapp_consent_current(uuid,uuid,text,text,text)'::regprocedure) <> 's' THEN
     RAISE EXCEPTION 'WA2A VERIFY FAIL: whatsapp_consent_current debe ser STABLE';
+  END IF;
+  -- el trigger de pedidos no espera locks indefinidamente (55P03 cae en su WHEN OTHERS)
+  IF (SELECT array_to_string(p.proconfig, ';') FROM pg_proc p WHERE p.oid = 'public.fn_whatsapp_order_status()'::regprocedure)
+     !~ 'lock_timeout=2s' THEN
+    RAISE EXCEPTION 'WA2A VERIFY FAIL: fn_whatsapp_order_status debe fijar lock_timeout = 2s';
+  END IF;
+  -- claim_inbound devuelve user_id (BSUID) para registrar bajas de contactos sin telefono
+  IF pg_get_function_result('public.whatsapp_bot_claim_inbound(uuid,text[])'::regprocedure) !~ 'wa_id text, user_id text, body text' THEN
+    RAISE EXCEPTION 'WA2A VERIFY FAIL: whatsapp_bot_claim_inbound debe devolver user_id';
   END IF;
 
   -- una sola firma de enqueue / claim / finish (la de 8 args de Etapa 1 ya no existe)
@@ -1038,6 +1116,8 @@ DECLARE
   c_fin  CONSTANT text := 'SELECT public.whatsapp_outbox_finish(%L::uuid, %L::uuid, %L, %L, %L, %L, %L::timestamptz)::text';
   c_cur  CONSTANT text := 'SELECT coalesce(public.whatsapp_consent_current(%L::uuid, %L::uuid, %L, %L), ''none'')';
   c_rec  CONSTANT text := 'SELECT public.whatsapp_record_consent(%L::uuid, %L::uuid, %L, %L, %L, %L)::text';
+  c_curu CONSTANT text := 'SELECT coalesce(public.whatsapp_consent_current(%L::uuid, %L::uuid, %L, %L, %L), ''none'')';
+  c_recu CONSTANT text := 'SELECT public.whatsapp_record_consent(%L::uuid, %L::uuid, %L, %L, %L, %L, %L)::text';
   c_cin  CONSTANT text := 'SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.wamid), ''[]''::jsonb)::text FROM public.whatsapp_bot_claim_inbound(%L::uuid, %L::text[]) c';
   c_mp   CONSTANT text := 'SELECT public.whatsapp_bot_mark_prompted(%L::uuid)';
   c_scc  CONSTANT text := 'SELECT public.set_customer_whatsapp_consent(%L::uuid, %L, %L, %L)::text';
@@ -1062,11 +1142,15 @@ DECLARE
   pA text := '8' || lpad(floor(random() * 1e12)::bigint::text, 12, '0');
   cA uuid; cB uuid; cD1 uuid; cD2 uuid; cM uuid; cK uuid; cT uuid; cO uuid; cX uuid; cY uuid;
   oW1 uuid; oT uuid; oBd uuid; oO uuid; oF uuid; oN uuid;
-  convA1 uuid; convA2 uuid; convB1 uuid;
+  convA1 uuid; convA2 uuid; convB1 uuid; convU uuid;
+  cV uuid;                        -- cliente asignado al vendedor uVen (scope own)
+  cZ uuid;                        -- cliente que se borra (evidencia queda)
   uAdm uuid := gen_random_uuid();
   uNo  uuid := gen_random_uuid();
   uAdB uuid := gen_random_uuid();
-  jAdm text; jNo text; jAdB text; jCus text;
+  uVen uuid := gen_random_uuid();
+  jAdm text; jNo text; jAdB text; jCus text; jVen text;
+  uidU text;                      -- BSUID de un contacto sin telefono
   qK uuid; qE3 uuid; qE4 uuid; tokK uuid;
   v_res  text;
   v_j    jsonb;
@@ -1184,6 +1268,39 @@ BEGIN
     INSERT INTO public.tenants (id, name) VALUES (tA, v_stamp || ' A'), (tB, v_stamp || ' B');
     INSERT INTO public.whatsapp_accounts (tenant_id, phone_number_id, enabled) VALUES (tA, pA, true) RETURNING id INTO aA;
     INSERT INTO public.whatsapp_accounts (tenant_id, phone_number_id) VALUES (tB, pA || '1') RETURNING id INTO aB;
+    uidU := 'US.zzbsuid-' || v_stamp;
+
+    -- usuarios internos reales (auth.users + user_profiles): los pedidos exigen seller_id (FK user_profiles,
+    -- orders_seller_required_chk) y las RPCs de staff exigen perfil activo. SOLO la falta de privilegio sobre
+    -- auth.users se tolera (NOTICE + bloques T / U / R-vendedor omitidos + marca 'skipped'); cualquier otro
+    -- fallo de fixtures hace fallar el deploy.
+    BEGIN
+      INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, email_confirmed_at)
+      SELECT x.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', v_stamp || '-' || x.tag || '@test.invalid',
+             '', '{}'::jsonb, '{}'::jsonb, now(), now(), now()
+        FROM (VALUES (uAdm, 'adm'), (uNo, 'no'), (uAdB, 'adb'), (uVen, 'ven')) AS x(id, tag);
+      v_users := true;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RAISE NOTICE 'WA2A VERIFY: sin privilegio para crear usuarios de prueba en auth.users (%): se omiten los bloques de pedidos (T) y de staff (U)', SQLERRM;
+    END;
+    IF v_users THEN
+      INSERT INTO public.user_profiles (id, tenant_id, role, full_name, email, is_active)
+      VALUES (uAdm, tA, ARRAY['admin'],          'ZZ2A Admin',  v_stamp || '-adm@test.invalid', true),
+             (uNo,  tA, ARRAY['zzwa2a_sin_ver'], 'ZZ2A SinVer', v_stamp || '-no@test.invalid',  true),
+             (uAdB, tB, ARRAY['admin'],          'ZZ2A AdminB', v_stamp || '-adb@test.invalid', true),
+             (uVen, tA, ARRAY['vendedor'],       'ZZ2A Vend',   v_stamp || '-ven@test.invalid', true);
+    END IF;
+
+    -- matriz de clientes (como el seed; vendedor con scope own; rol sintetico sin ver)
+    INSERT INTO public.permission_matrix (tenant_id, role_name, resource, can_view, can_create, can_edit, can_delete, can_export, can_approve, view_scope, edit_scope, delete_scope)
+    VALUES (tA, 'admin',          'clientes', true,  true,  true,  true,  true,  true,  'all', 'all', 'all'),
+           (tB, 'admin',          'clientes', true,  true,  true,  true,  true,  true,  'all', 'all', 'all'),
+           (tA, 'vendedor',       'clientes', true,  true,  true,  false, true,  false, 'own', 'own', 'own'),
+           (tA, 'zzwa2a_sin_ver', 'clientes', false, false, false, false, false, false, 'own', 'own', 'own')
+    ON CONFLICT (tenant_id, role_name, resource) DO UPDATE SET
+      can_view = EXCLUDED.can_view, can_create = EXCLUDED.can_create, can_edit = EXCLUDED.can_edit,
+      can_delete = EXCLUDED.can_delete, can_export = EXCLUDED.can_export, can_approve = EXCLUDED.can_approve,
+      view_scope = EXCLUDED.view_scope, edit_scope = EXCLUDED.edit_scope, delete_scope = EXCLUDED.delete_scope;
 
     INSERT INTO public.customers (tenant_id, business_name, status, phone) VALUES (tA, 'ZZ2A cA', 'activo', '7999-0001') RETURNING id INTO cA;
     INSERT INTO public.customers (tenant_id, business_name, status, phone) VALUES (tB, 'ZZ2A cB', 'activo', '79990001')  RETURNING id INTO cB;
@@ -1195,24 +1312,16 @@ BEGIN
     INSERT INTO public.customers (tenant_id, business_name, status, phone) VALUES (tA, 'ZZ2A cO', 'activo', '7999-0004') RETURNING id INTO cO;
     INSERT INTO public.customers (tenant_id, business_name, status)        VALUES (tA, 'ZZ2A cX sin tel', 'activo')    RETURNING id INTO cX;
     INSERT INTO public.customers (tenant_id, business_name, status, phone) VALUES (tA, 'ZZ2A cY', 'activo', '7999-0007') RETURNING id INTO cY;
+    IF v_users THEN   -- assigned_seller_id es FK a user_profiles
+      INSERT INTO public.customers (tenant_id, business_name, status, phone, assigned_seller_id)
+      VALUES (tA, 'ZZ2A cV del vendedor', 'activo', '7999-0008', uVen) RETURNING id INTO cV;
+      INSERT INTO public.whatsapp_consents (tenant_id, customer_id, category, status, source, evidence_wamid, created_at)
+      VALUES (tA, cV, 'marketing', 'opted_out', 'chat', 'wamid.' || v_stamp || '.v1', now() - interval '1 day');
+    END IF;
 
     -- conversacion de cT con un numero DISTINTO a su telefono: el aviso debe ir a la conversacion
     INSERT INTO public.whatsapp_conversations (tenant_id, account_id, wa_id, customer_id, last_inbound_at)
     VALUES (tA, aA, waT, cT, now() - interval '1 hour');
-
-    -- pedidos (como duenio: el guard WA005 solo bloquea a la API)
-    INSERT INTO public.orders (tenant_id, order_number, customer_id, status, origin, channel, subtotal, total_amount)
-    VALUES (tA, v_stamp || '-W1', cT, 'Pending',  'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oW1;
-    INSERT INTO public.orders (tenant_id, order_number, customer_id, status, subtotal, total_amount)
-    VALUES (tA, v_stamp || '-T',  cT, 'Approved', 10.00, 10.00) RETURNING id INTO oT;   -- channel tienda (default)
-    INSERT INTO public.orders (tenant_id, order_number, customer_id, status, origin, channel, subtotal, total_amount)
-    VALUES (tB, v_stamp || '-BD', cB, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oBd;
-    INSERT INTO public.orders (tenant_id, order_number, customer_id, status, origin, channel, subtotal, total_amount)
-    VALUES (tA, v_stamp || '-O',  cO, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oO;
-    INSERT INTO public.orders (tenant_id, order_number, customer_id, status, origin, channel, subtotal, total_amount)
-    VALUES (tA, v_stamp || '-F',  cT, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oF;
-    INSERT INTO public.orders (tenant_id, order_number, customer_id, status, origin, channel, subtotal, total_amount)
-    VALUES (tA, v_stamp || '-N',  cX, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oN;
 
     -- consentimientos base (como duenio): cA utility opted_in (t1) y opted_out (t2 > t1); cO utility opted_out;
     -- una fila de tB para las pruebas de RLS
@@ -1228,10 +1337,26 @@ BEGIN
     VALUES (tA, 'order_status',        'estado_pedido',         'es', 'utility',   c_keys, true),
            (tA, 'repurchase_reminder', 'recordatorio_recompra', 'es', 'marketing', ARRAY['customer_name', 'business_name'], false);
 
-    -- ================================================================ T. trigger de avisos (siempre, como duenio)
-    -- T1 aprobar (Pending -> Approved con la marca de approve_web_order)
+    -- ================================================================ T. trigger de avisos (como duenio; exige v_users)
+    IF v_users THEN
+    -- pedidos (como duenio: el guard WA005 solo bloquea a la API). orders_seller_required_chk: todo pedido que no
+    -- sea web Pending / Cancelled lleva seller_id (FK user_profiles); el web Pending nace sin vendedor.
+    INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, channel, subtotal, total_amount)
+    VALUES (tA, v_stamp || '-W1', cT, NULL, 'Pending',  'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oW1;
+    INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, subtotal, total_amount)
+    VALUES (tA, v_stamp || '-T',  cT, uAdm, 'Approved', 10.00, 10.00) RETURNING id INTO oT;   -- interno, channel tienda
+    INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, channel, subtotal, total_amount)
+    VALUES (tB, v_stamp || '-BD', cB, uAdB, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oBd;
+    INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, channel, subtotal, total_amount)
+    VALUES (tA, v_stamp || '-O',  cO, uAdm, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oO;
+    INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, channel, subtotal, total_amount)
+    VALUES (tA, v_stamp || '-F',  cT, uAdm, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oF;
+    INSERT INTO public.orders (tenant_id, order_number, customer_id, seller_id, status, origin, channel, subtotal, total_amount)
+    VALUES (tA, v_stamp || '-N',  cX, uAdm, 'Approved', 'web', 'whatsapp', 10.00, 10.00) RETURNING id INTO oN;
+
+    -- T1 aprobar (Pending -> Approved + seller, con la marca de approve_web_order, como lo hace esa RPC)
     PERFORM set_config('teknergy.web_order_op', oW1::text, true);
-    v_res := pg_temp.zz_own(format($q$UPDATE public.orders SET status = 'Approved' WHERE id = %L$q$, oW1));
+    v_res := pg_temp.zz_own(format($q$UPDATE public.orders SET status = 'Approved', seller_id = %L WHERE id = %L$q$, uAdm, oW1));
     PERFORM set_config('teknergy.web_order_op', '', true);
     PERFORM pg_temp.zz_ex('T1 aprobar pedido whatsapp no falla', v_res, 'OK');
     SELECT count(*) INTO v_n FROM public.whatsapp_outbox WHERE order_id = oW1;
@@ -1287,6 +1412,12 @@ BEGIN
       (SELECT status FROM public.orders WHERE id = oF) = 'Delivered'
       AND NOT EXISTS (SELECT 1 FROM public.whatsapp_outbox WHERE order_id = oF));
 
+    PERFORM pg_temp.zz_ex('Y6 outbox category invalida',
+      pg_temp.zz_own(format($q$UPDATE public.whatsapp_outbox SET category = 'promo' WHERE order_id = %L$q$, oW1)), '23514');
+    ELSE
+      RAISE NOTICE 'WA2A VERIFY: bloque de pedidos (T) OMITIDO: los pedidos exigen seller_id real y no se pudo crear el usuario';
+    END IF;
+
     -- ================================================================ X. CHECKs (como duenio) => 23514
     FOR v_t, v_res IN SELECT * FROM (VALUES
         ('X1 chat sin evidence_wamid',
@@ -1299,7 +1430,7 @@ BEGIN
          format($q$INSERT INTO public.whatsapp_consents (tenant_id, customer_id, category, status, source, note) VALUES (%L, %L, 'utility', 'opted_in', 'staff', 'nota valida')$q$, tA, cA)),
         ('X5 opted_in sin cliente',
          format($q$INSERT INTO public.whatsapp_consents (tenant_id, wa_id, category, status, source, evidence_wamid) VALUES (%L, %L, 'marketing', 'opted_in', 'chat', 'wamid.x5')$q$, tA, wa1)),
-        ('X6 sin cliente ni wa_id',
+        ('X6 sin cliente, wa_id ni user_id',
          format($q$INSERT INTO public.whatsapp_consents (tenant_id, category, status, source, evidence_wamid) VALUES (%L, 'marketing', 'opted_out', 'chat', 'wamid.x6')$q$, tA)),
         ('X7 categoria invalida',
          format($q$INSERT INTO public.whatsapp_consents (tenant_id, customer_id, category, status, source, evidence_wamid) VALUES (%L, %L, 'promo', 'opted_out', 'chat', 'wamid.x7')$q$, tA, cA)),
@@ -1313,8 +1444,10 @@ BEGIN
          format($q$INSERT INTO public.whatsapp_templates (tenant_id, event_type, template_name, language_code, category, param_keys) VALUES (%L, 'order_status', 'estado_pedido', 'español', 'utility', ARRAY['order_number'])$q$, tB)),
         ('Y5 sin claves',
          format($q$INSERT INTO public.whatsapp_templates (tenant_id, event_type, template_name, category, param_keys) VALUES (%L, 'order_status', 'estado_pedido', 'utility', ARRAY[]::text[])$q$, tB)),
-        ('Y6 outbox category invalida',
-         format($q$UPDATE public.whatsapp_outbox SET category = 'promo' WHERE order_id = %L$q$, oW1))
+        ('Y8 claves repetidas',
+         format($q$INSERT INTO public.whatsapp_templates (tenant_id, event_type, template_name, category, param_keys) VALUES (%L, 'order_status', 'estado_pedido', 'utility', ARRAY['order_number', 'status_label', 'order_number'])$q$, tB)),
+        ('Y9 mas de 3 claves (implica repeticion)',
+         format($q$INSERT INTO public.whatsapp_templates (tenant_id, event_type, template_name, category, param_keys) VALUES (%L, 'repurchase_reminder', 'recordatorio', 'marketing', ARRAY['customer_name', 'business_name', 'customer_name', 'business_name'])$q$, tB))
       ) AS t(lbl, stmt)
     LOOP
       PERFORM pg_temp.zz_ex(v_t, pg_temp.zz_own(v_res), '23514');
@@ -1326,6 +1459,25 @@ BEGIN
       pg_temp.zz_own(format($q$INSERT INTO public.whatsapp_consents (tenant_id, wa_id, category, status, source, evidence_wamid) VALUES (%L, %L, 'marketing', 'opted_out', 'chat', %L)$q$,
                             tA, '50379990999', 'wamid.' || v_stamp || '.x8')),
       'OK');
+    PERFORM pg_temp.zz_ex('X8b opt-out SOLO con user_id (BSUID) es valido',
+      pg_temp.zz_own(format($q$INSERT INTO public.whatsapp_consents (tenant_id, user_id, category, status, source, evidence_wamid) VALUES (%L, %L, 'marketing', 'opted_out', 'chat', %L)$q$,
+                            tA, 'US.zzx8b-' || v_stamp, 'wamid.' || v_stamp || '.x8b')),
+      'OK');
+    PERFORM pg_temp.zz_ex('Y10 plantilla con 3 claves distintas es valida',
+      pg_temp.zz_own(format($q$INSERT INTO public.whatsapp_templates (tenant_id, event_type, template_name, category, param_keys) VALUES (%L, 'order_status', 'estado_pedido', 'utility', ARRAY['status_label', 'order_number', 'business_name'])$q$, tB)),
+      'OK');
+
+    -- X9 borrar el cliente NO borra la evidencia: customer_id pasa a NULL (el guard solo mira INSERT)
+    INSERT INTO public.customers (tenant_id, business_name, status, phone) VALUES (tA, 'ZZ2A cZ borrable', 'activo', '7999-0009') RETURNING id INTO cZ;
+    INSERT INTO public.whatsapp_consents (tenant_id, customer_id, wa_id, category, status, source, evidence_wamid, note, actor)
+    VALUES (tA, cZ, NULL,          'marketing', 'opted_in',  'staff', NULL, 'nota de staff', uAdm),
+           (tA, cZ, '50379990009', 'utility',   'opted_out', 'chat',  'wamid.' || v_stamp || '.z1', NULL, NULL);
+    v_res := pg_temp.zz_own(format('DELETE FROM public.customers WHERE id = %L', cZ));
+    PERFORM pg_temp.zz_ex('X9 borrar un cliente con consentimientos no falla', v_res, 'OK');
+    PERFORM pg_temp.zz_chk('X9 las 2 filas de evidencia quedan con customer_id NULL',
+      (SELECT count(*) FROM public.whatsapp_consents
+        WHERE tenant_id = tA AND customer_id IS NULL
+          AND (note = 'nota de staff' OR evidence_wamid = 'wamid.' || v_stamp || '.z1')) = 2);
 
     -- ================================================================ S. service_role
     IF v_svc THEN
@@ -1352,6 +1504,17 @@ BEGIN
         pg_temp.zz_svc(format(c_rec, tA, NULL, '50379990888', 'marketing', 'opted_out', 'wamid.' || v_stamp || '.u1')) = 'true'
         AND pg_temp.zz_svc(format(c_rec, tA, NULL, '50379990888', 'utility', 'opted_out', 'wamid.' || v_stamp || '.u1')) = 'true'
         AND (SELECT count(*) FROM public.whatsapp_consents WHERE evidence_wamid = 'wamid.' || v_stamp || '.u1' AND customer_id IS NULL) = 2);
+      -- C3e BAJA de un contacto BSUID-only (sin telefono ni cliente): queda registrada por user_id y bloquea
+      PERFORM pg_temp.zz_chk('C3e BAJA BSUID-only: 2 filas por user_id',
+        pg_temp.zz_svc(format(c_recu, tA, NULL, NULL, 'marketing', 'opted_out', 'wamid.' || v_stamp || '.bu', uidU)) = 'true'
+        AND pg_temp.zz_svc(format(c_recu, tA, NULL, NULL, 'utility', 'opted_out', 'wamid.' || v_stamp || '.bu', uidU)) = 'true'
+        AND (SELECT count(*) FROM public.whatsapp_consents
+              WHERE evidence_wamid = 'wamid.' || v_stamp || '.bu' AND user_id = uidU AND customer_id IS NULL AND wa_id IS NULL) = 2);
+      PERFORM pg_temp.zz_chk('C3e consent_current por user_id => opted_out',
+        pg_temp.zz_svc(format(c_curu, tA, NULL, NULL, 'utility', uidU)) = 'opted_out');
+      v_j := pg_temp.zz_json(pg_temp.zz_svc(format(c_enq, tA, 'order_status', 'zz-e9', NULL, 'text', '{"body":"x"}', NULL, uidU, NULL, 'utility')));
+      PERFORM pg_temp.zz_chk('C3e enqueue utility a un BSUID dado de baja => no_consent: ' || coalesce(v_j::text, 'NULL'),
+        v_j ->> 'reason' = 'no_consent' AND NOT EXISTS (SELECT 1 FROM public.whatsapp_outbox WHERE tenant_id = tA AND dedupe_key = 'zz-e9'));
       PERFORM pg_temp.zz_ex('C3c record con cliente de otro tenant',
         pg_temp.zz_try(c_svc, 'service_role', format(c_rec, tA, cB, NULL, 'utility', 'opted_out', 'wamid.' || v_stamp || '.c3c')), '22023');
       PERFORM pg_temp.zz_ex('C3d record opted_in sin cliente => 23514',
@@ -1435,17 +1598,24 @@ BEGIN
       INSERT INTO public.whatsapp_conversations (tenant_id, account_id, wa_id) VALUES (tA, aA, wa1) RETURNING id INTO convA1;
       INSERT INTO public.whatsapp_conversations (tenant_id, account_id, wa_id) VALUES (tA, aA, wa2) RETURNING id INTO convA2;
       INSERT INTO public.whatsapp_conversations (tenant_id, account_id, wa_id) VALUES (tB, aB, wa1) RETURNING id INTO convB1;
-      INSERT INTO public.whatsapp_messages (tenant_id, account_id, conversation_id, wamid, direction, wa_id, kind, body, status)
-      VALUES (tA, aA, convA1, 'wamid.' || v_stamp || '.i1', 'in', wa1, 'text',        'Hola',  'received'),
-             (tA, aA, convA2, 'wamid.' || v_stamp || '.i2', 'in', wa2, 'text',        'baja.', 'received'),
-             (tA, aA, convA1, 'wamid.' || v_stamp || '.i3', 'in', wa1, 'unsupported', NULL,    'received'),
-             (tB, aB, convB1, 'wamid.' || v_stamp || '.iB', 'in', wa1, 'text',        'Hola',  'received');
+      INSERT INTO public.whatsapp_conversations (tenant_id, account_id, user_id) VALUES (tA, aA, uidU) RETURNING id INTO convU;
+      INSERT INTO public.whatsapp_messages (tenant_id, account_id, conversation_id, wamid, direction, wa_id, user_id, kind, body, status)
+      VALUES (tA, aA, convA1, 'wamid.' || v_stamp || '.i1', 'in', wa1,  NULL, 'text',        'Hola',  'received'),
+             (tA, aA, convA2, 'wamid.' || v_stamp || '.i2', 'in', wa2,  NULL, 'text',        'baja.', 'received'),
+             (tA, aA, convA1, 'wamid.' || v_stamp || '.i3', 'in', wa1,  NULL, 'unsupported', NULL,    'received'),
+             (tA, aA, convU,  'wamid.' || v_stamp || '.iU', 'in', NULL, uidU, 'text',        'BAJA',  'received'),
+             (tB, aB, convB1, 'wamid.' || v_stamp || '.iB', 'in', wa1,  NULL, 'text',        'Hola',  'received');
 
       v_res := pg_temp.zz_svc(format(c_cin, tA, ARRAY['wamid.' || v_stamp || '.i1', 'wamid.' || v_stamp || '.i2',
-                                                      'wamid.' || v_stamp || '.i3', 'wamid.' || v_stamp || '.iB', 'wamid.nope']));
+                                                      'wamid.' || v_stamp || '.i3', 'wamid.' || v_stamp || '.iB',
+                                                      'wamid.' || v_stamp || '.iU', 'wamid.nope']));
       v_j := pg_temp.zz_json(v_res);
-      PERFORM pg_temp.zz_chk('I1 claim devuelve solo los 2 textos entrantes del tenant: ' || left(coalesce(v_res, 'NULL'), 300),
-        jsonb_typeof(v_j) = 'array' AND jsonb_array_length(v_j) = 2);
+      PERFORM pg_temp.zz_chk('I1 claim devuelve solo los 3 textos entrantes del tenant: ' || left(coalesce(v_res, 'NULL'), 300),
+        jsonb_typeof(v_j) = 'array' AND jsonb_array_length(v_j) = 3);
+      v_e := pg_temp.zz_el(v_res, 'wamid', 'wamid.' || v_stamp || '.iU');
+      PERFORM pg_temp.zz_chk('I1b contacto BSUID-only: devuelve user_id, sin cliente, con su baja registrada',
+        v_e ->> 'user_id' = uidU AND jsonb_typeof(v_e -> 'wa_id') = 'null' AND jsonb_typeof(v_e -> 'customer_id') = 'null'
+        AND (v_e ->> 'has_consent_rows')::boolean IS TRUE);
       v_e := pg_temp.zz_el(v_res, 'wamid', 'wamid.' || v_stamp || '.i1');
       PERFORM pg_temp.zz_chk('I1 match unico por telefono vincula al cliente (y tiene consentimientos)',
         (v_e ->> 'customer_id')::uuid = cA AND (v_e ->> 'conversation_id')::uuid = convA1 AND v_e ->> 'body' = 'Hola'
@@ -1471,19 +1641,12 @@ BEGIN
 
     -- ================================================================ R. RLS + EXECUTE (anon / authenticated)
     IF v_rls THEN
-      INSERT INTO public.permission_matrix (tenant_id, role_name, resource, can_view, can_create, can_edit, can_delete, can_export, can_approve, view_scope, edit_scope, delete_scope)
-      VALUES (tA, 'admin',          'clientes', true,  true,  true,  true,  true,  true,  'all', 'all', 'all'),
-             (tB, 'admin',          'clientes', true,  true,  true,  true,  true,  true,  'all', 'all', 'all'),
-             (tA, 'zzwa2a_sin_ver', 'clientes', false, false, false, false, false, false, 'own', 'own', 'own')
-      ON CONFLICT (tenant_id, role_name, resource) DO UPDATE SET
-        can_view = EXCLUDED.can_view, can_create = EXCLUDED.can_create, can_edit = EXCLUDED.can_edit,
-        can_delete = EXCLUDED.can_delete, can_export = EXCLUDED.can_export, can_approve = EXCLUDED.can_approve,
-        view_scope = EXCLUDED.view_scope, edit_scope = EXCLUDED.edit_scope, delete_scope = EXCLUDED.delete_scope;
-
+      -- (la matriz 'clientes' de prueba ya se cargo en los fixtures)
       jAdm := jsonb_build_object('sub', uAdm, 'role', 'authenticated', 'app_metadata', jsonb_build_object('tenant_id', tA, 'roles', jsonb_build_array('admin')))::text;
       jNo  := jsonb_build_object('sub', uNo,  'role', 'authenticated', 'app_metadata', jsonb_build_object('tenant_id', tA, 'roles', jsonb_build_array('zzwa2a_sin_ver')))::text;
       jAdB := jsonb_build_object('sub', uAdB, 'role', 'authenticated', 'app_metadata', jsonb_build_object('tenant_id', tB, 'roles', jsonb_build_array('admin')))::text;
       jCus := jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text;   -- cliente de tienda: sin tenant
+      jVen := jsonb_build_object('sub', uVen, 'role', 'authenticated', 'app_metadata', jsonb_build_object('tenant_id', tA, 'roles', jsonb_build_array('vendedor')))::text;
 
       SELECT count(*) INTO v_n  FROM public.whatsapp_consents WHERE tenant_id = tA;
       SELECT count(*) INTO v_nb FROM public.whatsapp_consents WHERE tenant_id = tB;
@@ -1500,6 +1663,19 @@ BEGIN
         pg_temp.zz_q(jCus, 'authenticated', 'SELECT count(*) FROM public.whatsapp_consents') = '0');
       PERFORM pg_temp.zz_chk('R4 staff de A sin clientes.view ve 0',
         pg_temp.zz_q(jNo, 'authenticated', 'SELECT count(*) FROM public.whatsapp_consents') = '0');
+      PERFORM pg_temp.zz_chk('R1b staff de A (scope all) tambien ve filas sin cliente',
+        pg_temp.zz_q(jAdm, 'authenticated', 'SELECT count(*) FROM public.whatsapp_consents WHERE customer_id IS NULL')::bigint
+        = (SELECT count(*) FROM public.whatsapp_consents WHERE tenant_id = tA AND customer_id IS NULL)
+        AND (SELECT count(*) FROM public.whatsapp_consents WHERE tenant_id = tA AND customer_id IS NULL) > 0);
+      IF v_users THEN
+        -- R10 vendedor con scope 'own': solo los consentimientos de SUS clientes (cV); ni ajenos ni sin cliente
+        SELECT count(*) INTO v_n FROM public.whatsapp_consents WHERE customer_id = cV;
+        PERFORM pg_temp.zz_chk('R10 vendedor (own) ve solo los de su cliente cV',
+          v_n > 0
+          AND pg_temp.zz_q(jVen, 'authenticated',
+                format($q$SELECT count(*) FILTER (WHERE customer_id = %L) || ':' || count(*) FILTER (WHERE customer_id IS DISTINCT FROM %L) FROM public.whatsapp_consents$q$, cV, cV))
+              = v_n || ':0');
+      END IF;
 
       v_snap1 := pg_temp.zz_snap2a();
       PERFORM pg_temp.zz_ex('R5 anon SELECT consents', pg_temp.zz_try(c_anon, 'anon', 'SELECT count(*) FROM public.whatsapp_consents'), '42501');
@@ -1537,22 +1713,8 @@ BEGIN
         v_snap1 = pg_temp.zz_snap2a());
 
       -- ============================================================== U. RPCs de staff con usuarios reales
-      BEGIN
-        INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, email_confirmed_at)
-        SELECT x.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', v_stamp || '-' || x.tag || '@test.invalid',
-               '', '{}'::jsonb, '{}'::jsonb, now(), now(), now()
-          FROM (VALUES (uAdm, 'adm'), (uNo, 'no'), (uAdB, 'adb')) AS x(id, tag);
-        v_users := true;
-      EXCEPTION WHEN insufficient_privilege THEN
-        RAISE NOTICE 'WA2A VERIFY: sin privilegio para crear usuarios de prueba en auth.users (%): se omite el bloque de staff', SQLERRM;
-      END;
-
+      -- (auth.users + user_profiles se crean en los fixtures; sin privilegio, v_users = false y se omite)
       IF v_users THEN
-        INSERT INTO public.user_profiles (id, tenant_id, role, full_name, email, is_active)
-        VALUES (uAdm, tA, ARRAY['admin'],          'ZZ2A Admin',  v_stamp || '-adm@test.invalid', true),
-               (uNo,  tA, ARRAY['zzwa2a_sin_ver'], 'ZZ2A SinVer', v_stamp || '-no@test.invalid',  true),
-               (uAdB, tB, ARRAY['admin'],          'ZZ2A AdminB', v_stamp || '-adb@test.invalid', true);
-
         -- U1 staff de A con clientes.edit registra consentimiento (source staff, actor, nota)
         v_res := pg_temp.zz_q(jAdm, 'authenticated', format(c_scc, cA, 'marketing', 'opted_in', '  Aceptó por teléfono  '));
         v_j := pg_temp.zz_json(v_res);
@@ -1585,8 +1747,12 @@ BEGIN
         PERFORM pg_temp.zz_chk('U7-U8 no cambiaron nada', v_snap1 = pg_temp.zz_snap2a());
         PERFORM pg_temp.zz_chk('U9 list de admin A: solo sus 2 plantillas',
           jsonb_array_length(pg_temp.zz_json(pg_temp.zz_q(jAdm, 'authenticated', c_lst))) = 2);
-        PERFORM pg_temp.zz_chk('U9 list de admin B: 0 plantillas',
-          pg_temp.zz_q(jAdB, 'authenticated', c_lst) = '[]');
+        PERFORM pg_temp.zz_chk('U9 list de admin B: solo la suya (Y10), ninguna de A',
+          (SELECT count(*) FROM jsonb_array_elements(pg_temp.zz_json(pg_temp.zz_q(jAdB, 'authenticated', c_lst))) e
+            WHERE e ->> 'template_name' = 'estado_pedido')
+          = (SELECT count(*) FROM public.whatsapp_templates WHERE tenant_id = tB)
+          AND jsonb_array_length(pg_temp.zz_json(pg_temp.zz_q(jAdB, 'authenticated', c_lst)))
+          = (SELECT count(*) FROM public.whatsapp_templates WHERE tenant_id = tB));
       END IF;
     END IF;
 
@@ -1603,8 +1769,9 @@ BEGIN
   END IF;
   IF NOT v_rls THEN
     RAISE NOTICE 'WA2A VERIFY: bloque RLS OMITIDO (faltan los roles anon / authenticated)';
-  ELSIF NOT v_users THEN
-    RAISE NOTICE 'WA2A VERIFY: bloque de staff OMITIDO (sin privilegio sobre auth.users)';
+  END IF;
+  IF NOT v_users THEN
+    RAISE NOTICE 'WA2A VERIFY: bloques T (trigger de pedidos), U (staff) y R10 (vendedor) OMITIDOS (sin privilegio sobre auth.users)';
   END IF;
   PERFORM set_config('wa2a.behavior',
     CASE WHEN v_svc AND v_rls AND v_users THEN 'ran'

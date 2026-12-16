@@ -9,12 +9,18 @@
 --      whatsapp_outbox_claim y whatsapp_outbox_finish, con sus grants originales (solo service_role).
 --   4. Quita columnas / indices: whatsapp_outbox.customer_id, .category, whatsapp_messages.bot_processed_at,
 --      ix_customers_norm_phone. Las filas 'cancelled' del outbox QUEDAN (la CHECK de Etapa 1 ya lo permite).
---   5. Elimina whatsapp_consents y whatsapp_templates.
+--   5. Elimina whatsapp_consents (con su trigger guard) y whatsapp_templates; luego fn_whatsapp_consents_guard.
 --   6. Verificacion final (RAISE EXCEPTION si algo quedo).
 --
--- PERDIDA DE DATOS: borra el libro de consentimientos (evidencia de opt-in / opt-out) y las plantillas.
---   Antes de correrlo en produccion: exportar whatsapp_consents (auditoria) y `UPDATE whatsapp_accounts
---   SET enabled = false`.
+-- PERDIDA DE DATOS: borra el libro de consentimientos (evidencia de opt-in / opt-out por cliente, wa_id o
+--   user_id / BSUID) y las plantillas. Antes de correrlo en produccion: exportar whatsapp_consents (auditoria)
+--   y `UPDATE whatsapp_accounts SET enabled = false`.
+-- QUEDAN (no se revierten, a proposito; Etapa 1 los tolera):
+--   * whatsapp_conversations.customer_id que claim_inbound vinculo por telefono unico (la columna es de Etapa 1;
+--     no se distingue un vinculo de 2a de uno manual).
+--   * la clave whatsapp_conversations.state -> 'consent_prompt_at' que dejo whatsapp_bot_mark_prompted. Para
+--     limpiarla: `UPDATE public.whatsapp_conversations SET state = state - 'consent_prompt_at'
+--     WHERE state ? 'consent_prompt_at';`
 -- La fila de supabase_migrations.schema_migrations de 20261229090000 QUEDA: `db push` no la re-aplicara.
 -- Correr ANTES del rollback de Etapa 1. Idempotente; a mano en el SQL Editor (staging primero).
 -- =============================================================================
@@ -33,7 +39,7 @@ BEGIN
    WHERE ns.nspname NOT IN ('pg_catalog', 'information_schema')
      AND p.proname NOT IN ('whatsapp_consent_current', 'whatsapp_record_consent', 'set_customer_whatsapp_consent',
                            'list_whatsapp_templates', 'upsert_whatsapp_template', 'whatsapp_bot_claim_inbound',
-                           'whatsapp_bot_mark_prompted', 'fn_whatsapp_order_status',
+                           'whatsapp_bot_mark_prompted', 'fn_whatsapp_order_status', 'fn_whatsapp_consents_guard',
                            'whatsapp_ingest', 'whatsapp_enqueue_outbound', 'whatsapp_outbox_claim', 'whatsapp_outbox_finish')
      AND p.prosrc ~* '(whatsapp_consents|whatsapp_templates|bot_processed_at|whatsapp_consent_current|whatsapp_record_consent|whatsapp_bot_claim_inbound|whatsapp_bot_mark_prompted|set_customer_whatsapp_consent|upsert_whatsapp_template|list_whatsapp_templates)';
   IF v_list IS NOT NULL THEN
@@ -280,8 +286,9 @@ ALTER TABLE public.whatsapp_outbox   DROP COLUMN IF EXISTS customer_id;
 ALTER TABLE public.whatsapp_outbox   DROP COLUMN IF EXISTS category;
 
 -- 5. tablas (policies, indices y constraints caen con ellas)
-DROP TABLE IF EXISTS public.whatsapp_consents;
+DROP TABLE IF EXISTS public.whatsapp_consents;   -- arrastra trg_whatsapp_consents_guard e ix_wa_consents_uid
 DROP TABLE IF EXISTS public.whatsapp_templates;
+DROP FUNCTION IF EXISTS public.fn_whatsapp_consents_guard();
 
 -- 6. verificacion
 DO $down2a_verify$
@@ -310,7 +317,7 @@ BEGIN
    WHERE ns.nspname = 'public'
      AND p.proname IN ('whatsapp_consent_current', 'whatsapp_record_consent', 'set_customer_whatsapp_consent',
                        'list_whatsapp_templates', 'upsert_whatsapp_template', 'whatsapp_bot_claim_inbound',
-                       'whatsapp_bot_mark_prompted', 'fn_whatsapp_order_status');
+                       'whatsapp_bot_mark_prompted', 'fn_whatsapp_order_status', 'fn_whatsapp_consents_guard');
   IF v_n <> 0 THEN
     RAISE EXCEPTION 'WA2A DOWN VERIFY FAIL: siguen existiendo % funcion(es) de 2a', v_n;
   END IF;

@@ -17,6 +17,34 @@ Scenario coverage (Section B labels):
 
 Open questions resolved: clientes verb = `edit`; `tenants.name` confirmed. Deviations recorded in design.md ("Deviations (apply, Batch 1)") incl. FINAL SQL signatures for TS batches.
 
+## Batch 1R — Review fixes (DONE, authored only; no SQL executed)
+Fixed every finding of the blind review (C1, W1–W5, S2, S3). Details are in design.md under "Deviations (Batch 1R review fixes)", items 11–18. Same files as Batch 1, plus design.md.
+
+What changed in the tests (Section A and B, traced by hand again):
+- **Section A:**
+  - the consents guard trigger and its definition;
+  - the policy regex now includes `check_access(... (SELECT cu.assigned_seller_id`;
+  - the `consents.user_id` column;
+  - the FK is `confdeltype 'n'`;
+  - no subject/opt-in CHECK remains;
+  - `param_keys_distinct_chk`;
+  - `ix_wa_consents_uid`;
+  - the new 5- and 7-argument signatures;
+  - `fn_whatsapp_consents_guard()` is INVOKER with no EXECUTE;
+  - `lock_timeout=2s` in proconfig;
+  - `claim_inbound` returns `user_id`.
+- **Section B fixtures:** real users and profiles are created first. The vendedor gets `own` scope with customer cV and one consent. Orders carry a `seller_id` and live inside the T block, which needs `v_users`.
+- **New labels in Section B:**
+  - C3e: BSUID-only BAJA records opted_out for marketing and utility by user_id; enqueue to that BSUID returns no_consent.
+  - I1b: claim_inbound returns the user_id of a BSUID-only message, with has_consent_rows.
+  - X8b: an opt-out with only a user_id is valid.
+  - X9: deleting a customer keeps its evidence rows, with customer_id NULL.
+  - Y8 and Y9: duplicate keys and more than 3 keys both fail with 23514.
+  - Y10: 3 distinct keys are accepted.
+  - R1b: an admin with `all` scope sees rows that have no customer.
+  - R10: a vendedor with `own` scope sees only cV's rows.
+  - U9: the tB list now matches the tB templates.
+- **Skip path:** T, U and R10 are skipped only on `insufficient_privilege` over `auth.users`, with a NOTICE, and the marker becomes `skipped`.
+
 ## Next
-- Batch 1R: blind judgment-day review of the migration (grants, DEFINER search_path, trigger never aborts, rollback fidelity).
-- Then Batch 2 (pure TS).
+- Batch 2 (pure TS). TS batches must use the updated signatures in design.md, and the bot must pass `user_id` to `whatsapp_record_consent`.
