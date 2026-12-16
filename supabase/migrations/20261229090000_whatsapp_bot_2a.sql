@@ -122,7 +122,7 @@ CREATE TABLE public.whatsapp_templates (
   id            uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id     uuid        NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
   event_type    text        NOT NULL CHECK (event_type IN ('order_status', 'repurchase_reminder')),
-  template_name text        NOT NULL CHECK (template_name ~ '^[a-z0-9_]{1,512}$'),
+  template_name text        NOT NULL CHECK (template_name ~ '^[a-z0-9_]+$' AND length(template_name) <= 512),   -- regex de PG: repeticion max 255
   language_code text        NOT NULL DEFAULT 'es' CHECK (language_code ~ '^[a-z]{2}(_[A-Z]{2})?$'),
   category      text        NOT NULL CHECK (category IN ('utility', 'marketing')),
   param_keys    text[]      NOT NULL CHECK (cardinality(param_keys) BETWEEN 1 AND 10),
