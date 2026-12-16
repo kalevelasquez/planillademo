@@ -186,13 +186,17 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose, onSuc
                 }
             }
 
-            import('../../../../services/auditService').then(({ auditService }) => {
-                auditService.logAction('CREATE', 'inventario', result.productId, {
-                    name: upper(form.name),
-                    brand: upper(form.brand),
-                    shipment_number: upper(form.shipment_number),
-                });
-            });
+            // Auditoría best-effort: si falla la carga del chunk (p. ej. tras un deploy) o el registro,
+            // el producto ya está creado; no debe quedar una promesa rechazada sin manejar.
+            import('../../../../services/auditService')
+                .then(({ auditService }) => {
+                    auditService.logAction('CREATE', 'inventario', result.productId, {
+                        name: upper(form.name),
+                        brand: upper(form.brand),
+                        shipment_number: upper(form.shipment_number),
+                    });
+                })
+                .catch(() => { /* best-effort */ });
 
             onSuccess();
         } catch (err: unknown) {

@@ -44,7 +44,10 @@ describe('excelUtils - Excel Parsing (CA1)', () => {
             };
 
             const result = mapExcelRowToProduct(row);
-            expect(result.name).toBe('Manzana');
+            // El importador normaliza los textos a MAYÚSCULAS (nombre, calibre, marca, calidad, embarque).
+            expect(result.name).toBe('MANZANA');
+            expect(result.brand).toBe('IMPORFRUT');
+            expect(result.quality).toBe('CAT1');
             expect(result.available_quantity).toBe(500);
             expect(result.price).toBe(25.5);
             expect(result.shipment_number).toBe('SHIP-01');

@@ -10,7 +10,8 @@ vi.mock('../../../../services/productService', () => ({
     },
 }));
 vi.mock('../../../../services/authService', () => ({ supabase: {} }));
-vi.mock('../../../../services/auditService', () => ({ auditService: { logAction: vi.fn() } }));
+const logAction = vi.fn();
+vi.mock('../../../../services/auditService', () => ({ auditService: { logAction: (...a: unknown[]) => logAction(...a) } }));
 
 let canEdit = true;
 vi.mock('../../../../store/authStore', () => {
@@ -42,6 +43,7 @@ const png = () => new File(['x'], 'a.png', { type: 'image/png' });
 
 beforeEach(() => {
     canEdit = true;
+    logAction.mockReset();
     createManualProduct.mockReset().mockResolvedValue({ isDuplicate: false, productId: 'new1' });
     setProductImage.mockReset().mockResolvedValue('https://x/a.png');
     URL.createObjectURL = vi.fn(() => 'blob:preview');
@@ -84,7 +86,8 @@ describe('AddProductModal - imagen', () => {
         pick(f);
         expect(screen.getByTestId('product-image-preview')).toHaveAttribute('src', 'blob:preview');
         fireEvent.click(screen.getByText('Guardar producto'));
-        await waitFor(() => expect(setProductImage).toHaveBeenCalled());
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        await waitFor(() => expect(logAction).toHaveBeenCalled());
         expect(setProductImage).toHaveBeenCalledWith(
             { id: 'new1', tenant_id: 't1', name: 'MANZANA GALA', caliber: '100S', quality: 'PRIMERA' }, f);
         expect(onSuccess).toHaveBeenCalled();
@@ -94,7 +97,8 @@ describe('AddProductModal - imagen', () => {
         render(<AddProductModal onClose={vi.fn()} onSuccess={vi.fn()} />);
         fillRequired();
         fireEvent.click(screen.getByText('Guardar producto'));
-        await waitFor(() => expect(createManualProduct).toHaveBeenCalled());
+        await waitFor(() => expect(logAction).toHaveBeenCalled());
+        expect(createManualProduct).toHaveBeenCalled();
         expect(setProductImage).not.toHaveBeenCalled();
     });
 
@@ -106,7 +110,28 @@ describe('AddProductModal - imagen', () => {
         pick(png());
         fireEvent.click(screen.getByText('Guardar producto'));
         await waitFor(() => expect(screen.getByText('Producto agregado')).toBeInTheDocument());
-        expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('inventory.image.uploadAfterCreate'));
-        expect(onSuccess).toHaveBeenCalled();
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('inventory.image.uploadAfterCreate')));
+        await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+        await waitFor(() => expect(logAction).toHaveBeenCalled());
+    });
+
+    it('si la auditoria falla no deja una promesa rechazada sin manejar y el producto igual se crea', async () => {
+        const unhandled: unknown[] = [];
+        const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+        process.on('unhandledRejection', onUnhandled);
+        try {
+            logAction.mockImplementation(() => { throw new Error('audit down'); });
+            const onSuccess = vi.fn();
+            render(<AddProductModal onClose={vi.fn()} onSuccess={onSuccess} />);
+            fillRequired();
+            fireEvent.click(screen.getByText('Guardar producto'));
+            await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+            await waitFor(() => expect(logAction).toHaveBeenCalled());
+            // Dar una vuelta al event loop para que un rechazo sin manejar llegue al listener.
+            await new Promise((r) => setTimeout(r, 20));
+            expect(unhandled).toEqual([]);
+        } finally {
+            process.off('unhandledRejection', onUnhandled);
+        }
     });
 });
