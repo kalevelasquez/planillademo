@@ -97,7 +97,7 @@ describe('orderService.getOrders / getAllOrders (filtros y select)', () => {
         expect(calls('orders', 'order')).toEqual([['created_at', { ascending: true }]]);
     });
 
-    it('CustomerHistoryModal: firma posicional con limit por defecto 20 sigue vigente', async () => {
+    it('getOrders(tenantId, page): firma posicional con limit por defecto 20 sigue vigente', async () => {
         await orderService.getOrders('t1', 1);
         expect(calls('orders', 'range')).toEqual([[0, 19]]);
     });

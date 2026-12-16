@@ -2,13 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ getCustomers: vi.fn(), updateField: vi.fn(), error: null as string | null }));
+const mocks = vi.hoisted(() => ({ getCustomers: vi.fn(), getCustomerCounts: vi.fn(), updateField: vi.fn(), error: null as string | null }));
 
 vi.mock('../../../services/customerService', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../services/customerService')>()),
-    customerService: { getCustomers: mocks.getCustomers },
+    customerService: { getCustomers: mocks.getCustomers, getCustomerCounts: mocks.getCustomerCounts },
 }));
-vi.mock('../../../hooks/usePermissions', () => ({ usePermissions: () => ({ canAssignSeller: false }) }));
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
+vi.mock('../../../hooks/usePermissions',() => ({ usePermissions: () => ({ canAssignSeller: false }) }));
 vi.mock('./hooks/useCustomerManagement', () => ({
     useCustomerManagement: () => ({
         formData: {
@@ -30,6 +31,7 @@ beforeEach(() => {
     mocks.error = null;
     useCustomerStore.setState(useCustomerStore.getInitialState(), true);
     mocks.getCustomers.mockResolvedValue({ data: [], total: 0 });
+    mocks.getCustomerCounts.mockResolvedValue({ all: 0, mayoreo: 0, cliente: 0, empleado: 0, inactive: 0, unassigned: 0, eligible: 0 });
 });
 
 describe('CustomerListView - campo Email del formulario (S3)', () => {

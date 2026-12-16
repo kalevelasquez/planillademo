@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router-dom';
  */
 const mocks = vi.hoisted(() => ({
     getCustomers: vi.fn(),
+    getCustomerCounts: vi.fn(),
     createCustomer: vi.fn(),
     updateCustomer: vi.fn(),
     updateCustomerSeller: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('../../../services/customerService', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../services/customerService')>()),
     customerService: {
         getCustomers: mocks.getCustomers,
+        getCustomerCounts: mocks.getCustomerCounts,
         createCustomer: mocks.createCustomer,
         updateCustomer: mocks.updateCustomer,
         updateCustomerSeller: mocks.updateCustomerSeller,
@@ -46,7 +48,9 @@ const renderList = () => render(<MemoryRouter><CustomerListView /></MemoryRouter
 
 const openEdit = async () => {
     renderList();
-    fireEvent.click((await screen.findAllByTitle('Editar información'))[0]);
+    // R4b: la edicion vive en el menu de acciones de la fila (DOM unico, tarjetas en jsdom)
+    fireEvent.click(await screen.findByRole('button', { name: 'Acciones de Tienda Ana' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Editar' }));
     return screen.findByRole('heading', { name: 'Actualizar Cliente' });
 };
 
@@ -56,6 +60,7 @@ beforeEach(() => {
     useCustomerStore.setState(useCustomerStore.getInitialState(), true);
     useAuthStore.setState({ profile: { tenant_id: 't1', role: 'admin' } as never });
     mocks.getCustomers.mockResolvedValue({ data: [CUSTOMER], total: 1 });
+    mocks.getCustomerCounts.mockResolvedValue({ all: 1, mayoreo: 1, cliente: 0, empleado: 0, inactive: 1, unassigned: 0, eligible: 0 });
     mocks.getTenantEmployees.mockResolvedValue([
         { id: 's1', full_name: 'Vera Vendedora', role: 'vendedor' },
         { id: 's2', full_name: 'Victor Vendedor', role: 'vendedor' },
@@ -139,8 +144,8 @@ describe('CustomerListView modal - editar (caracterizacion)', () => {
     it('cliente vinculado: el modal muestra el indicador "Vinculado" (R5a); uno sin vinculo no', async () => {
         mocks.getCustomers.mockResolvedValue({ data: [{ ...CUSTOMER, auth_user_id: 'u1', linked_at: '2026-12-01T00:00:00Z' }], total: 1 });
         await openEdit();
-        // el badge de la fila ya dice "Vinculado" (mobile + desktop); el modal agrega uno mas
-        expect(screen.getAllByText('Vinculado')).toHaveLength(3);
+        // el badge de la fila ya dice "Vinculado" (DOM unico); el modal agrega uno mas
+        expect(screen.getAllByText('Vinculado')).toHaveLength(2);
     });
 
     it('cliente sin vinculo: ningun "Vinculado" en la pantalla', async () => {

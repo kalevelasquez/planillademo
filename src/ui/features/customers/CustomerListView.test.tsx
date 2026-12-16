@@ -3,13 +3,14 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
-const mocks = vi.hoisted(() => ({ getCustomers: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getCustomers: vi.fn(), getCustomerCounts: vi.fn() }));
 
 vi.mock('../../../services/customerService', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../services/customerService')>()),
-    customerService: { getCustomers: mocks.getCustomers },
+    customerService: { getCustomers: mocks.getCustomers, getCustomerCounts: mocks.getCustomerCounts },
 }));
-vi.mock('../../../hooks/usePermissions', () => ({ usePermissions: () => ({ canAssignSeller: false }) }));
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
+vi.mock('../../../hooks/usePermissions',() => ({ usePermissions: () => ({ canAssignSeller: false }) }));
 vi.mock('./hooks/useCustomerManagement', () => ({
     useCustomerManagement: () => ({
         formData: {}, isModalOpen: false, isSubmitting: false, error: null,
@@ -31,6 +32,7 @@ const renderList = () => render(<MemoryRouter><CustomerListView /></MemoryRouter
 beforeEach(() => {
     vi.clearAllMocks();
     useCustomerStore.setState(useCustomerStore.getInitialState(), true);
+    mocks.getCustomerCounts.mockResolvedValue({ all: 2, mayoreo: 0, cliente: 2, empleado: 0, inactive: 0, unassigned: 0, eligible: 1 });
     mocks.getCustomers.mockImplementation(async (_p: number, _q: string, filters?: { hideGuests?: boolean }) => {
         const all = [CUSTOMER('c1', 'Tienda Real', null), CUSTOMER('g1', 'Ana Invitada', 'whatsapp')];
         const data = filters?.hideGuests ? all.filter((c) => c.source === null) : all;
@@ -65,8 +67,8 @@ describe('CustomerListView - invitados de WhatsApp (E4.3)', () => {
         await screen.findAllByText('Tienda Real');
         await userEvent.click(screen.getByRole('checkbox', { name: 'Ocultar invitados' }));
         await screen.findAllByText('Ana Invitada');
-        // un badge por vista (mobile + desktop) solo para el invitado
-        expect(screen.getAllByText('Invitado (WhatsApp)')).toHaveLength(2);
+        // DOM unico (R4b): un solo badge, solo para el invitado
+        expect(screen.getAllByText('Invitado (WhatsApp)')).toHaveLength(1);
     });
 
     it('el toggle se vuelve a encender y oculta de nuevo', async () => {

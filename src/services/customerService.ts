@@ -40,6 +40,21 @@ export interface CustomerFilters {
     department?: string;
     /** true => excluye invitados de WhatsApp (`source IS NULL`). Opt-in: solo el listado de Clientes lo activa. */
     hideGuests?: boolean;
+    /** true => solo clientes sin vendedor (`assigned_seller_id IS NULL`). Lo usa "Asignar en grupo" del listado. */
+    unassigned?: boolean;
+}
+
+/** Conteos globales de los chips del listado (ignoran busqueda y pagina). */
+export interface CustomerCounts {
+    all: number;
+    mayoreo: number;
+    cliente: number;
+    empleado: number;
+    inactive: number;
+    /** Activos, no invitados, sin vendedor (independiente del toggle de invitados). */
+    unassigned: number;
+    /** Activos y no invitados: el universo al que aplica "sin vendedor". */
+    eligible: number;
 }
 
 export interface GetCustomersResult {
@@ -157,6 +172,9 @@ export const customerService = {
         if (filters?.hideGuests) {
             query = query.is('source', null);
         }
+        if (filters?.unassigned) {
+            query = query.is('assigned_seller_id', null);
+        }
 
         query = query.is('deleted_at', null).order('created_at', { ascending: false });
 
@@ -167,6 +185,36 @@ export const customerService = {
 
         if (error) throw error;
         return { data: data || [], total: count ?? 0 };
+    },
+
+    /**
+     * Conteos globales de los chips (R4b): 7 head counts en paralelo (sin traer filas: no choca con el tope de 1000).
+     * Todos/precios/inactivos respetan `hideGuests`; "sin vendedor" y "elegibles" siempre excluyen invitados e
+     * inactivos (es lo que el envio en grupo puede arreglar). Los borrados nunca cuentan.
+     */
+    async getCustomerCounts({ hideGuests }: { hideGuests: boolean }): Promise<CustomerCounts> {
+        const headQuery = () => supabase.from('customers').select('id', { count: 'exact', head: true }).is('deleted_at', null);
+        type HeadQuery = ReturnType<typeof headQuery>;
+        const base = (extra?: (q: HeadQuery) => HeadQuery, opts: { guests: boolean } = { guests: !hideGuests }): HeadQuery => {
+            const q = opts.guests ? headQuery() : headQuery().is('source', null);
+            return extra ? extra(q) : q;
+        };
+        const run = async (q: PromiseLike<{ count: number | null; error: unknown }>): Promise<number> => {
+            const { count, error } = await q;
+            if (error) throw error;
+            return count ?? 0;
+        };
+        const noGuests = { guests: false };
+        const [all, mayoreo, cliente, empleado, inactive, unassigned, eligible] = await Promise.all([
+            run(base()),
+            run(base((q) => q.eq('price_type', 'mayoreo'))),
+            run(base((q) => q.eq('price_type', 'cliente'))),
+            run(base((q) => q.eq('price_type', 'empleado'))),
+            run(base((q) => q.eq('status', 'inactivo'))),
+            run(base((q) => q.eq('status', 'activo').is('assigned_seller_id', null), noGuests)),
+            run(base((q) => q.eq('status', 'activo'), noGuests)),
+        ]);
+        return { all, mayoreo, cliente, empleado, inactive, unassigned, eligible };
     },
 
     /**

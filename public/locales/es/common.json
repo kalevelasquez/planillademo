@@ -144,7 +144,6 @@
         "input_seller": "Vendedor Responsable",
         "input_notes": "Notas y Observaciones Internas",
         "input_notes_placeholder": "Horarios de entrega, preferencias del cliente, restricciones de crédito...",
-        "view_profile": "Ver perfil",
         "toast_updated": "Cliente actualizado correctamente.",
         "toast_created": "Cliente creado correctamente.",
         "toast_seller_assigned": "Asignación actualizada correctamente.",
@@ -165,7 +164,86 @@
         "modal_section_identification": "Empresa e Identificación",
         "modal_section_contact": "Contacto y Ubicación",
         "modal_section_config": "Configuración y Administración",
-        "register_customer": "Registrar Cliente"
+        "register_customer": "Registrar Cliente",
+        "list": {
+            "eyebrow": "Operación",
+            "title": "Clientes",
+            "description": "Administrá tu cartera, asigná vendedores y generá pedidos.",
+            "newCustomer": "Nuevo cliente",
+            "searchPlaceholder": "Buscar por nombre, teléfono o correo",
+            "selectAll": "Seleccionar todos los clientes",
+            "empty": {
+                "filtered": "No hay clientes con este filtro"
+            },
+            "chips": {
+                "ariaLabel": "Filtrar clientes",
+                "all": "Todos",
+                "mayoreo": "Mayoreo",
+                "cliente": "Cliente",
+                "empleado": "Empleado",
+                "inactivos": "Inactivos"
+            },
+            "banner": {
+                "some_one": "{{count}} cliente sin vendedor",
+                "some_other": "{{count}} clientes sin vendedor",
+                "all": "Ningún cliente tiene vendedor asignado",
+                "description": "Asignales un vendedor para que puedan atenderse y aparecer en su ruta.",
+                "assignGroup": "Asignar en grupo",
+                "showing": "Mostrando solo clientes sin vendedor",
+                "viewAll": "Ver todos"
+            },
+            "row": {
+                "inactive": "Inactivo",
+                "whatsapp": "Abrir WhatsApp",
+                "employeeNote": "Compras se descuentan en planilla",
+                "noSeller": "Sin asignar",
+                "unknownSeller": "Vendedor sin nombre",
+                "menuLabel": "Acciones de {{name}}",
+                "select": "Seleccionar a {{name}}"
+            },
+            "price": {
+                "mayoreo": "Mayoreo",
+                "cliente": "Cliente",
+                "empleado": "Empleado"
+            },
+            "columns": {
+                "customer": "Cliente",
+                "phone": "Teléfono",
+                "city": "Ciudad",
+                "priceList": "Lista de precios",
+                "seller": "Vendedor",
+                "actions": "Acciones"
+            },
+            "menu": {
+                "order": "Hacer pedido",
+                "assign": "Asignar vendedor",
+                "history": "Ver historial",
+                "edit": "Editar",
+                "link": "Vincular usuario",
+                "unlink": "Desvincular usuario",
+                "deactivate": "Desactivar",
+                "reactivate": "Reactivar"
+            },
+            "bulk": {
+                "assignSeller": "Asignar vendedor",
+                "selected_one": "{{count}} cliente seleccionado",
+                "selected_other": "{{count}} clientes seleccionados",
+                "title": "Asignar vendedor en grupo",
+                "description_one": "Se asignará el mismo vendedor a {{count}} cliente.",
+                "description_other": "Se asignará el mismo vendedor a {{count}} clientes.",
+                "sellerLabel": "Vendedor",
+                "sellerPlaceholder": "Elegí un vendedor",
+                "cancel": "Cancelar",
+                "confirm": "Asignar",
+                "stop": "Detener",
+                "progress": "Asignando {{done}} de {{total}}...",
+                "summary": "{{ok}} asignados, {{failed}} fallaron",
+                "summaryOneFailed": "{{ok}} asignados, 1 falló",
+                "aborted": "El proceso se detuvo antes de terminar.",
+                "failedList": "No se pudo asignar a:",
+                "close": "Cerrar"
+            }
+        }
     },
     "empleados": {
         "header_title": "Gestión de Empleados",

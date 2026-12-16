@@ -1,19 +1,16 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link2, Link2Off, Pencil, Power, UserCheck } from 'lucide-react';
-import { customerService, type Customer } from '../../../../services/customerService';
-import { useCustomerStore } from '../../../../store/customerStore';
-import { useToast } from '../../../../context/ToastContext';
+import type { Customer } from '../../../../services/customerService';
 import { usePermissions } from '../../../../hooks/usePermissions';
 import { useMediaQuery } from '../../../../hooks/useMediaQuery';
-import { Logger } from '../../../../utils/logger';
 import { RowActionsMenu, type MenuItem } from '../../../components/RowActionsMenu';
-import { ConfirmModal } from '../../../components/ConfirmModal';
 import { CustomerFormModal } from '../components/CustomerFormModal';
 import { AssignSellerModal } from '../components/AssignSellerModal';
 import { canManageCustomerLink } from '../components/customerLinkRules';
 import { useCustomerLinkFlow } from '../components/useCustomerLinkFlow';
 import { useCustomerManagement } from '../hooks/useCustomerManagement';
+import { useCustomerStatusChange } from '../hooks/useCustomerStatusChange';
 
 interface ProfileActionsMenuProps {
     customer: Customer;
@@ -26,15 +23,12 @@ export const ProfileActionsMenu: React.FC<ProfileActionsMenuProps> = ({ customer
     const { t } = useTranslation();
     const { isAdmin, isSupervisor, canAssignSeller } = usePermissions();
     const isDesktop = useMediaQuery('(min-width: 1024px)');
-    const { showToast } = useToast();
-    const { updateCustomer } = useCustomerStore();
     const mgmt = useCustomerManagement({ onCustomerChanged: onChanged });
     const link = useCustomerLinkFlow(customer, { onChanged });
+    const statusChange = useCustomerStatusChange({ onChanged });
 
     const [assignOpen, setAssignOpen] = useState(false);
     const [assignFailed, setAssignFailed] = useState(false);
-    const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
-    const [isChangingStatus, setIsChangingStatus] = useState(false);
 
     const isActive = customer.status === 'activo';
     const nextStatus = isActive ? 'inactivo' : 'activo';
@@ -62,25 +56,7 @@ export const ProfileActionsMenu: React.FC<ProfileActionsMenuProps> = ({ customer
         else if (id === 'assign') setAssignOpen(true);
         else if (id === 'link') link.startLink();
         else if (id === 'unlink') link.startUnlink();
-        else if (id === 'status') setStatusConfirmOpen(true);
-    };
-
-    const handleConfirmStatus = async () => {
-        if (isChangingStatus) return;
-        setIsChangingStatus(true);
-        try {
-            await customerService.updateCustomer(customer.id, { status: nextStatus });
-            updateCustomer(customer.id, { status: nextStatus });
-            showToast(t('customerProfile.status.success'), 'success');
-            setStatusConfirmOpen(false);
-            onChanged();
-        } catch (err) {
-            Logger.error('Error al cambiar el estado del cliente', { customerId: customer.id, nextStatus }, err);
-            showToast(t('customerProfile.status.error'), 'error');
-            setStatusConfirmOpen(false);
-        } finally {
-            setIsChangingStatus(false);
-        }
+        else if (id === 'status') statusChange.request(customer, nextStatus);
     };
 
     return (
@@ -118,17 +94,7 @@ export const ProfileActionsMenu: React.FC<ProfileActionsMenuProps> = ({ customer
                 }}
             />
             {link.modals}
-            <ConfirmModal
-                isOpen={statusConfirmOpen}
-                onClose={() => setStatusConfirmOpen(false)}
-                onConfirm={handleConfirmStatus}
-                title={t(isActive ? 'customerProfile.status.deactivateTitle' : 'customerProfile.status.reactivateTitle')}
-                message={t(isActive ? 'customerProfile.status.deactivateMessage' : 'customerProfile.status.reactivateMessage', { name: customer.business_name })}
-                confirmLabel={t(isActive ? 'customerProfile.status.confirmDeactivate' : 'customerProfile.status.confirmReactivate')}
-                cancelLabel={t('customerProfile.status.cancel')}
-                variant={isActive ? 'danger' : 'primary'}
-                isLoading={isChangingStatus}
-            />
+            {statusChange.modal}
         </>
     );
 };

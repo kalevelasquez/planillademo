@@ -535,29 +535,6 @@ export const orderService = {
         return data as unknown as OrderDTO;
     },
 
-    /**
-     * Obtiene estadísticas históricas de un cliente (US-CLI-03 CA1)
-     */
-    async getCustomerStats(customerId: string): Promise<{ total_orders: number; total_amount: number; avg_ticket: number }> {
-        const { data, error } = await supabase
-            .from('orders')
-            .select('total_amount')
-            .eq('customer_id', customerId)
-            .not('status', 'in', '("Draft","Cancelled")');
-
-        if (error) throw error;
-
-        const totalOrders = data?.length || 0;
-        const totalAmount = (data || []).reduce((sum, order) => sum + (order.total_amount || 0), 0);
-        const avgTicket = totalOrders > 0 ? totalAmount / totalOrders : 0;
-
-        return {
-            total_orders: totalOrders,
-            total_amount: totalAmount,
-            avg_ticket: avgTicket
-        };
-    },
-
     async createOrder(payload: CreateOrderPayload): Promise<{ order_id: string, order_number: string }> {
         const { data, error } = await supabase.rpc('create_direct_order_atomic', {
             p_tenant_id:       payload.tenant_id,

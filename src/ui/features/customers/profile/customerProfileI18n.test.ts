@@ -47,10 +47,9 @@ describe('customerProfile i18n', () => {
         expect(missing).toEqual([]);
     });
 
-    describe('keys customers.* alcanzables desde el perfil (modal de edicion, toasts, Ver perfil)', () => {
+    describe('keys customers.* alcanzables desde el perfil (modal de edicion, toasts)', () => {
         const files = [
             'src/ui/features/customers/components/CustomerFormModal.tsx',
-            'src/ui/features/customers/components/CustomerHistoryModal.tsx',
             'src/ui/features/customers/hooks/useCustomerManagement.ts',
         ];
         const full = (lang: string) => JSON.parse(readFileSync(join(root, `public/locales/${lang}/common.json`), 'utf8')).customers as Record<string, unknown>;
@@ -63,7 +62,7 @@ describe('customerProfile i18n', () => {
         const esMap = flat(full('es'));
 
         it('las keys requeridas por esta pantalla estan en uso', () => {
-            for (const k of ['view_profile', 'toast_updated', 'toast_created', 'toast_seller_assigned', 'toast_seller_error', 'input_notes', 'input_notes_placeholder']) {
+            for (const k of ['toast_updated', 'toast_created', 'toast_seller_assigned', 'toast_seller_error', 'input_notes', 'input_notes_placeholder']) {
                 expect(used).toContain(k);
             }
         });

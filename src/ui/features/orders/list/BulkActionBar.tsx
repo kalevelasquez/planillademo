@@ -18,10 +18,12 @@ export interface BulkActionBarProps {
     isRunning?: boolean;
     progress?: { done: number; total: number } | null;
     onAbort?: () => void;
+    /** Texto de "N seleccionados" ya traducido; por defecto el de pedidos (R4b lo reutiliza para clientes). */
+    selectedLabel?: string;
 }
 
 /** Barra de acciones masivas: movil `fixed bottom-16` (sobre el bottom nav), desktop estatica. */
-export const BulkActionBar: React.FC<BulkActionBarProps> = ({ count, actions, onClear, isRunning = false, progress, onAbort }) => {
+export const BulkActionBar: React.FC<BulkActionBarProps> = ({ count, actions, onClear, isRunning = false, progress, onAbort, selectedLabel }) => {
     const { t } = useTranslation();
     if (count === 0 && !isRunning) return null;
 
@@ -31,7 +33,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({ count, actions, on
             className="fixed inset-x-0 bottom-16 z-30 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-white px-4 py-3 shadow-lg md:static md:rounded-lg md:border md:shadow-none"
         >
             <div className="flex flex-col text-sm">
-                <span className="font-semibold text-heading">{t('orders.list.bulk.selected', { count })}</span>
+                <span className="font-semibold text-heading">{selectedLabel ?? t('orders.list.bulk.selected', { count })}</span>
                 {isRunning && progress && (
                     <span role="status" className="text-text-secondary">
                         {t('orders.list.bulk.progress', { done: progress.done, total: progress.total })}

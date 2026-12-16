@@ -139,7 +139,6 @@
         "input_seller": "Assigned seller",
         "input_notes": "Internal notes and remarks",
         "input_notes_placeholder": "Delivery hours, customer preferences, credit restrictions...",
-        "view_profile": "View profile",
         "toast_updated": "Customer updated successfully.",
         "toast_created": "Customer created successfully.",
         "toast_seller_assigned": "Seller assignment updated successfully.",
@@ -160,7 +159,86 @@
         "modal_section_identification": "Company and identification",
         "modal_section_contact": "Contact and location",
         "modal_section_config": "Settings and administration",
-        "register_customer": "Register customer"
+        "register_customer": "Register customer",
+        "list": {
+            "eyebrow": "Operations",
+            "title": "Customers",
+            "description": "Manage your portfolio, assign sellers and create orders.",
+            "newCustomer": "New customer",
+            "searchPlaceholder": "Search by name, phone or email",
+            "selectAll": "Select all customers",
+            "empty": {
+                "filtered": "No customers match this filter"
+            },
+            "chips": {
+                "ariaLabel": "Filter customers",
+                "all": "All",
+                "mayoreo": "Wholesale",
+                "cliente": "Customer",
+                "empleado": "Employee",
+                "inactivos": "Inactive"
+            },
+            "banner": {
+                "some_one": "{{count}} customer without a seller",
+                "some_other": "{{count}} customers without a seller",
+                "all": "No customer has an assigned seller",
+                "description": "Assign them a seller so they can be served and show up on their route.",
+                "assignGroup": "Assign in bulk",
+                "showing": "Showing only customers without a seller",
+                "viewAll": "View all"
+            },
+            "row": {
+                "inactive": "Inactive",
+                "whatsapp": "Open WhatsApp",
+                "employeeNote": "Purchases are deducted from payroll",
+                "noSeller": "Unassigned",
+                "unknownSeller": "Unnamed seller",
+                "menuLabel": "Actions for {{name}}",
+                "select": "Select {{name}}"
+            },
+            "price": {
+                "mayoreo": "Wholesale",
+                "cliente": "Customer",
+                "empleado": "Employee"
+            },
+            "columns": {
+                "customer": "Customer",
+                "phone": "Phone",
+                "city": "City",
+                "priceList": "Price list",
+                "seller": "Seller",
+                "actions": "Actions"
+            },
+            "menu": {
+                "order": "Place order",
+                "assign": "Assign seller",
+                "history": "View history",
+                "edit": "Edit",
+                "link": "Link user",
+                "unlink": "Unlink user",
+                "deactivate": "Deactivate",
+                "reactivate": "Reactivate"
+            },
+            "bulk": {
+                "assignSeller": "Assign seller",
+                "selected_one": "{{count}} customer selected",
+                "selected_other": "{{count}} customers selected",
+                "title": "Assign seller in bulk",
+                "description_one": "The same seller will be assigned to {{count}} customer.",
+                "description_other": "The same seller will be assigned to {{count}} customers.",
+                "sellerLabel": "Seller",
+                "sellerPlaceholder": "Choose a seller",
+                "cancel": "Cancel",
+                "confirm": "Assign",
+                "stop": "Stop",
+                "progress": "Assigning {{done}} of {{total}}...",
+                "summary": "{{ok}} assigned, {{failed}} failed",
+                "summaryOneFailed": "{{ok}} assigned, 1 failed",
+                "aborted": "The process was stopped before finishing.",
+                "failedList": "Could not assign:",
+                "close": "Close"
+            }
+        }
     },
     "empleados": {
         "header_title": "[EN] Gestión de Empleados",
