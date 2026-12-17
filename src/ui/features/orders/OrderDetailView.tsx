@@ -22,6 +22,7 @@ import { useToast } from '../../../context/ToastContext';
 import { useOrderApproval } from '../../../hooks/useCanApproveOrders';
 import { isWebPending } from './webOrderRules';
 import { ChannelChip } from './components/ChannelChip';
+import { getDeliveryAddress } from './list/ordersTableHelpers';
 import { useWebOrderDecision } from './components/useWebOrderDecision';
 
 // ── Formateo ──
@@ -561,6 +562,9 @@ export const OrderDetailView: React.FC<{
                             </p>
                             {order.customers?.contact_name && (
                                 <p className="text-caption text-text-secondary">{order.customers.contact_name}</p>
+                            )}
+                            {getDeliveryAddress(order) && (
+                                <p className="text-caption text-text-secondary">{getDeliveryAddress(order)}</p>
                             )}
                         </div>
                     </div>

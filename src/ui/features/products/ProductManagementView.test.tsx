@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
     getQuarantinedProducts: vi.fn(),
     updateStock: vi.fn(),
     updatePrice: vi.fn(),
+    updateSaleUnit: vi.fn(),
+    getTenantSaleUnit: vi.fn(),
     toast: vi.fn(),
     profile: { id: 'u1', tenant_id: 't1', role: 'admin', roles: ['admin'] } as Record<string, unknown>,
     permissions: [{ resource: 'inventario', can_create: true, can_edit: true }] as Record<string, unknown>[],
@@ -34,7 +36,12 @@ vi.mock('../../../services/productService', () => ({
         getQuarantinedProducts: mocks.getQuarantinedProducts,
         updateStock: mocks.updateStock,
         updatePrice: mocks.updatePrice,
+        updateSaleUnit: mocks.updateSaleUnit,
     },
+}));
+vi.mock('../../../services/tenantSaleUnitService', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../services/tenantSaleUnitService')>()),
+    getTenantSaleUnit: mocks.getTenantSaleUnit,
 }));
 vi.mock('./useInventoryImport', () => ({
     productSchema: { parse: vi.fn() },
@@ -106,10 +113,12 @@ beforeEach(() => {
     mocks.getQuarantinedProducts.mockResolvedValue([]);
     mocks.updateStock.mockResolvedValue(undefined);
     mocks.updatePrice.mockResolvedValue(undefined);
+    mocks.updateSaleUnit.mockResolvedValue(undefined);
+    mocks.getTenantSaleUnit.mockResolvedValue('unidad');
 });
 
 describe('ProductManagementView — menu de fila (4.1)', () => {
-    it('con can_edit ofrece EXACTAMENTE las cinco acciones y ningun "Editar producto"', async () => {
+    it('con can_edit ofrece EXACTAMENTE las seis acciones y ningun "Editar producto"', async () => {
         await renderView();
         openRowMenu();
         expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual([
@@ -117,6 +126,7 @@ describe('ProductManagementView — menu de fila (4.1)', () => {
             'inventory.list.menu.adjustStock',
             'inventory.list.menu.changePrice',
             'inventory.list.menu.changePhoto',
+            'inventory.list.menu.changeUnit',
             'inventory.list.menu.darDeBaja',
         ]);
     });
@@ -127,7 +137,7 @@ describe('ProductManagementView — menu de fila (4.1)', () => {
         const items = screen.getAllByRole('menuitem').map(i => i.textContent);
         expect(items).toContain('inventory.list.menu.reactivar');
         expect(items).not.toContain('inventory.list.menu.darDeBaja');
-        expect(items).toHaveLength(5);
+        expect(items).toHaveLength(6);
     });
 
     it('sin can_edit no hay menu de acciones', async () => {
@@ -196,6 +206,36 @@ describe('ProductManagementView — cambiar foto (4.3)', () => {
         expect(imgs().every(i => i.endsWith('|https://cdn/nueva.png'))).toBe(true);
         expect(imgs().some(i => i.startsWith('Uva'))).toBe(false);
         expect(mocks.toast).toHaveBeenCalledWith('inventory.image.updated', 'success');
+    });
+});
+
+describe('ProductManagementView — cambiar unidad de venta (2b)', () => {
+    it('abre el modal con la unidad vigente, avisa que aplica al grupo y guarda la unidad (o null si es la del tenant)', async () => {
+        await renderView([product({ id: 'p1', sale_unit: 'caja' })]);
+        chooseMenuItem('changeUnit');
+        expect(screen.getByRole('dialog', { name: 'inventory.list.modals.unit.title' })).toBeInTheDocument();
+        expect(screen.getByText('inventory.list.modals.unit.hint')).toBeInTheDocument();
+        const select = screen.getByLabelText('inventory.list.modals.unit.label') as HTMLSelectElement;
+        expect(select.value).toBe('caja');
+
+        fireEvent.change(select, { target: { value: 'saco' } });
+        fireEvent.click(screen.getByRole('button', { name: 'inventory.list.modals.save' }));
+        await waitFor(() => expect(mocks.updateSaleUnit).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1' }), 'saco'));
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'inventory.list.modals.unit.title' })).not.toBeInTheDocument());
+        expect(mocks.toast).toHaveBeenCalledWith('inventory.list.modals.unit.saved', 'success');
+
+        // La unidad del tenant ("unidad") se guarda como NULL = usar la predeterminada.
+        chooseMenuItem('changeUnit');
+        fireEvent.change(screen.getByLabelText('inventory.list.modals.unit.label'), { target: { value: 'unidad' } });
+        fireEvent.click(screen.getByRole('button', { name: 'inventory.list.modals.save' }));
+        await waitFor(() => expect(mocks.updateSaleUnit).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'p1' }), null));
+    });
+
+    it('un lote sin unidad propia muestra la predeterminada del tenant preseleccionada', async () => {
+        mocks.getTenantSaleUnit.mockResolvedValue('bolsa');
+        await renderView([product({ id: 'p1' })]);
+        chooseMenuItem('changeUnit');
+        await waitFor(() => expect((screen.getByLabelText('inventory.list.modals.unit.label') as HTMLSelectElement).value).toBe('bolsa'));
     });
 });
 

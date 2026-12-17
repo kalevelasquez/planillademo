@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ParseKeys } from 'i18next';
 import { usePermission } from '../../../../hooks/usePermission';
 import { useToast } from '../../../../context/ToastContext';
 import {
@@ -25,7 +26,14 @@ const MIN_NOTE = 3;
 const STATUS_VARIANT: Record<CurrentConsentStatus, BadgeVariant> = {
     opted_in: 'success',
     opted_out: 'error',
+    minimal: 'warning',
     none: 'neutral',
+};
+
+const MODAL_TITLE_KEY: Record<ConsentStatus, ParseKeys> = {
+    opted_in: 'customerProfile.consent.modal.titleIn',
+    opted_out: 'customerProfile.consent.modal.titleOut',
+    minimal: 'customerProfile.consent.modal.titleMinimal',
 };
 
 interface PendingAction {
@@ -115,6 +123,11 @@ export const ProfileWhatsappConsent: React.FC<{ customerId: string }> = ({ custo
                                     <Button variant="outline-secondary" size="sm" onClick={() => open({ category, status: 'opted_out' })}>
                                         {t('customerProfile.consent.actions.optOut')}
                                     </Button>
+                                    {category === 'utility' && (
+                                        <Button variant="outline-secondary" size="sm" onClick={() => open({ category, status: 'minimal' })}>
+                                            {t('customerProfile.consent.actions.minimal')}
+                                        </Button>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -143,7 +156,7 @@ export const ProfileWhatsappConsent: React.FC<{ customerId: string }> = ({ custo
                 onConfirm={confirm}
                 isLoading={saving}
                 variant={pending?.status === 'opted_out' ? 'danger' : 'primary'}
-                title={t(pending?.status === 'opted_out' ? 'customerProfile.consent.modal.titleOut' : 'customerProfile.consent.modal.titleIn')}
+                title={t(MODAL_TITLE_KEY[pending?.status ?? 'opted_in'])}
                 confirmLabel={t('customerProfile.consent.modal.confirm')}
                 cancelLabel={t('customerProfile.consent.modal.cancel')}
                 message={

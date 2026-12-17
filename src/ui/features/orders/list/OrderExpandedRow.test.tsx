@@ -38,6 +38,12 @@ describe('OrderExpandedRow', () => {
         expect(screen.getByText(/Santa Tecla/)).toBeInTheDocument();
     });
 
+    it('Expansion shows the order address when it has its own (not the customer one)', () => {
+        render(<OrderExpandedRow order={makeOrder({ delivery_address: 'Col. Escalón, casa 5' })} />);
+        expect(screen.getByText('Col. Escalón, casa 5')).toBeInTheDocument();
+        expect(screen.queryByText(/Calle 1 #2/)).not.toBeInTheDocument();
+    });
+
     it('omits the items table when the order has no items loaded', () => {
         render(<OrderExpandedRow order={makeOrder({ order_items: undefined })} />);
         expect(screen.queryByRole('table')).not.toBeInTheDocument();

@@ -8,7 +8,7 @@ import { buildLotMenuItems } from './lotMenu';
 
 const LABELS = {
     detail: 'inventory.list.menu.detail', adjustStock: 'inventory.list.menu.adjustStock', changePrice: 'inventory.list.menu.changePrice',
-    changePhoto: 'inventory.list.menu.changePhoto', darDeBaja: 'inventory.list.menu.darDeBaja', reactivar: 'inventory.list.menu.reactivar',
+    changePhoto: 'inventory.list.menu.changePhoto', changeUnit: 'inventory.list.menu.changeUnit', darDeBaja: 'inventory.list.menu.darDeBaja', reactivar: 'inventory.list.menu.reactivar',
 };
 import { formatMoney } from '../../../../utils/numberFormat';
 import type { Product } from '../../../../services/productService';
@@ -127,20 +127,20 @@ describe('LotProductCell / LotMeta', () => {
 });
 
 describe('buildLotMenuItems / LotActionsMenu', () => {
-    it('offers EXACTLY five actions: detail, stock, price, photo and Dar de baja (active/incomplete) or Reactivar (unavailable)', () => {
+    it('offers EXACTLY six actions: detail, stock, price, photo, unit and Dar de baja (active/incomplete) or Reactivar (unavailable)', () => {
         const ids = (s: Product['status']) => buildLotMenuItems(s, LABELS).map(i => i.id);
-        expect(ids('active')).toEqual(['detail', 'stock', 'price', 'photo', 'baja']);
-        expect(ids('incomplete')).toEqual(['detail', 'stock', 'price', 'photo', 'baja']);
-        expect(ids('unavailable')).toEqual(['detail', 'stock', 'price', 'photo', 'reactivar']);
+        expect(ids('active')).toEqual(['detail', 'stock', 'price', 'photo', 'unit', 'baja']);
+        expect(ids('incomplete')).toEqual(['detail', 'stock', 'price', 'photo', 'unit', 'baja']);
+        expect(ids('unavailable')).toEqual(['detail', 'stock', 'price', 'photo', 'unit', 'reactivar']);
     });
 
     it('the destructive baja item is separated and labelled from i18n', () => {
         const items = buildLotMenuItems('active', LABELS);
-        expect(items.map(i => i.label).slice(0, 4)).toEqual([
+        expect(items.map(i => i.label).slice(0, 5)).toEqual([
             'inventory.list.menu.detail', 'inventory.list.menu.adjustStock',
-            'inventory.list.menu.changePrice', 'inventory.list.menu.changePhoto',
+            'inventory.list.menu.changePrice', 'inventory.list.menu.changePhoto', 'inventory.list.menu.changeUnit',
         ]);
-        expect(items[4]).toMatchObject({ id: 'baja', label: 'inventory.list.menu.darDeBaja', tone: 'destructive', separatorBefore: true });
+        expect(items[5]).toMatchObject({ id: 'baja', label: 'inventory.list.menu.darDeBaja', tone: 'destructive', separatorBefore: true });
     });
 
     it('opens from a labelled trigger, calls onSelect(action, product) and respects the presentation', () => {

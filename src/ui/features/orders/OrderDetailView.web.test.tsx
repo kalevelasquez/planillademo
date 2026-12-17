@@ -86,6 +86,21 @@ describe('OrderDetailView - web Pending (D2.6)', () => {
         expect(screen.getByText(/solo puede aprobarlo o rechazarlo/)).toBeInTheDocument();
     });
 
+    it('muestra la direccion propia del pedido; sin ella, la del cliente', async () => {
+        const first = renderDetail(ORDER({
+            delivery_address: 'Col. Escalón, casa 5',
+            customers: { id: 'c1', business_name: 'Tienda Ana', address: 'Calle 1 #2' },
+        }));
+        await waitLoaded();
+        expect(screen.getByText('Col. Escalón, casa 5')).toBeInTheDocument();
+        expect(screen.queryByText(/Calle 1 #2/)).not.toBeInTheDocument();
+        first.unmount();
+
+        renderDetail(ORDER({ customers: { id: 'c1', business_name: 'Tienda Ana', address: 'Calle 1 #2', municipality: 'Santa Tecla' } }));
+        await waitLoaded();
+        expect(screen.getByText('Calle 1 #2, Santa Tecla')).toBeInTheDocument();
+    });
+
     it('supervisor con can_approve tambien ve Aprobar/Rechazar', async () => {
         setRole('supervisor', true);
         renderDetail(ORDER());

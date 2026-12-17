@@ -26,7 +26,9 @@ import {
 import { useProductListQuery } from './list/useProductListQuery';
 import { useInventorySummary } from './list/useInventorySummary';
 import { daysInStorage } from './list/inventorySummary';
-import { applyGroupImage, canDarDeBaja, toggleTargetStatus } from './list/lotRules';
+import { applyGroupImage, applyGroupUnit, canDarDeBaja, toggleTargetStatus } from './list/lotRules';
+import type { SaleUnit } from '../../../config/saleUnits';
+import { ProductUnitModal } from './list/ProductUnitModal';
 import { InventoryKpis } from './list/InventoryKpis';
 import { CategoryChips } from './list/CategoryChips';
 import { InventoryToolbar } from './list/InventoryToolbar';
@@ -101,6 +103,7 @@ export const ProductManagementView: React.FC = () => {
     const [selectedHistoryProduct, setSelectedHistoryProduct] = useState<Product | null>(null);
     const [adjusting, setAdjusting] = useState<{ product: Product; mode: AdjustLotMode } | null>(null);
     const [photoProduct, setPhotoProduct] = useState<Product | null>(null);
+    const [unitProduct, setUnitProduct] = useState<Product | null>(null);
     const [pendingToggle, setPendingToggle] = useState<Product | null>(null);
     const [isExportingInventory, setIsExportingInventory] = useState(false);
     const { processImport, isImporting, importProgress } = useInventoryImport();
@@ -281,8 +284,16 @@ export const ProductManagementView: React.FC = () => {
         showToast(t(imageUrl ? 'inventory.image.updated' : 'inventory.image.removed'), 'success');
     };
 
+    /** La unidad aplica a todo el grupo (nombre + calibre + calidad); se refleja en la lista sin recargar. */
+    const handleUnitSaved = (product: Product, saleUnit: SaleUnit | null) => {
+        list.patchRows(rows => applyGroupUnit(rows, product, saleUnit));
+        setUnitProduct(null);
+        showToast(t('inventory.list.modals.unit.saved'), 'success');
+    };
+
     const handleLotAction = (action: LotAction, product: Product) => {
         switch (action) {
+            case 'unit': setUnitProduct(product); break;
             case 'detail': setSelectedHistoryProduct(product); break;
             case 'stock': setAdjusting({ product, mode: 'stock' }); break;
             case 'price': setAdjusting({ product, mode: 'price' }); break;
@@ -467,6 +478,15 @@ export const ProductManagementView: React.FC = () => {
                     product={photoProduct}
                     onClose={() => setPhotoProduct(null)}
                     onChange={imageUrl => handlePhotoChange(photoProduct, imageUrl)}
+                />
+            )}
+
+            {unitProduct && (
+                <ProductUnitModal
+                    key={unitProduct.id}
+                    product={unitProduct}
+                    onClose={() => setUnitProduct(null)}
+                    onSaved={saleUnit => handleUnitSaved(unitProduct, saleUnit)}
                 />
             )}
 

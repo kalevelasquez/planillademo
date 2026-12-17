@@ -4,10 +4,14 @@
  * Solo coincidencia EXACTA tras normalizar: "cancelar mi pedido" NO es una baja.
  */
 
-export type Intent = 'opt_out' | 'opt_in_yes' | 'other';
+export type Intent = 'opt_out' | 'opt_in_yes' | 'no' | 'exit' | 'restart' | 'confirm' | 'other';
 
 const OPT_OUT = new Set(['BAJA', 'STOP', 'PARAR', 'CANCELAR']);
 const OPT_IN = new Set(['SI']);
+const NO = new Set(['NO']);
+const EXIT = new Set(['SALIR']);
+const RESTART = new Set(['REINICIAR']);
+const CONFIRM = new Set(['CONFIRMAR']);
 
 /** Recorta, quita acentos (NFD), pasa a mayusculas, elimina puntuacion y colapsa espacios. */
 export function normalizeKeyword(body: string): string {
@@ -25,5 +29,9 @@ export function classifyKeyword(body: string | null): Intent {
     const k = normalizeKeyword(body);
     if (OPT_OUT.has(k)) return 'opt_out';
     if (OPT_IN.has(k)) return 'opt_in_yes';
+    if (NO.has(k)) return 'no';
+    if (EXIT.has(k)) return 'exit';
+    if (RESTART.has(k)) return 'restart';
+    if (CONFIRM.has(k)) return 'confirm';
     return 'other';
 }

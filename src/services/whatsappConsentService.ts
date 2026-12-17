@@ -8,7 +8,8 @@ import { supabase } from './authService';
  */
 
 export type ConsentCategory = 'marketing' | 'utility';
-export type ConsentStatus = 'opted_in' | 'opted_out';
+/** 'minimal' (solo utility): solo avisos de "En preparacion" y "Cancelado"; sin fila se presenta tambien como minimal. */
+export type ConsentStatus = 'opted_in' | 'opted_out' | 'minimal';
 export type ConsentSource = 'chat' | 'staff';
 
 export interface ConsentRow {
@@ -47,6 +48,16 @@ const toConsentError = (error: unknown): WhatsappConsentError => {
 
 const HISTORY_LIMIT = 20;
 
+/**
+ * Un nivel desconocido nunca amplia permisos (spec "Unknown level is safe"): descartar la fila dejaria ver una
+ * aceptacion mas vieja como vigente. utility -> minimal; marketing (donde minimal no existe) -> opted_out.
+ */
+const normalizeStatus = (category: ConsentCategory, status: unknown): ConsentStatus => {
+    if (status === 'opted_in' || status === 'opted_out') return status;
+    if (status === 'minimal' && category === 'utility') return 'minimal';
+    return category === 'utility' ? 'minimal' : 'opted_out';
+};
+
 const normalize = (raw: unknown): ConsentRow | null => {
     if (typeof raw !== 'object' || raw === null) return null;
     const r = raw as Record<string, unknown>;
@@ -55,13 +66,12 @@ const normalize = (raw: unknown): ConsentRow | null => {
     const source = r.source;
     if (typeof r.id !== 'string' || typeof r.created_at !== 'string') return null;
     if (category !== 'marketing' && category !== 'utility') return null;
-    if (status !== 'opted_in' && status !== 'opted_out') return null;
     if (source !== 'chat' && source !== 'staff') return null;
     return {
         id: r.id,
         customerId: typeof r.customer_id === 'string' ? r.customer_id : null,
         category,
-        status,
+        status: normalizeStatus(category, status),
         source,
         note: typeof r.note === 'string' ? r.note : null,
         createdAt: r.created_at,

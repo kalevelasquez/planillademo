@@ -5,6 +5,9 @@ import { Button } from '../../../components/Button';
 import { InputField } from '../../../components/InputField';
 import { useAuthStore } from '../../../../store/authStore';
 import { validateProductImage } from '../../../../services/storageService';
+import { SelectField } from '../../../components/SelectField';
+import { SALE_UNITS, isSaleUnit, saleUnitLabelKey, type SaleUnit } from '../../../../config/saleUnits';
+import { useTenantSaleUnit } from './useTenantSaleUnit';
 
 interface AddProductForm {
     name: string;
@@ -74,6 +77,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose, onSuc
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isDuplicate, setIsDuplicate] = useState(false);
     const [successData, setSuccessData] = useState<CreatedProductSummary | null>(null);
+    // Unidad de venta: preseleccionada a la del tenant; lo que el usuario elija manda sobre una lectura tardia.
+    const tenantUnit = useTenantSaleUnit();
+    const [pickedUnit, setPickedUnit] = useState<SaleUnit | null>(null);
+    const unit = pickedUnit ?? tenantUnit;
 
     const upper = (s: string) => s.trim().toUpperCase();
 
@@ -151,6 +158,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose, onSuc
                 entry_date: form.entry_date || null,
                 available_quantity: Number(form.available_quantity),
                 price: Number(form.price),
+                // Guardar la unidad del tenant = NULL ("usar la predeterminada"); otra unidad queda explicita.
+                sale_unit: unit === tenantUnit ? null : unit,
             });
 
             if (result.isDuplicate) {
@@ -213,6 +222,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose, onSuc
         setIsDuplicate(false);
         setSuccessData(null);
         setImageWarning(null);
+        setPickedUnit(null);
         clearImage();
     };
 
@@ -396,7 +406,12 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ onClose, onSuc
                                     value={form.entry_date}
                                     onChange={e => handleChange('entry_date', e.target.value)}
                                 />
-                                <div />
+                                <SelectField
+                                    label={t('inventory.add.unitLabel')}
+                                    options={SALE_UNITS.map(u => ({ value: u, label: t(saleUnitLabelKey(u)) }))}
+                                    value={unit}
+                                    onChange={e => setPickedUnit(isSaleUnit(e.target.value) ? e.target.value : null)}
+                                />
                                 {canUploadImage && (
                                     <div className="md:col-span-2 flex flex-col gap-xs">
                                         <span className="text-caption font-medium text-heading">{t('inventory.image.label')}</span>

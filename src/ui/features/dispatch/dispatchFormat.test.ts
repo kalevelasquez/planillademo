@@ -62,6 +62,19 @@ describe('mapsUrl', () => {
         expect(mapsUrl({ address: '   ' })).toBeNull();
         expect(mapsUrl(null)).toBeNull();
     });
+
+    it('Order address used: the order address is the whole query (no customer place appended)', () => {
+        const url = mapsUrl({ address: 'Calle 1', municipality: 'Santa Tecla' }, 'Col. Escalón, casa 5');
+        expect(url).toBe(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Col. Escalón, casa 5')}`);
+    });
+
+    it('Customer address fallback when the order address is blank', () => {
+        expect(mapsUrl({ address: 'Calle 1' }, '  ')).toBe('https://www.google.com/maps/search/?api=1&query=Calle%201');
+    });
+
+    it('Order address alone works without a customer', () => {
+        expect(mapsUrl(null, 'Calle 9')).toBe('https://www.google.com/maps/search/?api=1&query=Calle%209');
+    });
 });
 
 describe('telUrl', () => {

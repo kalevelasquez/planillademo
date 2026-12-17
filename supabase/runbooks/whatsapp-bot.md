@@ -183,3 +183,31 @@ La tabla es append-only (nadie tiene UPDATE/DELETE). Desde la ficha del cliente,
 
 ### 14.6 E2E manual (número de prueba)
 1. Aprobar un pedido de WhatsApp dentro de la ventana: llega texto libre. 2. Fuera de la ventana con plantilla aprobada y habilitada: llega la plantilla. 3. Escribir `BAJA`: llega la confirmación y el siguiente aviso queda `cancelled`. 4. Registrar consentimiento por staff en la ficha del cliente y verificarlo con 14.5.
+
+## 15. 2b — pedidos por chat
+
+Migración `20261230090000_whatsapp_bot_2b.sql`. Rollback: `supabase/rollback/20261230090000_whatsapp_bot_2b.down.sql` (manual, nunca automático).
+
+### 15.1 Qué agrega 2b
+- **Pedido por chat** (escenarios E1/E2/E3): búsqueda de producto con hasta 5 opciones, cantidad por unidad de venta, chequeo de stock, resumen con precios aproximados y las opciones `CONFIRMAR` / `REINICIAR` / `SALIR`; luego nombre y dirección, y la confirmación final.
+- **Consentimiento al final del pedido:** `SI` = todos los avisos; `NO` = `minimal` (solo En preparación y Cancelado).
+- **Pedidos de la tienda enviados por WhatsApp:** se enlazan por número de pedido.
+- **`orders.delivery_address`:** nueva columna con la dirección de entrega.
+- **Unidades de venta:** la unidad por defecto del tenant más una unidad por producto.
+
+### 15.2 Orden de despliegue
+1. La migración se aplica al hacer merge a `main` y altera `orders`, `products` y `tenants`: empujar en horario de **poco tráfico**.
+2. Inmediatamente después, redeploy de las funciones: `supabase functions deploy whatsapp-webhook` y `supabase functions deploy whatsapp-sender`.
+
+### 15.3 Gotchas
+- La WABA debe estar suscrita a nuestra app: `POST {WABA_ID}/subscribed_apps` (desde Graph API Explorer). Sin eso los mensajes reales entrantes **nunca llegan**; solo llegan las pruebas del panel.
+- Si 2 o más clientes no borrados del mismo tenant comparten teléfono, el bot se queda en silencio (SW008).
+- Una app de Meta sin publicar solo recibe las pruebas del panel.
+- El nombre del negocio en los mensajes sale de `tenants.name`.
+- El cron `whatsapp-sender-drain` debe estar corriendo (sección 7).
+
+- Matriz de consentimiento: sin fila de consentimiento = `minimal`. Para arreglar el silencio por teléfono duplicado, fusionar o borrar el cliente duplicado.
+- La migración es aditiva e inerte para el código viejo **salvo** el cambio de matriz (sin fila = `minimal`): por eso el redeploy de las funciones va inmediatamente después.
+
+### 15.4 Rollback
+`supabase/rollback/20261230090000_whatsapp_bot_2b.down.sql`. Corre **antes** que el de 2a y el de la Etapa 1. Consecuencia: las filas con consentimiento NULL vuelven al comportamiento de 2a (todos los avisos).

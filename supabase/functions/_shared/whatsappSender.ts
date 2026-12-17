@@ -12,6 +12,7 @@
  */
 import type { LogEntry } from './guestOrder.ts';
 import { logEvent } from './whatsappLog.ts';
+import { noticeAllowed } from './whatsappNoticeMatrix.ts';
 import type { ClassifiedError, WhatsAppProvider } from './whatsappProvider.ts';
 import { nextAttemptDelayMs } from './whatsappRetry.ts';
 import { timingSafeEqual } from './whatsappSignature.ts';
@@ -40,6 +41,12 @@ export interface ClaimedOutboxRow {
     template: TemplateConfig | null;
     /** Consentimiento evaluado al reclamar; false -> la fila se cancela sin llamar al proveedor. */
     consent_ok: boolean;
+    /**
+     * Nivel de consentimiento utility vigente al reclamar (2b, D13): 'opted_in' | 'minimal' | 'opted_out' | null (sin fila).
+     * Opcional: si el claim no lo expone (SQL 2a/legado) el sender confia solo en `consent_ok`. Cuando viene, se
+     * reaplica la matriz TS como defensa en profundidad (un nivel desconocido nunca da mas permisos que minimal).
+     */
+    consent_level?: string | null;
 }
 
 export interface WhatsAppSenderRpcError {
@@ -110,6 +117,10 @@ async function decide(row: ClaimedOutboxRow, provider: WhatsAppProvider, deps: W
     // Consentimiento (2a): nunca se llama al proveedor para una fila sin consentimiento vigente.
     if (row.consent_ok === false) {
         return { result: 'cancelled', error: { class: 'permanent', code: 'no_consent', message: 'recipient has no valid consent' } };
+    }
+    // Matriz 2b (D13): el nivel pudo bajar entre el encolado y el envio; se reevalua con el nivel reclamado.
+    if (row.category === 'utility' && row.consent_level !== undefined && !noticeAllowed(row.consent_level, row.event_type, row.payload)) {
+        return { result: 'cancelled', error: { class: 'permanent', code: 'no_consent', message: 'notice not allowed for current consent level' } };
     }
     let kind = row.kind;
     let payload = row.payload;
@@ -216,6 +227,8 @@ export async function handleWhatsAppSender(req: Request, deps: WhatsAppSenderDep
         const fields = {
             action: ACTION, outbox_id: row.id, to_wa_id: row.to_wa_id, attempts: row.attempts, result: outcome.result,
             error_code: outcome.result === 'sent' ? null : outcome.error.code,
+            // Motivo del descarte (sin PII ni cuerpo): consent_ok=false del claim o matriz de nivel.
+            ...(outcome.result === 'cancelled' ? { skip_reason: outcome.error.message, consent_level: row.consent_level ?? null } : {}),
         };
         if (applied === null) {
             summary.finish_failed++;

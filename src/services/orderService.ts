@@ -53,6 +53,8 @@ export interface OrderDTO {
     discount_amount: number;
     total_amount: number;
     notes?: string;  // Nota del pedido (US-ORD-05 CA1)
+    /** Direccion de entrega propia del pedido (bot de WhatsApp). null/ausente => se usa la del cliente. */
+    delivery_address?: string | null;
     customer_id: string | null;
     seller_id: string | null;
     handled_by: string | null;
@@ -222,7 +224,7 @@ const BLANK_REASON = /^[\s\u00a0]*$/;
 
 /** Columnas del listado y de la exportacion de pedidos (incluye `origin` y `channel` para los chips). */
 export const ORDER_LIST_SELECT =
-    'id, order_number, created_at, status, origin, channel, customer_id, seller_id, notes, tenant_id, ' +
+    'id, order_number, created_at, status, origin, channel, customer_id, seller_id, notes, delivery_address, tenant_id, ' +
     'subtotal, discount_type, discount_amount, total_amount, ' +
     'customers(id, business_name, contact_name, phone, address, department, municipality, price_type, source, tenant_id), ' +
     'creator:user_profiles!orders_seller_id_fkey(full_name)';
@@ -245,7 +247,7 @@ const CUSTOMER_FACTS_CHUNK = 1000;
  */
 export const DISPATCH_SELECT =
     'id, order_number, created_at, status, origin, channel, customer_id, seller_id, handled_by, ' +
-    'notes, total_amount, delivered_at, tenant_id, ' +
+    'notes, delivery_address, total_amount, delivered_at, tenant_id, ' +
     'customers(id, business_name, contact_name, phone, address, department, municipality), ' +
     'creator:user_profiles!orders_seller_id_fkey(full_name), ' +
     'dispatcher:user_profiles!orders_handled_by_fkey(full_name), ' +
@@ -442,7 +444,7 @@ export const orderService = {
         const { data, error } = await supabase
             .from('orders')
             .select(
-                'id, order_number, created_at, status, origin, channel, customer_id, seller_id, handled_by, notes, tenant_id, ' +
+                'id, order_number, created_at, status, origin, channel, customer_id, seller_id, handled_by, notes, delivery_address, tenant_id, ' +
                 'subtotal, discount_type, discount_amount, total_amount, ' +
                 'customers(id, business_name, contact_name, phone, address, department, municipality, identification_number, internal_code), ' +
                 'creator:user_profiles!orders_seller_id_fkey(full_name), ' +

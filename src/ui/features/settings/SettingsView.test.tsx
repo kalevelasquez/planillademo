@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
     profile: { current: null as unknown },
     get: vi.fn(),
     set: vi.fn(),
+    getUnit: vi.fn(),
     toast: vi.fn(),
     fetchDispatchers: vi.fn(),
 }));
@@ -26,6 +27,11 @@ vi.mock('../../../store/dispatcherStore', () => ({
 vi.mock('../../../context/ToastContext', () => ({
     useToast: () => ({ showToast: mocks.toast }),
 }));
+vi.mock('../../../services/tenantSaleUnitService', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../services/tenantSaleUnitService')>()),
+    getTenantSaleUnit: mocks.getUnit,
+    setTenantSaleUnit: vi.fn(),
+}));
 vi.mock('../../../services/storeConfigService', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../services/storeConfigService')>()),
     getStoreWhatsapp: mocks.get,
@@ -42,6 +48,22 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.profile.current = admin;
     mocks.get.mockResolvedValue('50377772397');
+    mocks.getUnit.mockResolvedValue('unidad');
+});
+
+describe('SettingsView - unidad de venta por defecto (2b)', () => {
+    it('admin ve la seccion con la unidad actual', async () => {
+        render(<SettingsView />);
+        expect(await screen.findByLabelText('Unidad de venta por defecto')).toHaveValue('unidad');
+    });
+
+    it('Non-admin: no ve la seccion ni consulta la unidad', async () => {
+        mocks.profile.current = seller;
+        render(<SettingsView />);
+        expect(screen.getByText('Despachadores')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Unidad de venta por defecto')).not.toBeInTheDocument();
+        expect(mocks.getUnit).not.toHaveBeenCalled();
+    });
 });
 
 describe('SettingsView - WhatsApp de la tienda (E4.1)', () => {

@@ -37,8 +37,43 @@ describe('ProfileWhatsappConsent', () => {
 
     it('sin registros muestra "sin registro" para ambas categorias', async () => {
         render(<ProfileWhatsappConsent customerId="cust-1" />);
-        await waitFor(() => expect(screen.getAllByText('customerProfile.consent.status.none')).toHaveLength(2));
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.none')).toBeInTheDocument());
         expect(listCustomerConsents).toHaveBeenCalledWith('cust-1');
+        // Sin fila de utility se presenta como minimal (no "sin registro").
+        expect(screen.getByText('customerProfile.consent.status.minimal')).toBeInTheDocument();
+    });
+
+    it('utility con fila minimal muestra el badge minimal (distinto de opted_in/opted_out)', async () => {
+        listCustomerConsents.mockResolvedValue([row({ id: 'm1', category: 'utility', status: 'minimal' })]);
+        render(<ProfileWhatsappConsent customerId="cust-1" />);
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.minimal')).toBeInTheDocument());
+        expect(screen.queryByText('customerProfile.consent.status.opted_in')).not.toBeInTheDocument();
+        expect(screen.queryByText('customerProfile.consent.status.opted_out')).not.toBeInTheDocument();
+    });
+
+    it('el staff puede fijar "solo avisos clave" (minimal) solo en la categoria utility', async () => {
+        render(<ProfileWhatsappConsent customerId="cust-1" />);
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.none')).toBeInTheDocument());
+        const buttons = screen.getAllByRole('button', { name: 'customerProfile.consent.actions.minimal' });
+        expect(buttons).toHaveLength(1);
+        fireEvent.click(buttons[0]);
+        fireEvent.change(screen.getByLabelText('customerProfile.consent.modal.noteLabel'), { target: { value: 'Pidió pocos avisos' } });
+        fireEvent.click(screen.getByRole('button', { name: 'customerProfile.consent.modal.confirm' }));
+        await waitFor(() => expect(setCustomerConsent).toHaveBeenCalledWith({
+            customerId: 'cust-1', category: 'utility', status: 'minimal', note: 'Pidió pocos avisos',
+        }));
+    });
+
+    it('un cliente minimal se pasa a "todos los avisos" con la accion de aceptacion de utility', async () => {
+        listCustomerConsents.mockResolvedValue([row({ id: 'm1', category: 'utility', status: 'minimal' })]);
+        render(<ProfileWhatsappConsent customerId="cust-1" />);
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.minimal')).toBeInTheDocument());
+        fireEvent.click(screen.getAllByRole('button', { name: 'customerProfile.consent.actions.optIn' })[1]);
+        fireEvent.change(screen.getByLabelText('customerProfile.consent.modal.noteLabel'), { target: { value: 'Pidió todos los avisos' } });
+        fireEvent.click(screen.getByRole('button', { name: 'customerProfile.consent.modal.confirm' }));
+        await waitFor(() => expect(setCustomerConsent).toHaveBeenCalledWith({
+            customerId: 'cust-1', category: 'utility', status: 'opted_in', note: 'Pidió todos los avisos',
+        }));
     });
 
     it('muestra el estado vigente por categoria (mas reciente gana)', async () => {
@@ -64,20 +99,20 @@ describe('ProfileWhatsappConsent', () => {
     it('sin permiso de edicion no hay acciones', async () => {
         perm.current = { can_edit: false };
         render(<ProfileWhatsappConsent customerId="cust-1" />);
-        await waitFor(() => expect(screen.getAllByText('customerProfile.consent.status.none')).toHaveLength(2));
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.none')).toBeInTheDocument());
         expect(screen.queryByRole('button', { name: /customerProfile\.consent\.actions/ })).not.toBeInTheDocument();
     });
 
     it('permiso aun no resuelto (null) tampoco muestra acciones', async () => {
         perm.current = null;
         render(<ProfileWhatsappConsent customerId="cust-1" />);
-        await waitFor(() => expect(screen.getAllByText('customerProfile.consent.status.none')).toHaveLength(2));
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.none')).toBeInTheDocument());
         expect(screen.queryByRole('button', { name: /customerProfile\.consent\.actions/ })).not.toBeInTheDocument();
     });
 
     it('registrar aceptacion de marketing exige nota: vacia -> error y no llama al servicio', async () => {
         render(<ProfileWhatsappConsent customerId="cust-1" />);
-        await waitFor(() => expect(screen.getAllByText('customerProfile.consent.status.none')).toHaveLength(2));
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.none')).toBeInTheDocument());
         fireEvent.click(screen.getAllByRole('button', { name: 'customerProfile.consent.actions.optIn' })[0]);
         fireEvent.click(screen.getByRole('button', { name: 'customerProfile.consent.modal.confirm' }));
         await waitFor(() => expect(screen.getByText('customerProfile.consent.modal.noteRequired')).toBeInTheDocument());
@@ -86,7 +121,7 @@ describe('ProfileWhatsappConsent', () => {
 
     it('con nota valida llama al servicio, recarga y avisa', async () => {
         render(<ProfileWhatsappConsent customerId="cust-1" />);
-        await waitFor(() => expect(screen.getAllByText('customerProfile.consent.status.none')).toHaveLength(2));
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.none')).toBeInTheDocument());
         fireEvent.click(screen.getAllByRole('button', { name: 'customerProfile.consent.actions.optOut' })[1]);
         fireEvent.change(screen.getByLabelText('customerProfile.consent.modal.noteLabel'), { target: { value: 'Lo pidió por teléfono' } });
         fireEvent.click(screen.getByRole('button', { name: 'customerProfile.consent.modal.confirm' }));
@@ -101,7 +136,7 @@ describe('ProfileWhatsappConsent', () => {
     it('error del servicio -> toast de error con la key mapeada y el modal sigue abierto', async () => {
         setCustomerConsent.mockRejectedValue(new WhatsappConsentError('customerProfile.consent.errors.forbidden'));
         render(<ProfileWhatsappConsent customerId="cust-1" />);
-        await waitFor(() => expect(screen.getAllByText('customerProfile.consent.status.none')).toHaveLength(2));
+        await waitFor(() => expect(screen.getByText('customerProfile.consent.status.none')).toBeInTheDocument());
         fireEvent.click(screen.getAllByRole('button', { name: 'customerProfile.consent.actions.optIn' })[0]);
         fireEvent.change(screen.getByLabelText('customerProfile.consent.modal.noteLabel'), { target: { value: 'nota valida' } });
         fireEvent.click(screen.getByRole('button', { name: 'customerProfile.consent.modal.confirm' }));

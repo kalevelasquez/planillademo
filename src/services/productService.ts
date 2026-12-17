@@ -2,6 +2,7 @@
 import { supabase } from './authService';
 import { Logger } from '../utils/logger';
 import { LOW_STOCK_THRESHOLD } from '../config/constants';
+import type { SaleUnit } from '../config/saleUnits';
 import { storageService, validateProductImage, ProductImageError } from './storageService';
 
 /** Datos mínimos de un lote para operar su imagen (grupo = tenant + nombre + calibre + calidad). */
@@ -35,6 +36,8 @@ export interface Product {
     available_quantity: number;
     price: number;
     image_url?: string | null; // URL pública del bucket product_images (NULL => placeholder)
+    /** Unidad de venta propia del lote (whatsapp-bot-2b). NULL => se usa la unidad por defecto del tenant. */
+    sale_unit?: SaleUnit | null;
     created_at: string;
     product_categories?: {
         name: string;
@@ -744,6 +747,22 @@ export const productService = {
     },
 
     /**
+     * Cambia la unidad de venta de TODOS los lotes del mismo producto (tenant + nombre sin distinguir
+     * mayusculas/espacios + calibre + calidad). `null` = volver a la unidad por defecto del tenant.
+     * Bajo la policy `products_update`; si no se actualiza ninguna fila (RLS) falla.
+     */
+    async updateSaleUnit(product: ImageTarget, unit: SaleUnit | null): Promise<void> {
+        const group = await this._getImageGroup(product);
+        const { data, error } = await supabase
+            .from('products')
+            .update({ sale_unit: unit })
+            .in('id', group.map(l => l.id))
+            .select('id');
+        if (error) throw error;
+        if (!data || data.length === 0) throw new Error('No se pudo actualizar la unidad de venta');
+    },
+
+    /**
      * Crea un producto manualmente desde la UI (CA-1..CA-9 US-INV-ADD).
      * Detecta duplicados por clave compuesta antes de insertar.
      * last_import_id = null indica origen manual — nunca será eliminado por imports futuros.
@@ -759,6 +778,8 @@ export const productService = {
         entry_date?: string | null;
         available_quantity: number;
         price: number;
+        /** null/ausente => usar la unidad por defecto del tenant. */
+        sale_unit?: SaleUnit | null;
     }): Promise<{ isDuplicate: boolean; productId?: string }> {
         const upper = (s: string) => s.trim().toUpperCase();
         const name = upper(payload.name);
@@ -811,6 +832,7 @@ export const productService = {
                 entry_date: payload.entry_date || null,
                 available_quantity: payload.available_quantity,
                 price: payload.price,
+                sale_unit: payload.sale_unit ?? null,
                 status,
                 last_import_id: null,
             })

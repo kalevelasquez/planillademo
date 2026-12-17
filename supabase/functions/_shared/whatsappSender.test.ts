@@ -51,7 +51,7 @@ function harness(rows: ClaimedOutboxRow[], sendImpl?: (m: SendMessage) => Promis
     };
     return {
         deps, rpc, send, provider, logs, env,
-        finishCalls: () => rpc.mock.calls.filter((c) => c[0] === 'whatsapp_outbox_finish').map((c) => c[1] as Record<string, unknown>),
+        finishCalls: () => (rpc.mock.calls as unknown[][]).filter((c) => c[0] === 'whatsapp_outbox_finish').map((c) => c[1] as Record<string, unknown>),
     };
 }
 
@@ -351,6 +351,58 @@ describe('handleWhatsAppSender - consentimiento (2a)', () => {
         const h = harness([row({ consent_ok: false })]);
         await run(h);
         expect(JSON.stringify(h.logs)).not.toContain('50370000000');
+    });
+});
+
+describe('handleWhatsAppSender - matriz de avisos por nivel (2b, D13)', () => {
+    const util = (level: string | null | undefined, status: string, over: Partial<ClaimedOutboxRow> = {}) =>
+        row({
+            category: 'utility', event_type: 'order_status', consent_ok: true,
+            payload: { body: 'hola', order_status: status, vars: {} },
+            ...(level === undefined ? {} : { consent_level: level }),
+            ...over,
+        });
+
+    it.each([['minimal', 'Delivered'], ['minimal', 'Approved'], [null, 'Approved'], [null, 'Delivered'], ['unknown', 'Delivered'], ['opted_out', 'Cancelled']])(
+        'nivel %s + %s (consent_ok=true del claim): el sender lo cancela sin llamar al proveedor ("Level downgraded before send")',
+        async (level, status) => {
+            const h = harness([util(level, status)]);
+            const { body } = await run(h);
+            expect(h.send).not.toHaveBeenCalled();
+            expect(h.finishCalls()[0]).toMatchObject({ p_result: 'cancelled', p_error_code: 'no_consent', p_wamid: null });
+            expect(body).toMatchObject({ cancelled: 1, sent: 0 });
+        },
+    );
+
+    it.each([['minimal', 'In Preparation'], ['minimal', 'Cancelled'], [null, 'Cancelled'], ['opted_in', 'Delivered'], ['opted_in', 'Approved']])(
+        'nivel %s + %s se envia',
+        async (level, status) => {
+            const h = harness([util(level, status)]);
+            await run(h);
+            expect(h.send).toHaveBeenCalledTimes(1);
+            expect(h.finishCalls()[0]).toMatchObject({ p_result: 'sent' });
+        },
+    );
+
+    it('claim sin consent_level (SQL 2a/legado): se confia en consent_ok y se envia', async () => {
+        const h = harness([util(undefined, 'Delivered')]);
+        await run(h);
+        expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('filas de categoria service o marketing no pasan por la matriz utility', async () => {
+        const h = harness([util('minimal', 'Delivered', { category: 'service' })]);
+        await run(h);
+        expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('el motivo del descarte se loguea sin PII ni cuerpo', async () => {
+        const h = harness([util('minimal', 'Delivered')]);
+        await run(h);
+        const dump = JSON.stringify(h.logs);
+        expect(dump).toContain('skip_reason');
+        expect(dump).not.toContain('50370000000');
+        expect(dump).not.toContain('"hola"');
     });
 });
 

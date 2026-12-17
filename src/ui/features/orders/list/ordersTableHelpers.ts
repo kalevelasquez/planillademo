@@ -17,7 +17,10 @@ export const isAssignableOrder = (order: OrderDTO): boolean => ASSIGNABLE_STATUS
 export const isSelectableOrder = (order: OrderDTO, canApprove: boolean): boolean =>
     canApprove && isAssignableOrder(order);
 
+/** Direccion efectiva: la propia del pedido (bot de WhatsApp) si existe; si no, la del cliente + municipio/depto. */
 export const getDeliveryAddress = (order: OrderDTO): string => {
+    const own = order.delivery_address?.trim();
+    if (own) return own;
     const c = order.customers;
     return [c?.address, c?.municipality, c?.department].filter(Boolean).join(', ');
 };

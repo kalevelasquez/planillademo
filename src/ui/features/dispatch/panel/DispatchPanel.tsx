@@ -71,10 +71,12 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
     const actions = getDispatchActions(order, { canDispatch, canCancel });
     const primary = getPanelPrimaryAction(actions);
     const menuActions = getPanelMenuActions(actions);
-    const map = mapsUrl(customer);
+    const ownAddress = order.delivery_address?.trim() || null;
+    const addressText = ownAddress ?? customer?.address ?? null;
+    const map = mapsUrl(customer, ownAddress);
     const tel = telUrl(customer?.phone);
     const whatsapp = whatsappUrl(customer?.phone);
-    const place = [customer?.municipality, customer?.department].filter(Boolean).join(', ');
+    const place = ownAddress ? '' : [customer?.municipality, customer?.department].filter(Boolean).join(', ');
 
     const title = (
         <div className="flex flex-col gap-0.5">
@@ -134,11 +136,11 @@ export const DispatchPanel: React.FC<DispatchPanelProps> = ({
             <div className="flex flex-col gap-4">
                 <section className={SECTION}>
                     <p className={LABEL}>{t('dispatch.panel.address')}</p>
-                    {customer?.address ? (
+                    {addressText ? (
                         <>
                             <p className="mt-1 flex items-start gap-1.5 text-body font-bold text-heading">
                                 <MapPin size={14} className="mt-1 shrink-0 text-text-secondary" aria-hidden="true" />
-                                <span>{customer.address}{place && <span className="block text-caption font-normal text-text-secondary">{place}</span>}</span>
+                                <span>{addressText}{place && <span className="block text-caption font-normal text-text-secondary">{place}</span>}</span>
                             </p>
                             {map && (
                                 <a

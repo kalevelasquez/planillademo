@@ -34,9 +34,37 @@ describe('whatsappConsentService', () => {
         }]);
     });
 
-    it('listCustomerConsents descarta filas con categoria/estado desconocidos', async () => {
-        limit.mockResolvedValue({ data: [{ ...dbRow, category: 'otra' }, { ...dbRow, id: 'c2', status: 'x' }], error: null });
+    it('listCustomerConsents descarta filas con categoria o fuente desconocidas', async () => {
+        limit.mockResolvedValue({ data: [{ ...dbRow, category: 'otra' }, { ...dbRow, id: 'c2', source: 'x' }], error: null });
         expect(await listCustomerConsents('cust-1')).toEqual([]);
+    });
+
+    it('acepta el nivel minimal en utility', async () => {
+        limit.mockResolvedValue({ data: [{ ...dbRow, category: 'utility', status: 'minimal' }], error: null });
+        const r = await listCustomerConsents('cust-1');
+        expect(r).toHaveLength(1);
+        expect(r[0]).toMatchObject({ category: 'utility', status: 'minimal' });
+    });
+
+    it('Unknown level is safe: estado desconocido nunca amplia permisos (utility -> minimal, marketing -> opted_out)', async () => {
+        limit.mockResolvedValue({
+            data: [
+                { ...dbRow, id: 'u', category: 'utility', status: 'nuevo_nivel' },
+                { ...dbRow, id: 'm', category: 'marketing', status: 'nuevo_nivel' },
+                { ...dbRow, id: 'mm', category: 'marketing', status: 'minimal' },
+            ],
+            error: null,
+        });
+        const r = await listCustomerConsents('cust-1');
+        expect(r.map((x) => [x.id, x.status])).toEqual([['u', 'minimal'], ['m', 'opted_out'], ['mm', 'opted_out']]);
+    });
+
+    it('setCustomerConsent acepta minimal (utility)', async () => {
+        rpc.mockResolvedValue({ data: { ok: true }, error: null });
+        await setCustomerConsent({ customerId: 'cust-1', category: 'utility', status: 'minimal', note: 'Pidió solo avisos clave' });
+        expect(rpc).toHaveBeenCalledWith('set_customer_whatsapp_consent', {
+            p_customer_id: 'cust-1', p_category: 'utility', p_status: 'minimal', p_note: 'Pidió solo avisos clave',
+        });
     });
 
     it('listCustomerConsents: error -> WhatsappConsentError generic', async () => {

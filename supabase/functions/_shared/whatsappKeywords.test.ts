@@ -25,6 +25,24 @@ describe('classifyKeyword', () => {
             expect(classifyKeyword(t)).toBe('other');
         },
     );
+    it.each(['NO', 'no', 'No.', ' ¡NO! '])('%s es no', (t) => {
+        expect(classifyKeyword(t)).toBe('no');
+    });
+    it.each(['SALIR', 'salir', 'Salir.', ' ¡SALIR! '])('%s es exit (no es baja)', (t) => {
+        expect(classifyKeyword(t)).toBe('exit');
+    });
+    it.each(['REINICIAR', 'reiniciar', 'Reiniciar!'])('%s es restart', (t) => {
+        expect(classifyKeyword(t)).toBe('restart');
+    });
+    it.each(['CONFIRMAR', 'confirmar', 'Confirmar.', ' ¡CONFIRMAR! '])('%s es confirm', (t) => {
+        expect(classifyKeyword(t)).toBe('confirm');
+    });
+    it.each(['salir ya', 'no gracias', 'confirmar pedido', 'reiniciar todo'])('"%s" no coincide exacto -> other', (t) => {
+        expect(classifyKeyword(t)).toBe('other');
+    });
+    it('CANCELAR sigue siendo opt_out (no exit)', () => {
+        expect(classifyKeyword('CANCELAR')).toBe('opt_out');
+    });
     it('null -> other', () => {
         expect(classifyKeyword(null)).toBe('other');
     });

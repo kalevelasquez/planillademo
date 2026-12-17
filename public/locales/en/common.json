@@ -35,7 +35,27 @@
         "retry": "Retry",
         "advertencia_fecha_fuera_quincena": "The date is outside the range of the pay period being calculated."
     },
+    "saleUnits": {
+        "caja": "Box",
+        "bolsa": "Bag",
+        "unidad": "Unit",
+        "libra": "Pound",
+        "saco": "Sack",
+        "docena": "Dozen"
+    },
     "settings": {
+        "saleUnit": {
+            "title": "Sale unit",
+            "subtitle": "Products and WhatsApp orders",
+            "label": "Default sale unit",
+            "help": "Used by products that have no unit of their own, in the store and in WhatsApp orders.",
+            "save": "Save unit",
+            "saved": "Unit saved",
+            "invalid": "The selected unit is not valid.",
+            "adminOnly": "Only an administrator can change the sale unit.",
+            "error": "We could not complete the operation. Please try again.",
+            "loading": "Loading..."
+        },
         "storeWhatsapp": {
             "title": "Online store",
             "label": "Store WhatsApp",
@@ -3209,6 +3229,9 @@
         }
     },
     "inventory": {
+        "add": {
+            "unitLabel": "Sale unit"
+        },
         "image": {
             "label": "Product image",
             "invalidType": "Unsupported format. Use JPG, PNG or WebP.",
@@ -3284,6 +3307,7 @@
                 "adjustStock": "Adjust stock",
                 "changePrice": "Change price",
                 "changePhoto": "Change photo",
+                "changeUnit": "Change sale unit",
                 "darDeBaja": "Discontinue",
                 "reactivar": "Reactivate"
             },
@@ -3299,6 +3323,13 @@
                 "photo": {
                     "title": "Change photo",
                     "hint": "The photo applies to every lot with the same product, size and quality."
+                },
+                "unit": {
+                    "title": "Change sale unit",
+                    "label": "Sale unit",
+                    "hint": "Applies to every lot with the same product, size and quality.",
+                    "saved": "Sale unit updated.",
+                    "error": "We could not update the sale unit. Please try again."
                 },
                 "invalidValue": "Enter a valid number equal to or greater than 0.",
                 "save": "Save",
@@ -3397,6 +3428,7 @@
             "status": {
                 "opted_in": "Opted in",
                 "opted_out": "Opted out",
+                "minimal": "Key notices only: in preparation and cancellation",
                 "none": "No record"
             },
             "source": {
@@ -3405,7 +3437,8 @@
             },
             "actions": {
                 "optIn": "Record opt-in",
-                "optOut": "Record opt-out"
+                "optOut": "Record opt-out",
+                "minimal": "Record key notices only"
             },
             "history": {
                 "title": "Recent activity"
@@ -3413,6 +3446,7 @@
             "modal": {
                 "titleIn": "Record opt-in",
                 "titleOut": "Record opt-out",
+                "titleMinimal": "Record key notices only",
                 "message": "Leave evidence of the consent for: {{category}}.",
                 "noteLabel": "Note (required)",
                 "notePlaceholder": "E.g.: asked by phone on 12/10",

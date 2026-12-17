@@ -40,7 +40,27 @@
         "retry": "Reintentar",
         "advertencia_fecha_fuera_quincena": "La fecha está fuera del rango de la quincena que se está calculando."
     },
+    "saleUnits": {
+        "caja": "Caja",
+        "bolsa": "Bolsa",
+        "unidad": "Unidad",
+        "libra": "Libra",
+        "saco": "Saco",
+        "docena": "Docena"
+    },
     "settings": {
+        "saleUnit": {
+            "title": "Unidad de venta",
+            "subtitle": "Productos y pedidos por WhatsApp",
+            "label": "Unidad de venta por defecto",
+            "help": "La usan los productos que no tienen una unidad propia, en la tienda y en los pedidos por WhatsApp.",
+            "save": "Guardar unidad",
+            "saved": "Unidad guardada",
+            "invalid": "La unidad elegida no es válida.",
+            "adminOnly": "Solo un administrador puede cambiar la unidad de venta.",
+            "error": "No pudimos completar la operación. Intentá de nuevo.",
+            "loading": "Cargando..."
+        },
         "storeWhatsapp": {
             "title": "Tienda en línea",
             "label": "WhatsApp de la tienda",
@@ -3215,6 +3235,9 @@
         }
     },
     "inventory": {
+        "add": {
+            "unitLabel": "Unidad de venta"
+        },
         "image": {
             "label": "Imagen del producto",
             "invalidType": "Formato no permitido. Usá JPG, PNG o WebP.",
@@ -3290,6 +3313,7 @@
                 "adjustStock": "Ajustar stock",
                 "changePrice": "Cambiar precio",
                 "changePhoto": "Cambiar foto",
+                "changeUnit": "Cambiar unidad de venta",
                 "darDeBaja": "Dar de baja",
                 "reactivar": "Reactivar"
             },
@@ -3305,6 +3329,13 @@
                 "photo": {
                     "title": "Cambiar foto",
                     "hint": "La foto se aplica a todos los lotes con el mismo producto, calibre y calidad."
+                },
+                "unit": {
+                    "title": "Cambiar unidad de venta",
+                    "label": "Unidad de venta",
+                    "hint": "Se aplica a todos los lotes con el mismo producto, calibre y calidad.",
+                    "saved": "Unidad de venta actualizada.",
+                    "error": "No pudimos actualizar la unidad de venta. Intentá de nuevo."
                 },
                 "invalidValue": "Ingresá un número válido igual o mayor a 0.",
                 "save": "Guardar",
@@ -3403,6 +3434,7 @@
             "status": {
                 "opted_in": "Aceptó",
                 "opted_out": "Dio de baja",
+                "minimal": "Solo avisos clave: en preparación y cancelación",
                 "none": "Sin registro"
             },
             "source": {
@@ -3411,7 +3443,8 @@
             },
             "actions": {
                 "optIn": "Registrar aceptación",
-                "optOut": "Registrar baja"
+                "optOut": "Registrar baja",
+                "minimal": "Registrar solo avisos clave"
             },
             "history": {
                 "title": "Últimos movimientos"
@@ -3419,6 +3452,7 @@
             "modal": {
                 "titleIn": "Registrar aceptación",
                 "titleOut": "Registrar baja",
+                "titleMinimal": "Registrar solo avisos clave",
                 "message": "Dejá constancia del consentimiento para: {{category}}.",
                 "noteLabel": "Nota (obligatoria)",
                 "notePlaceholder": "Ej.: lo pidió por teléfono el 10/12",

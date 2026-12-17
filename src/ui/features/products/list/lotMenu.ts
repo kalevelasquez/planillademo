@@ -2,14 +2,15 @@ import type { MenuItem } from '../../../components/RowActionsMenu';
 import type { Product } from '../../../../services/productService';
 import { canDarDeBaja } from './lotRules';
 
-/** Acciones del menu de fila (exactamente cinco; no existe "Editar producto"). */
-export type LotAction = 'detail' | 'stock' | 'price' | 'photo' | 'baja' | 'reactivar';
+/** Acciones del menu de fila (exactamente seis; no existe "Editar producto"). */
+export type LotAction = 'detail' | 'stock' | 'price' | 'photo' | 'unit' | 'baja' | 'reactivar';
 
 export interface LotMenuLabels {
     detail: string;
     adjustStock: string;
     changePrice: string;
     changePhoto: string;
+    changeUnit: string;
     darDeBaja: string;
     reactivar: string;
 }
@@ -20,6 +21,7 @@ export const buildLotMenuItems = (status: Product['status'], labels: LotMenuLabe
     { id: 'stock', label: labels.adjustStock },
     { id: 'price', label: labels.changePrice },
     { id: 'photo', label: labels.changePhoto },
+    { id: 'unit', label: labels.changeUnit },
     canDarDeBaja(status)
         ? { id: 'baja', label: labels.darDeBaja, tone: 'destructive', separatorBefore: true }
         : { id: 'reactivar', label: labels.reactivar, tone: 'primary', separatorBefore: true },

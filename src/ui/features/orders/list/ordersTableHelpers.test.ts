@@ -1,6 +1,31 @@
 import { describe, it, expect } from 'vitest';
 import type { OrderDTO } from '../../../../services/orderService';
-import { isAssignableOrder, isSelectableOrder } from './ordersTableHelpers';
+import { getDeliveryAddress, isAssignableOrder, isSelectableOrder } from './ordersTableHelpers';
+
+describe('getDeliveryAddress', () => {
+    const withCustomer = (over: Record<string, unknown> = {}) =>
+        ({
+            delivery_address: null,
+            customers: { address: 'Calle 1 #2', municipality: 'Santa Tecla', department: 'La Libertad' },
+            ...over,
+        }) as unknown as OrderDTO;
+
+    it('Own address wins over the customer address', () => {
+        expect(getDeliveryAddress(withCustomer({ delivery_address: 'Col. Escalón, casa 5' }))).toBe('Col. Escalón, casa 5');
+    });
+
+    it('Fallback to the customer address (with municipality and department)', () => {
+        expect(getDeliveryAddress(withCustomer())).toBe('Calle 1 #2, Santa Tecla, La Libertad');
+    });
+
+    it('Blank order address falls back to the customer address', () => {
+        expect(getDeliveryAddress(withCustomer({ delivery_address: '   ' }))).toBe('Calle 1 #2, Santa Tecla, La Libertad');
+    });
+
+    it('Neither: empty string', () => {
+        expect(getDeliveryAddress({ delivery_address: null, customers: null } as unknown as OrderDTO)).toBe('');
+    });
+});
 
 const order = (status: string, origin: string | null = 'web') => ({ status, origin }) as unknown as OrderDTO;
 

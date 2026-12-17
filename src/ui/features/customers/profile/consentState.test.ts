@@ -7,8 +7,24 @@ const r = (over: Partial<ConsentRow>): ConsentRow => ({
 });
 
 describe('deriveCurrentConsent', () => {
-    it('sin filas -> none para ambas categorias', () => {
-        expect(deriveCurrentConsent([])).toEqual({ marketing: { status: 'none', row: null }, utility: { status: 'none', row: null } });
+    it('No row means minimal: sin filas, utility se presenta minimal y marketing none', () => {
+        expect(deriveCurrentConsent([])).toEqual({ marketing: { status: 'none', row: null }, utility: { status: 'minimal', row: null } });
+    });
+
+    it('Latest row wins with minimal', () => {
+        const s = deriveCurrentConsent([
+            r({ id: 'a', category: 'utility', status: 'opted_in', createdAt: '2026-12-01T10:00:00Z' }),
+            r({ id: 'b', category: 'utility', status: 'minimal', createdAt: '2026-12-02T10:00:00Z' }),
+        ]);
+        expect(s.utility).toMatchObject({ status: 'minimal', row: { id: 'b' } });
+    });
+
+    it('BAJA overrides minimal', () => {
+        const s = deriveCurrentConsent([
+            r({ id: 'a', category: 'utility', status: 'minimal', createdAt: '2026-12-01T10:00:00Z' }),
+            r({ id: 'b', category: 'utility', status: 'opted_out', createdAt: '2026-12-02T10:00:00Z' }),
+        ]);
+        expect(s.utility.status).toBe('opted_out');
     });
 
     it('gana la fila mas reciente por categoria, independiente del orden de entrada', () => {
@@ -20,7 +36,7 @@ describe('deriveCurrentConsent', () => {
         const s = deriveCurrentConsent(rows);
         expect(s.marketing.status).toBe('opted_out');
         expect(s.marketing.row?.id).toBe('new');
-        expect(s.utility.status).toBe('none');
+        expect(s.utility.status).toBe('minimal');
     });
 
     it('las categorias son independientes', () => {

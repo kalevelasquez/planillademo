@@ -1,6 +1,6 @@
 import type { ConsentCategory, ConsentRow } from '../../../../services/whatsappConsentService';
 
-export type CurrentConsentStatus = 'opted_in' | 'opted_out' | 'none';
+export type CurrentConsentStatus = 'opted_in' | 'opted_out' | 'minimal' | 'none';
 
 export interface CurrentConsent {
     status: CurrentConsentStatus;
@@ -17,6 +17,7 @@ export function deriveCurrentConsent(rows: readonly ConsentRow[]): Record<Consen
         const cur = latest[r.category];
         if (!cur || newer(r, cur)) latest[r.category] = r;
     }
-    const toState = (row: ConsentRow | null): CurrentConsent => ({ status: row ? row.status : 'none', row });
-    return { marketing: toState(latest.marketing), utility: toState(latest.utility) };
+    const toState = (row: ConsentRow | null, empty: CurrentConsentStatus): CurrentConsent => ({ status: row ? row.status : empty, row });
+    // Sin fila de utility el nivel efectivo es minimal (decision 2b); marketing sin fila sigue siendo "sin registro".
+    return { marketing: toState(latest.marketing, 'none'), utility: toState(latest.utility, 'minimal') };
 }

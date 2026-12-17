@@ -42,11 +42,15 @@ interface AddressSource {
     department?: string | null;
 }
 
-/** Busqueda de Google Maps desde el texto de la direccion; null si no hay direccion. */
-export const mapsUrl = (customer: AddressSource | null | undefined): string | null => {
-    const address = customer?.address?.trim();
+/**
+ * Busqueda de Google Maps desde el texto de la direccion; null si no hay direccion.
+ * Si el pedido trae direccion propia (`orderAddress`) esa es toda la consulta; si no, la del cliente + lugar.
+ */
+export const mapsUrl = (customer: AddressSource | null | undefined, orderAddress?: string | null): string | null => {
+    const own = orderAddress?.trim();
+    const address = own || customer?.address?.trim();
     if (!address) return null;
-    const query = [address, customer?.municipality, customer?.department]
+    const query = (own ? [own] : [address, customer?.municipality, customer?.department])
         .map(part => part?.trim())
         .filter(Boolean)
         .join(', ');

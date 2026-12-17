@@ -113,6 +113,7 @@ export const LotActionsMenu: React.FC<LotActionsMenuProps> = ({ product, onSelec
                 adjustStock: t('inventory.list.menu.adjustStock'),
                 changePrice: t('inventory.list.menu.changePrice'),
                 changePhoto: t('inventory.list.menu.changePhoto'),
+                changeUnit: t('inventory.list.menu.changeUnit'),
                 darDeBaja: t('inventory.list.menu.darDeBaja'),
                 reactivar: t('inventory.list.menu.reactivar'),
             })}

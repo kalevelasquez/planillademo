@@ -41,3 +41,14 @@ export const applyGroupImage = <T extends ImageGroupMember>(
         (x.caliber === product.caliber && x.quality === product.quality && norm(x.name) === norm(product.name));
     return rows.map(x => (sameGroup(x) ? { ...x, image_url: imageUrl } : x));
 };
+
+/** Igual que `applyGroupImage` pero para la unidad de venta (`sale_unit`; null = usar la del tenant). */
+export const applyGroupUnit = <T extends ImageGroupMember>(
+    rows: T[], product: ImageGroupMember, unit: string | null
+): T[] => {
+    const norm = (s: string) => s.trim().toLowerCase();
+    const sameGroup = (x: ImageGroupMember) =>
+        x.id === product.id ||
+        (x.caliber === product.caliber && x.quality === product.quality && norm(x.name) === norm(product.name));
+    return rows.map(x => (sameGroup(x) ? { ...x, sale_unit: unit } : x));
+};

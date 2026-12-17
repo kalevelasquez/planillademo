@@ -10,6 +10,7 @@ import { formatPhoneForDB, formatPhoneForInput } from '../../../utils/phoneUtils
 import { useToast } from '../../../context/ToastContext';
 import { StoreWhatsappSection } from './components/StoreWhatsappSection';
 import { WhatsappTemplatesSection } from './components/WhatsappTemplatesSection';
+import { SaleUnitSection } from './components/SaleUnitSection';
 
 export const SettingsView: React.FC = () => {
     const { profile } = useAuthStore();
@@ -107,6 +108,7 @@ export const SettingsView: React.FC = () => {
             />
 
             {isAdmin && <StoreWhatsappSection />}
+            {isAdmin && <SaleUnitSection />}
             {isAdmin && <WhatsappTemplatesSection />}
 
             <div className="bg-white rounded-lg shadow-cards border border-border overflow-hidden">

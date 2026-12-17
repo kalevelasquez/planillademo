@@ -49,6 +49,24 @@ describe('DispatchPanel content', () => {
         expect(screen.getByRole('dialog', { name: 'Alexis' })).toBeInTheDocument();
     });
 
+    it('order address wins: shown instead of the customer address and used for the map link', () => {
+        render(<DispatchPanel {...props({ order: make({ delivery_address: 'Col. Escalón, casa 5' }) })} />);
+        expect(screen.getByText(/Col\. Escalón, casa 5/)).toBeInTheDocument();
+        expect(screen.queryByText(/Calle 1/)).not.toBeInTheDocument();
+        const href = screen.getByRole('link', { name: 'dispatch.panel.openMap' }).getAttribute('href') ?? '';
+        expect(href).toContain(encodeURIComponent('Col. Escalón, casa 5'));
+        expect(href).not.toContain('Santa%20Tecla');
+    });
+
+    it('order address without customer address: still shows the address and the map link', () => {
+        const order = make({ delivery_address: 'Calle 9' });
+        order.customers = { ...order.customers!, address: null, municipality: null, department: null };
+        render(<DispatchPanel {...props({ order })} />);
+        expect(screen.getByText('Calle 9')).toBeInTheDocument();
+        expect(screen.queryByText('dispatch.panel.noAddress')).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'dispatch.panel.openMap' })).toBeInTheDocument();
+    });
+
     it('address with a "open in map" link in a new tab (noopener noreferrer)', () => {
         render(<DispatchPanel {...props()} />);
         expect(screen.getByText(/Calle 1/)).toBeInTheDocument();

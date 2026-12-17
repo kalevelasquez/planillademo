@@ -1,5 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { statusAfterStockEdit, toggleTargetStatus, canDarDeBaja, applyGroupImage } from './lotRules';
+import { statusAfterStockEdit, toggleTargetStatus, canDarDeBaja, applyGroupImage, applyGroupUnit } from './lotRules';
+
+describe('applyGroupUnit', () => {
+    const p = (id: string, name: string, caliber: string, quality: string, sale_unit: string | null = null) =>
+        ({ id, name, caliber, quality, sale_unit });
+
+    it('patches the product and every lot sharing name (trim/case-insensitive) + caliber + quality', () => {
+        const rows = [
+            p('1', 'Manzana', '100S', 'PRIMERA'),
+            p('2', '  MANZANA ', '100S', 'PRIMERA', 'caja'),
+            p('3', 'Manzana', '120S', 'PRIMERA', 'caja'),
+            p('4', 'Pera', '100S', 'PRIMERA'),
+        ];
+        const out = applyGroupUnit(rows, rows[0], 'saco');
+        expect(out.map(r => r.sale_unit)).toEqual(['saco', 'saco', 'caja', null]);
+    });
+
+    it('supports clearing the override (null) and does not mutate the input', () => {
+        const rows = [p('1', 'A', 'c', 'q', 'caja'), p('2', 'A', 'c', 'q', 'caja')];
+        expect(applyGroupUnit(rows, rows[1], null).map(r => r.sale_unit)).toEqual([null, null]);
+        expect(rows[0].sale_unit).toBe('caja');
+    });
+});
 
 describe('statusAfterStockEdit', () => {
     it('unavailable stays unavailable', () => {

@@ -82,6 +82,22 @@ function setup(results: SendResult[]) {
     return { db, send, tick, deps };
 }
 
+describe('sender + outbox en memoria - matriz 2b', () => {
+    it('aviso Delivered reclamado con consent_level minimal: queda cancelled y nunca llega al proveedor', async () => {
+        const { db, send, tick } = setup([]);
+        db.add('r1');
+        const origClaim = db.claim.bind(db);
+        db.claim = (limit: number, lease: number) =>
+            origClaim(limit, lease).map((r) => ({
+                ...r, category: 'utility', event_type: 'order_status', consent_ok: true, consent_level: 'minimal',
+                payload: { body: 'hola', order_status: 'Delivered' },
+            }));
+        expect(await tick()).toMatchObject({ claimed: 1, cancelled: 1, sent: 0 });
+        expect(send).not.toHaveBeenCalled();
+        expect(db.get('r1')).toMatchObject({ status: 'cancelled', last_error_code: 'no_consent' });
+    });
+});
+
 describe('sender + outbox en memoria', () => {
     it('pending -> sending -> pending (reintento) -> sent', async () => {
         const { db, send, tick } = setup([fail('retryable'), { ok: true, wamid: 'wamid.FINAL' }]);
